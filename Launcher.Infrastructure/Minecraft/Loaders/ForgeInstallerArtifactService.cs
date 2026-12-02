@@ -33,6 +33,7 @@ internal sealed record ForgeInstallerPlan(
     string? ServerJarPath = null)
 {
     public IEnumerable<ForgeInstallerLibrary> AllLibraries => PrerequisiteLibraries.Concat(RuntimeLibraries);
+    public ForgeClientInstallPlan? Client { get; init; }
 }
 
 /// <summary>
@@ -67,14 +68,19 @@ internal sealed partial class LoaderInstallerArtifactService
     public async Task<ForgeInstallerPlan> ReadPlanAsync(
         string installerJarPath,
         ModpackInstallEnvironment environment,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool managedClient = false)
     {
         await using var installerStream = new FileStream(
             installerJarPath, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024,
             FileOptions.Asynchronous | FileOptions.SequentialScan);
         using var archive = OpenInstallerArchive(installerStream, installerJarPath);
         var profile = await ReadObjectAsync(archive, "install_profile.json", required: true, cancellationToken).ConfigureAwait(false);
-        var installerVersion = await ReadObjectAsync(archive, "version.json", required: false, cancellationToken).ConfigureAwait(false);
+        var legacy = managedClient && profile["install"] is JsonObject && profile["versionInfo"] is JsonObject;
+        var versionEntry = managedClient && !legacy
+            ? ReadClientVersionEntry(profile)
+            : "version.json";
+        var installerVersion = await ReadObjectAsync(archive, versionEntry, required: managedClient && !legacy, cancellationToken).ConfigureAwait(false);
 
         var embeddedEntries = archive.Entries
             .Where(entry => entry.Length > 0 && entry.FullName.StartsWith("maven/", StringComparison.OrdinalIgnoreCase))
@@ -85,21 +91,32 @@ internal sealed partial class LoaderInstallerArtifactService
         AddLegacyInstallerPayload(profile, archive, embeddedEntries);
 
         var prerequisiteLibraries = new Dictionary<string, ForgeInstallerLibrary>(StringComparer.OrdinalIgnoreCase);
-        AddLibraries(profile["libraries"] as JsonArray, embeddedEntries, prerequisiteLibraries);
-        var processorOutputs = ReadProcessorRequirements(profile, embeddedEntries, prerequisiteLibraries, environment);
+        var steps = managedClient && !legacy ? new List<ForgeClientProcessor>() : null;
+        var data = ReadSideData(profile["data"] as JsonObject, environment);
+        var processorOutputs = ReadProcessorRequirements(profile, embeddedEntries, prerequisiteLibraries, environment, data, steps);
+        var localOutputs = steps is null ? null : processorOutputs.Select(item => item.RelativePath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Profile metadata takes precedence over coordinates inferred from processor arguments.
+        var declaredPrerequisites = new Dictionary<string, ForgeInstallerLibrary>(StringComparer.OrdinalIgnoreCase);
+        AddLibraries(profile["libraries"] as JsonArray, embeddedEntries, declaredPrerequisites, localOutputs);
+        foreach (var library in prerequisiteLibraries.Values)
+            AddLibrary(library.Artifact, embeddedEntries, declaredPrerequisites);
 
         var runtimeLibraries = new Dictionary<string, ForgeInstallerLibrary>(StringComparer.OrdinalIgnoreCase);
         var runtimeMetadata = installerVersion["libraries"] as JsonArray
             ?? profile["versionInfo"]?["libraries"] as JsonArray
             ?? new JsonArray();
-        AddLibraries(runtimeMetadata, embeddedEntries, runtimeLibraries);
+        AddLibraries(runtimeMetadata, embeddedEntries, runtimeLibraries, localOutputs);
 
         return new ForgeInstallerPlan(
-            prerequisiteLibraries.Values.OrderBy(item => item.Artifact.RelativePath, StringComparer.OrdinalIgnoreCase).ToArray(),
+            declaredPrerequisites.Values.OrderBy(item => item.Artifact.RelativePath, StringComparer.OrdinalIgnoreCase).ToArray(),
             runtimeLibraries.Values.OrderBy(item => item.Artifact.RelativePath, StringComparer.OrdinalIgnoreCase).ToArray(),
             processorOutputs.OrderBy(item => item.RelativePath, StringComparer.OrdinalIgnoreCase).ToArray(),
             (JsonArray)runtimeMetadata.DeepClone(),
-            environment is ModpackInstallEnvironment.Server ? MappingString(profile["serverJarPath"]) : null);
+            environment is ModpackInstallEnvironment.Server ? MappingString(profile["serverJarPath"]) : null)
+        {
+            Client = steps is null ? null : new ForgeClientInstallPlan(installerVersion, data, steps)
+        };
     }
 
     public async Task MaterializePrerequisitesAsync(
@@ -496,7 +513,8 @@ internal sealed partial class LoaderInstallerArtifactService
     private static void AddLibraries(
         JsonArray? libraries,
         IReadOnlyDictionary<string, string> embeddedEntries,
-        IDictionary<string, ForgeInstallerLibrary> destination)
+        IDictionary<string, ForgeInstallerLibrary> destination,
+        IReadOnlySet<string>? localOutputs = null)
     {
         if (libraries is null)
             return;
@@ -504,11 +522,26 @@ internal sealed partial class LoaderInstallerArtifactService
         {
             if (!ManagedLibraryArtifactResolver.IsAllowed(library))
                 continue;
+            string? localPrimary = null;
+            if (localOutputs is not null && library["downloads"]?["artifact"] is JsonObject declared
+                && string.IsNullOrWhiteSpace(MappingString(declared["url"])))
+            {
+                var relativePath = MappingString(declared["path"]);
+                if (string.IsNullOrWhiteSpace(relativePath)
+                    && ManagedLibraryArtifactResolver.TryBuildMavenPath(MappingString(library["name"]) ?? string.Empty, null, out var inferred))
+                    relativePath = inferred;
+                var path = relativePath?.Replace('\\', '/');
+                if (path is not null && localOutputs.Contains(path) && !embeddedEntries.ContainsKey(path))
+                    localPrimary = path;
+            }
             var resolved = ManagedLibraryArtifactResolver.EnumerateDownloads(library).ToList();
-            if (resolved.Count == 0)
+            if (resolved.Count == 0 && localPrimary is null)
                 throw SafeExceptionLog.Describe(new InvalidDataException("Forge installer library cannot be resolved."), "InstallerLibraryUnresolvable", ("MetadataField", "libraries.name/downloads"));
             foreach (var artifact in resolved)
-                AddLibrary(artifact, embeddedEntries, destination);
+            {
+                if (!string.Equals(localPrimary, artifact.RelativePath.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))
+                    AddLibrary(artifact, embeddedEntries, destination);
+            }
         }
     }
 
@@ -539,49 +572,67 @@ internal sealed partial class LoaderInstallerArtifactService
         JsonObject profile,
         IReadOnlyDictionary<string, string> embeddedEntries,
         IDictionary<string, ForgeInstallerLibrary> prerequisites,
-        ModpackInstallEnvironment environment)
+        ModpackInstallEnvironment environment,
+        IReadOnlyDictionary<string, string> data,
+        List<ForgeClientProcessor>? steps)
     {
         if (profile["processors"] is not JsonArray processors)
+        {
+            if (steps is not null && profile["processors"] is not null)
+                throw InvalidProcessor("InvalidProcessorList");
             return [];
-        var data = ReadSideData(profile["data"] as JsonObject, environment);
+        }
+        if (steps is not null && processors.Any(item => item is not JsonObject))
+            throw InvalidProcessor("InvalidProcessorList");
         var outputs = new Dictionary<string, ForgeProcessorOutput>(StringComparer.OrdinalIgnoreCase);
         var sideProcessors = processors
-            .OfType<JsonObject>()
-            .Where(processor => RunsOnSide(processor, environment))
+            .Select((node, index) => (Processor: node as JsonObject, Index: index))
+            .Where(item => item.Processor is not null && RunsOnSide(item.Processor, environment))
             .ToArray();
 
         // Forge processor chains commonly feed an earlier generated Maven-shaped
         // output into a later processor. Resolve the complete output set first so
         // those values are not mistaken for remotely downloadable prerequisites.
-        foreach (var processor in sideProcessors)
+        foreach (var (processor, processorIndex) in sideProcessors)
         {
-            AddCoordinate(processor["jar"]?.GetValue<string>(), embeddedEntries, prerequisites);
-            if (processor["classpath"] is JsonArray classpath)
+            var descriptor = processor!;
+            var coordinate = MappingString(descriptor["jar"]);
+            var stepOutputs = new Dictionary<string, ForgeProcessorOutput>(StringComparer.OrdinalIgnoreCase);
+            AddCoordinate(coordinate, embeddedEntries, prerequisites);
+            if (descriptor["classpath"] is JsonArray classpath)
             {
                 foreach (var item in classpath)
                     AddCoordinate(item?.GetValue<string>(), embeddedEntries, prerequisites);
             }
-            if (processor["outputs"] is JsonObject declaredOutputs)
+            if (descriptor["outputs"] is JsonObject declaredOutputs)
             {
                 foreach (var output in declaredOutputs)
-                    AddOutput(outputs, output.Key, output.Value?.GetValue<string>(), data);
+                    AddOutput(stepOutputs, output.Key, output.Value?.GetValue<string>(), data);
             }
-            if (processor["args"] is not JsonArray arguments)
-                continue;
-            for (var index = 0; index < arguments.Count; index++)
+            if (descriptor["args"] is JsonArray arguments)
             {
-                var argument = arguments[index]?.GetValue<string>();
-                if (IsProcessorOutputOption(argument) && index + 1 < arguments.Count)
+                for (var index = 0; index < arguments.Count; index++)
                 {
-                    TryAddArgumentOutput(outputs, arguments[index + 1]?.GetValue<string>(), data);
-                    index++;
+                    var argument = MappingString(arguments[index]);
+                    if (IsProcessorOutputOption(argument) && index + 1 < arguments.Count)
+                        TryAddArgumentOutput(stepOutputs, MappingString(arguments[++index]), data);
+                    else if (argument is not null && argument.StartsWith("--", StringComparison.Ordinal)
+                        && argument.IndexOf('=') is var equals && equals > 0
+                        && IsProcessorOutputOption(argument[..equals]))
+                        TryAddArgumentOutput(stepOutputs, argument[(equals + 1)..], data);
                 }
             }
+            foreach (var output in stepOutputs.Values)
+                MergeProcessorOutput(outputs, output);
+            if (steps is not null)
+                steps.Add(ReadClientProcessor(descriptor, processorIndex, coordinate, stepOutputs.Values.ToArray()));
         }
+        if (steps is not null)
+            TryAddArgumentOutput(outputs, "{PATCHED}", data);
 
-        foreach (var processor in sideProcessors)
+        foreach (var (processor, _) in sideProcessors)
         {
-            if (processor["args"] is not JsonArray arguments)
+            if (processor!["args"] is not JsonArray arguments)
                 continue;
             for (var index = 0; index < arguments.Count; index++)
             {
@@ -589,6 +640,13 @@ internal sealed partial class LoaderInstallerArtifactService
                 if (IsProcessorOutputOption(argument) && index + 1 < arguments.Count)
                 {
                     index++;
+                    continue;
+                }
+                if (argument is not null && argument.StartsWith("--", StringComparison.Ordinal)
+                    && argument.IndexOf('=') is var equals && equals > 0)
+                {
+                    if (!IsProcessorOutputOption(argument[..equals]))
+                        AddArgumentCoordinate(argument[(equals + 1)..], data, outputs, embeddedEntries, prerequisites);
                     continue;
                 }
                 AddArgumentCoordinate(argument, data, outputs, embeddedEntries, prerequisites);
@@ -707,13 +765,18 @@ internal sealed partial class LoaderInstallerArtifactService
         var isPatchedOutput = IsPatchedOutput(token, relativePath, data);
         if (isPatchedOutput)
             resolvedHash = null;
+        MergeProcessorOutput(outputs, new ForgeProcessorOutput(relativePath, resolvedHash));
+    }
+
+    private static void MergeProcessorOutput(IDictionary<string, ForgeProcessorOutput> outputs, ForgeProcessorOutput incoming)
+    {
+        var relativePath = incoming.RelativePath;
+        var resolvedHash = incoming.TrustedSha1;
         if (outputs.TryGetValue(relativePath, out var existing) && !Compatible(existing.TrustedSha1, resolvedHash))
             throw SafeExceptionLog.Describe(new InvalidDataException($"Forge processor declared conflicting output checksums: {relativePath}"), "ConflictingProcessorOutputHashes", ("Artifact", relativePath), ("ExistingHash", existing.TrustedSha1), ("IncomingHash", resolvedHash));
         outputs[relativePath] = new ForgeProcessorOutput(
             relativePath,
-            isPatchedOutput
-                ? null
-                : existing?.TrustedSha1 ?? resolvedHash);
+            existing?.TrustedSha1 ?? resolvedHash);
     }
 
     private static bool IsPatchedOutput(

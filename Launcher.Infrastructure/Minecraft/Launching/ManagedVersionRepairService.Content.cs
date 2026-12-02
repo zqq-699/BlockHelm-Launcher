@@ -119,6 +119,7 @@ private async Task EnsureVersionJarAsync(
         JsonObject versionJson,
         bool allowRepair,
         ManagedVersionRepairDownloadBatch downloadBatch,
+        IReadOnlySet<string>? generatedLibraryPaths,
         CancellationToken cancellationToken)
     {
         if (versionJson["libraries"] is not JsonArray libraries)
@@ -133,6 +134,8 @@ private async Task EnsureVersionJarAsync(
 
             foreach (var artifact in ManagedLibraryArtifactResolver.EnumerateDownloads(library))
             {
+                if (generatedLibraryPaths?.Contains("libraries/" + artifact.RelativePath.Replace('\\', '/')) == true)
+                    continue;
                 var librariesRoot = Path.Combine(minecraftDirectory, "libraries");
                 var destinationPath = MinecraftPathGuard.EnsureWithin(
                     Path.Combine(librariesRoot, artifact.RelativePath.Replace('/', Path.DirectorySeparatorChar)),

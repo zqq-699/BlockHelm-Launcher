@@ -224,11 +224,22 @@ internal sealed partial class ManagedVersionRepairService : IManagedVersionRepai
             allowRepair ? LaunchProgressStages.RepairingLibraries : LaunchProgressStages.CheckingFiles,
             allowRepair ? "Repairing shared libraries" : "Checking launch files",
             48);
+        IReadOnlySet<string>? generatedLibraryPaths = null;
+        if (loaderIdentity?.LoaderKind is LoaderKind.Forge or LoaderKind.NeoForge)
+        {
+            var loaderManifest = await LoaderArtifactManifestStore.ReadAsync(versionDirectory, loaderIdentity, cancellationToken)
+                .ConfigureAwait(false);
+            generatedLibraryPaths = loaderManifest.Manifest?.Artifacts
+                .Where(artifact => artifact.Kind == LoaderArtifactKind.ProcessorOutput)
+                .Select(artifact => artifact.RelativePath)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
         await EnsureLibrariesAsync(
             minecraftDirectory,
             resolvedVersion.VersionJson,
             allowRepair,
             downloadBatch,
+            generatedLibraryPaths,
             cancellationToken);
 
         ReportProgress(

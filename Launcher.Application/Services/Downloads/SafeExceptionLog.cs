@@ -28,6 +28,18 @@ public static class SafeExceptionLog
     private static readonly ConditionalWeakTable<Exception, DetailSlot> Details = new();
     private const int MaximumDiagnosticCharacters = 64 * 1024;
     private const int MaximumFieldCharacters = 16 * 1024;
+    public static bool IsDiskFull(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is IOException && current.HResult is unchecked((int)0x80070027) or unchecked((int)0x80070070))
+                return true;
+            if (current is AggregateException aggregate && aggregate.InnerExceptions.Any(IsDiskFull))
+                return true;
+        }
+        return false;
+    }
+
     public static T Describe<T>(T exception, string code, params (string Key, object? Value)[] fields) where T : Exception
     {
         var detail = new Detail(code, fields.ToDictionary(field => field.Key, field => field.Value));

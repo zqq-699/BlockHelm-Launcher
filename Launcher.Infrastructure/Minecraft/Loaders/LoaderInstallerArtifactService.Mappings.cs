@@ -46,7 +46,8 @@ internal sealed partial class LoaderInstallerArtifactService
         string minecraftDirectory,
         JsonObject? verifiedVersionMetadata,
         ModpackInstallEnvironment environment,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool managedClient = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         await using var source = new FileStream(installerPath, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -71,7 +72,11 @@ internal sealed partial class LoaderInstallerArtifactService
             if (options.GetValueOrDefault("task") != "DOWNLOAD_MOJMAPS")
                 continue;
             if (options.GetValueOrDefault("side") == oppositeSide)
+            {
+                if (managedClient)
+                    throw InvalidMappings("ProcessorSide", index, side);
                 continue;
+            }
             if (!IsMappingsTool(processor["jar"]))
             {
                 logger.LogDebug("Mappings processor uses an unsupported tool. ProcessorIndex={ProcessorIndex} Tool={Tool} Side={Side}",
@@ -122,6 +127,8 @@ internal sealed partial class LoaderInstallerArtifactService
 
         InstallerMappingsPlan? Fallback(string reason, int? processorIndex = null)
         {
+            if (managedClient)
+                throw InvalidMappings(reason, processorIndex ?? -1, side);
             logger.LogWarning("Mappings preparation is unsupported; using the original installer. Reason={Reason} ProcessorIndex={ProcessorIndex} Side={Side}",
                 reason, processorIndex, side);
             return null;

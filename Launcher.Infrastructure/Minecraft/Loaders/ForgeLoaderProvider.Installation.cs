@@ -73,8 +73,6 @@ private async Task<string> InstallCoreAsync(
             selectedLoaderVersion,
             catalogStopwatch.ElapsedMilliseconds);
 
-        // 安装器会创建名称不可完全预测的中间版本；快照用于失败和成功后的精确清理。
-        var existingVersionNames = LoaderVersionDirectoryTransaction.CaptureExistingVersions(gameDirectory);
         var installerSessionDirectory = Path.Combine(tempRootDirectory, "launcher-forge", Guid.NewGuid().ToString("N"));
         var installerJarPath = Path.Combine(installerSessionDirectory, $"forge-{minecraftVersion}-{selectedLoaderVersion}-installer.jar");
         var installerMinecraftDirectory = Path.Combine(installerSessionDirectory, ".minecraft");
@@ -83,12 +81,9 @@ private async Task<string> InstallCoreAsync(
             sharedMinecraftDirectory);
         using var downloadOperation = VanillaLoaderProvider.CreateDownloadOperationContext(installPathLayout.Path);
         Directory.CreateDirectory(installerSessionDirectory);
-        InstallerProcessResult? installerOutput = null;
 
         try
         {
-            LoaderVersionDirectoryTransaction.EnsureLauncherProfileExists(installerMinecraftDirectory);
-
             var installerArtifactService = new LoaderInstallerArtifactService(
                 httpClient,
                 installerRunner,
@@ -97,17 +92,15 @@ private async Task<string> InstallCoreAsync(
                 logger,
                 tempRootDirectory);
             var prerequisiteSeeder = new LoaderInstallerPrerequisiteSeeder(httpClient, downloadSpeedLimitState, logger);
-            var (workspaceSnapshot, installerPlan) = await installerArtifactService.PrepareAndRunClientInstallerAsync(
-                installPathLayout, minecraftVersion, installerJarPath, "Forge",
+            var (workspaceSnapshot, installerPlan, sourceVersionName) = await installerArtifactService.PrepareAndRunClientInstallerAsync(
+                installPathLayout, minecraftVersion, installerJarPath, "Forge", $"{minecraftVersion}-forge-{selectedLoaderVersion}",
                 token => DownloadInstallerAsync(catalogEntry.InstallerUrl, installerJarPath, minecraftVersion,
                     downloadSourcePreference, token, downloadSpeedLimitMbPerSecond, speedMeter),
-                async (installer, token) =>
-                {
-                    installerOutput = await RunForgeInstallerAsync(
-                        installerJarPath, installer.ExecutionInstallerPath, installerMinecraftDirectory, sharedMinecraftDirectory,
-                        minecraftVersion, isolatedVersionName, selectedLoaderVersion, downloadSourcePreference, progress,
-                        token, downloadSpeedLimitMbPerSecond).ConfigureAwait(false);
-                },
+                token => ResolveForgeInstallerJavaAsync(sharedMinecraftDirectory, minecraftVersion, isolatedVersionName,
+                    selectedLoaderVersion, downloadSourcePreference, progress, token, downloadSpeedLimitMbPerSecond),
+                installerRunner,
+                token => InstallLegacyForgeClientAsync(installerJarPath, installerMinecraftDirectory, minecraftVersion,
+                    selectedLoaderVersion, downloadSourcePreference, progress, token, downloadSpeedLimitMbPerSecond),
                 prerequisiteSeeder, finalVersionInstaller, downloadSourcePreference, downloadSpeedLimitMbPerSecond,
                 downloadOperation, progress, speedMeter, cancellationToken).ConfigureAwait(false);
 
@@ -116,17 +109,12 @@ private async Task<string> InstallCoreAsync(
                 installerMinecraftDirectory,
                 installerPlan,
                 cancellationToken)).ConfigureAwait(false);
+            downloadOperation.LocalLoaderOutputs = sandboxOutputs;
         logger.LogInformation(
                 "Forge installer sandbox artifact validation completed. MinecraftVersion={MinecraftVersion} LoaderVersion={LoaderVersion} DurationMs={DurationMs}",
                 minecraftVersion,
                 selectedLoaderVersion,
                 sandboxValidationStopwatch.ElapsedMilliseconds);
-
-            var sourceVersionName = DownloadDiagnostics.RunStage(logger, "InstalledVersionIdentification", () => FindInstalledSourceVersionName(
-                installerMinecraftDirectory,
-                minecraftVersion,
-                selectedLoaderVersion,
-                [], logger));
 
             progress?.Report(new LauncherProgress(InstallProgressStages.FinalizingVersion, string.Empty));
             var finalizationStopwatch = Stopwatch.StartNew();
@@ -211,6 +199,12 @@ private async Task<string> InstallCoreAsync(
                 installerPlan,
                 publishedOutputs,
                 cancellationToken).ConfigureAwait(false);
+            await DownloadDiagnostics.RunStageAsync(logger, "ArtifactValidation", () => installerArtifactService.ValidatePublishedArtifactsAsync(
+                sharedMinecraftDirectory,
+                installerPlan,
+                cancellationToken,
+                downloadOperation,
+                previouslyInspectedOutputs: publishedOutputs)).ConfigureAwait(false);
         logger.LogInformation(
                 "Forge final version content installation completed. MinecraftVersion={MinecraftVersion} LoaderVersion={LoaderVersion} VersionName={VersionName} DurationMs={DurationMs}",
                 minecraftVersion,
@@ -231,27 +225,11 @@ private async Task<string> InstallCoreAsync(
                 selectedLoaderVersion,
                 finalVersionName,
                 versionCopyStopwatch.ElapsedMilliseconds);
-            var publishedValidationStopwatch = Stopwatch.StartNew();
-            await DownloadDiagnostics.RunStageAsync(logger, "ArtifactValidation", () => installerArtifactService.ValidatePublishedArtifactsAsync(
-                sharedMinecraftDirectory,
-                installerPlan,
-                cancellationToken,
-                downloadOperation,
-                previouslyInspectedOutputs: publishedOutputs)).ConfigureAwait(false);
-        logger.LogInformation(
-                "Forge published artifact validation completed. MinecraftVersion={MinecraftVersion} LoaderVersion={LoaderVersion} DurationMs={DurationMs}",
-                minecraftVersion,
-                selectedLoaderVersion,
-                publishedValidationStopwatch.ElapsedMilliseconds);
-
-            LoaderVersionDirectoryTransaction.CleanupCreatedVersionDirectories(gameDirectory, existingVersionNames, finalVersionName, logger);
             return finalVersionName;
         }
         catch (Exception exception)
         {
             logger.LogError(exception, "Loader installation failed before cleanup. MinecraftVersion={MinecraftVersion} LoaderVersion={LoaderVersion}", minecraftVersion, selectedLoaderVersion);
-            installerOutput?.LogAfterFailure(logger);
-            LoaderVersionDirectoryTransaction.CleanupCreatedVersionDirectories(gameDirectory, existingVersionNames, preserveVersionName: null, logger);
             throw;
         }
         finally
@@ -298,10 +276,7 @@ private async Task<string> InstallCoreAsync(
         return (selectedLoaderVersion, catalogEntry);
     }
 
-    private async Task<InstallerProcessResult?> RunForgeInstallerAsync(
-        string installerJarPath,
-        string executionInstallerPath,
-        string installerMinecraftDirectory,
+    private async Task<string> ResolveForgeInstallerJavaAsync(
         string sharedMinecraftDirectory,
         string minecraftVersion,
         string isolatedVersionName,
@@ -328,36 +303,6 @@ private async Task<string> InstallCoreAsync(
                 cancellationToken)
             .ConfigureAwait(false);
         progress?.Report(new LauncherProgress(InstallProgressStages.RunningLoaderInstaller, string.Empty));
-
-        try
-        {
-            return await DownloadDiagnostics.RunStageAsync(logger, "JavaInstallerProcess", () => installerRunner.RunInstallerAsync(
-                javaRuntime.ExecutablePath,
-                executionInstallerPath,
-                installerMinecraftDirectory,
-                cancellationToken));
-        }
-        catch (InvalidOperationException exception) when (IsLegacyForgeInstallClientFailure(exception))
-        {
-            logger.LogDebug(
-                exception,
-                "Legacy Forge installer fallback diagnostic. MinecraftVersion={MinecraftVersion} LoaderVersion={LoaderVersion}",
-                minecraftVersion,
-                selectedLoaderVersion);
-            logger.LogWarning(
-                "Legacy Forge installer detected because --installClient is unsupported. MinecraftVersion={MinecraftVersion} LoaderVersion={LoaderVersion}",
-                minecraftVersion,
-                selectedLoaderVersion);
-            await InstallLegacyForgeClientAsync(
-                installerJarPath,
-                installerMinecraftDirectory,
-                minecraftVersion,
-                selectedLoaderVersion,
-                downloadSourcePreference,
-                progress,
-                cancellationToken,
-                downloadSpeedLimitMbPerSecond);
-            return null;
-        }
+        return javaRuntime.ExecutablePath;
     }
 }

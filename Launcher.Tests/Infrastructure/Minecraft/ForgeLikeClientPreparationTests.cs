@@ -30,7 +30,23 @@ public sealed class ForgeLikeClientPreparationTests : TestTempDirectory
     private static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(8);
 
     [Fact]
-    public async Task MissingProcessorOutputRetainsSuccessfulInstallerContext()
+    public async Task ProcessorArchiveInputCannotEscapeTheInstaller()
+    {
+        using var fixture = new Installation(TempRoot, LoaderKind.Forge, false, false, unsafePatchPath: true);
+        fixture.FinishInstaller.TrySetResult();
+        fixture.FinishBaseContent.TrySetResult();
+        fixture.FinishDependency.TrySetResult();
+        using var cancellation = new CancellationTokenSource(TestTimeout);
+
+        var failure = await Assert.ThrowsAsync<LoaderProcessorInstallationException>(() => fixture.StartAsync(cancellation.Token));
+
+        Assert.Contains("InvalidProcessorArchiveInput", SafeExceptionLog.Format(failure));
+        Assert.False(fixture.JavaStarted);
+        Assert.False(Directory.Exists(fixture.FinalDirectory));
+    }
+
+    [Fact]
+    public async Task MissingProcessorOutputReportsTheSuccessfulProcessAndFailsInstallation()
     {
         using (var sink = LauncherLogConfiguration.CreateLogger(new LoggingLevelSwitch(LogEventLevel.Verbose),
             new LoggingLevelSwitch(LogEventLevel.Warning), TempRoot))
@@ -44,12 +60,14 @@ public sealed class ForgeLikeClientPreparationTests : TestTempDirectory
             fixture.FinishBaseContent.TrySetResult();
             fixture.FinishDependency.TrySetResult();
             using var cancellation = new CancellationTokenSource(TestTimeout);
-            await Assert.ThrowsAsync<InvalidDataException>(() => fixture.StartAsync(cancellation.Token));
+            var failure = await Assert.ThrowsAsync<LoaderProcessorInstallationException>(() => fixture.StartAsync(cancellation.Token));
+            Assert.IsType<InvalidDataException>(failure.InnerException);
             Assert.True(fixture.JavaCompletedSignal.Task.IsCompletedSuccessfully);
+            Assert.False(Directory.Exists(fixture.FinalDirectory));
         }
 
         var output = string.Join('\n', Directory.GetFiles(TempRoot, "bhl*.log").Select(File.ReadAllText));
-        Assert.Contains("Stage=ArtifactValidation", output);
+        Assert.Contains("Stage=LoaderProcessor", output);
         Assert.Contains("missing-1.jar", output);
         Assert.Contains("ProcessId=42 ExitCode=0", output);
         Assert.Contains("test installer stdout", output);
@@ -57,13 +75,12 @@ public sealed class ForgeLikeClientPreparationTests : TestTempDirectory
     }
 
     [Theory]
-    [InlineData(LoaderKind.Forge, false)]
-    [InlineData(LoaderKind.NeoForge, false)]
-    [InlineData(LoaderKind.Forge, true)]
-    public async Task AssetsLibrariesAndMappingsStartWhileTheClientJarIsPending(LoaderKind loader, bool fallbackToOriginalInstaller)
+    [InlineData(LoaderKind.Forge)]
+    [InlineData(LoaderKind.NeoForge)]
+    public async Task AssetsLibrariesAndMappingsStartWhileTheClientJarIsPending(LoaderKind loader)
     {
         using var fixture = new Installation(TempRoot, loader, false, false,
-            withMappingsAndSharedDependency: true, fallbackToOriginalInstaller: fallbackToOriginalInstaller)
+            withMappingsAndSharedDependency: true)
         {
             SupportsSplitBaseContent = true, HoldClient = true
         };
@@ -160,6 +177,8 @@ public sealed class ForgeLikeClientPreparationTests : TestTempDirectory
             fixture.FinishBaseContent.TrySetResult();
             fixture.FinishDependency.TrySetResult();
             await Task.WhenAll(fixture.AssetsStarted.Task, fixture.JavaStartedSignal.Task).WaitAsync(TestTimeout);
+            var concurrentVersion = Path.Combine(Path.GetDirectoryName(fixture.FinalDirectory)!, "another-instance");
+            Directory.CreateDirectory(concurrentVersion);
             if (userCancels)
                 await cancellation.CancelAsync();
             else
@@ -175,6 +194,7 @@ public sealed class ForgeLikeClientPreparationTests : TestTempDirectory
                 Assert.Same(fixture.BaseFailure, Assert.IsType<MinecraftAssetInstallationException>(failure).InnerException);
             Assert.Empty(Directory.GetDirectories(fixture.InstallerRoot));
             Assert.False(Directory.Exists(fixture.FinalDirectory));
+            Assert.True(Directory.Exists(concurrentVersion));
             Assert.All(fixture.ProgressUpdates, progress => Assert.InRange(progress.Percent!.Value, 0, 99));
         }
         finally
@@ -291,6 +311,7 @@ public sealed class ForgeLikeClientPreparationTests : TestTempDirectory
         private const string RuntimeLibrary = "loader runtime library";
         private const string RuntimeLibraryPath = "example/runtime/1/runtime-1.jar";
         private const string RuntimeLibraryUrl = "https://libraries.minecraft.net/" + RuntimeLibraryPath;
+        private const string GeneratedPath = "net/minecraftforge/forge/1/forge-1-client.jar";
         private readonly LoaderKind loader;
         private readonly string version;
         private readonly string loaderVersion;
@@ -302,7 +323,7 @@ public sealed class ForgeLikeClientPreparationTests : TestTempDirectory
         private readonly HttpClient client;
         private readonly bool legacyMetadata;
         private readonly bool withMappingsAndSharedDependency;
-        private readonly bool fallbackToOriginalInstaller;
+        private readonly bool missingProcessorOutput;
         private readonly ProgressCapture progressCapture = new();
         private readonly IProgress<LauncherProgress> progress;
         private int clientRequests;
@@ -351,13 +372,13 @@ public sealed class ForgeLikeClientPreparationTests : TestTempDirectory
             : NeoForgeArtifactResolver.ResolveInstaller(version, loaderVersion).Url;
 
         public Installation(string root, LoaderKind loader, bool warmCache, bool legacyMetadata,
-            bool withMappingsAndSharedDependency = false, bool fallbackToOriginalInstaller = false, bool useUnifiedCard = false,
-            bool missingProcessorOutput = false)
+            bool withMappingsAndSharedDependency = false, bool useUnifiedCard = false,
+            bool missingProcessorOutput = false, bool unsafePatchPath = false)
         {
             this.loader = loader;
             this.legacyMetadata = legacyMetadata;
             this.withMappingsAndSharedDependency = withMappingsAndSharedDependency;
-            this.fallbackToOriginalInstaller = fallbackToOriginalInstaller;
+            this.missingProcessorOutput = missingProcessorOutput;
             version = loader == LoaderKind.Forge ? "1.20.1" : "1.21.1";
             loaderVersion = loader == LoaderKind.Forge ? "47.2.0" : "21.1.250";
             shared = Path.Combine(root, "shared");
@@ -380,7 +401,7 @@ public sealed class ForgeLikeClientPreparationTests : TestTempDirectory
             }.ToJsonString();
             if (warmCache)
                 WriteFile(Path.Combine(shared, "versions", version, version + ".jar"), ClientJar);
-            installerBytes = CreateInstaller(missingProcessorOutput);
+            installerBytes = CreateInstaller(missingProcessorOutput, unsafePatchPath);
             client = new HttpClient(this, disposeHandler: false);
             progress = new InstallCardProgressMapper(progressCapture, loader, hasOptionalContent: false, useUnifiedCard);
         }
@@ -471,6 +492,8 @@ public sealed class ForgeLikeClientPreparationTests : TestTempDirectory
             using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(path.Versions, versionName, versionName + ".json")));
             Assert.Contains(document.RootElement.GetProperty("libraries").EnumerateArray(),
                 library => library.GetProperty("name").GetString() == "example:derived:1");
+            Assert.Contains(GeneratedPath, operation.LocalLoaderOutputs!.Keys);
+            Assert.True(File.Exists(Path.Combine(path.Library, GeneratedPath)));
             WriteFile(DerivedLibrary, "derived library");
         }
 
@@ -491,14 +514,19 @@ public sealed class ForgeLikeClientPreparationTests : TestTempDirectory
             WriteFile(Path.Combine(path.Assets, "prepared.asset"), "vanilla asset");
         }
 
-        public async Task<InstallerProcessResult?> RunInstallerAsync(string javaExecutablePath, string installerJarPath, string minecraftDirectory, CancellationToken token)
+        public async Task<InstallerProcessResult?> RunProcessorAsync(string javaExecutablePath, IReadOnlyList<string> arguments,
+            string minecraftDirectory, CancellationToken token)
         {
             JavaStarted = true;
             Assert.Equal(ClientJar, File.ReadAllText(Path.Combine(minecraftDirectory, "versions", version, version + ".jar")));
             Assert.Equal(Dependency, File.ReadAllText(Path.Combine(minecraftDirectory, "libraries", DependencyPath)));
+            Assert.Equal("-cp", arguments[0]);
+            Assert.Equal("example.Processor", arguments[2]);
+            Assert.Equal(ClientJar, File.ReadAllText(arguments[4]));
+            Assert.NotEqual(Path.Combine(minecraftDirectory, "versions", version, version + ".jar"), arguments[4]);
+            Assert.Equal("embedded patch", File.ReadAllText(arguments[6]));
             if (withMappingsAndSharedDependency)
             {
-                Assert.Equal(!fallbackToOriginalInstaller, Path.GetFileName(installerJarPath).Contains(".bhl-managed-", StringComparison.Ordinal));
                 Assert.Equal(SharedDependency, File.ReadAllText(Path.Combine(minecraftDirectory, "libraries", SharedDependencyPath)));
                 Assert.Equal(Mappings, File.ReadAllText(Path.Combine(minecraftDirectory, "libraries", MappingsPath)));
             }
@@ -515,13 +543,13 @@ public sealed class ForgeLikeClientPreparationTests : TestTempDirectory
             JavaStartedSignal.TrySetResult();
             if (HoldJava)
                 await WaitForBranchAsync(FinishJava.Task, token);
-            var id = loader == LoaderKind.Forge
-                ? $"{version}-forge-{loaderVersion}"
-                : NeoForgeArtifactResolver.ResolveInstaller(version, loaderVersion).ExpectedVersionId;
-            WriteFile(Path.Combine(minecraftDirectory, "versions", id, id + ".json"), JsonSerializer.Serialize(new
+            if (!missingProcessorOutput)
             {
-                id, inheritsFrom = version, libraries = new[] { new { name = "example:derived:1" } }
-            }));
+                Assert.Equal(Path.Combine(minecraftDirectory, "libraries", GeneratedPath.Replace('/', Path.DirectorySeparatorChar)), arguments[8]);
+                using var archive = ZipFile.Open(arguments[8], ZipArchiveMode.Create);
+                using var writer = new StreamWriter(archive.CreateEntry("patched.class").Open());
+                writer.Write("generated bytes");
+            }
             JavaCompletedSignal.TrySetResult();
             return new InstallerProcessResult(42, "test installer stdout", "test installer stderr", null);
         }
@@ -554,7 +582,7 @@ public sealed class ForgeLikeClientPreparationTests : TestTempDirectory
             }
         }
 
-        private byte[] CreateInstaller(bool missingProcessorOutput)
+        private byte[] CreateInstaller(bool missingProcessorOutput, bool unsafePatchPath)
         {
             using var stream = new MemoryStream();
             using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
@@ -565,15 +593,24 @@ public sealed class ForgeLikeClientPreparationTests : TestTempDirectory
                 {
                     ["name"] = "example:preinstall:1", ["downloads"] = new JsonObject { ["artifact"] = library }
                 });
-                var profile = new JsonObject { ["minecraft"] = version, ["libraries"] = libraries };
-                if (missingProcessorOutput)
+                var steps = new JsonArray();
+                var profile = new JsonObject
                 {
-                    profile["processors"] = new JsonArray(new JsonObject
+                    ["minecraft"] = version, ["libraries"] = libraries, ["processors"] = steps,
+                    ["data"] = new JsonObject
                     {
-                        ["jar"] = "example:preinstall:1",
-                        ["outputs"] = new JsonObject { ["[example:missing:1]"] = Hash("expected output") }
+                        ["BINPATCH"] = new JsonObject { ["client"] = unsafePatchPath ? "/../outside.lzma" : "/data/client.lzma" }
+                    }
+                };
+                var versionLibraries = new JsonArray(new JsonObject { ["name"] = "example:derived:1" },
+                    new JsonObject
+                    {
+                        ["name"] = "net.minecraftforge:forge:1:client",
+                        ["downloads"] = new JsonObject { ["artifact"] = new JsonObject
+                        {
+                            ["path"] = GeneratedPath, ["url"] = "", ["sha1"] = Hash("an alternate valid build")
+                        } }
                     });
-                }
                 if (withMappingsAndSharedDependency)
                 {
                     libraries.Add(SharedLibraryMetadata());
@@ -584,26 +621,42 @@ public sealed class ForgeLikeClientPreparationTests : TestTempDirectory
                         ["name"] = $"net.minecraft:client:{version}:mappings@txt",
                         ["downloads"] = new JsonObject { ["artifact"] = mappingsArtifact }
                     });
-                    profile["processors"] = new JsonArray(new JsonObject
+                    steps.Add(new JsonObject
                     {
                         ["jar"] = "net.minecraftforge:installertools:1",
                         ["args"] = new JsonArray("--task", "DOWNLOAD_MOJMAPS", "--version", version, "--side", "client",
-                            "--output", $"[net.minecraft:client:{version}:mappings@txt]"),
-                        ["outputs"] = new JsonObject { ["[example:runtime:1]"] = Hash(RuntimeLibrary) }
+                            "--output", $"[net.minecraft:client:{version}:mappings@txt]")
                     });
                     var runtimeArtifact = DownloadMetadata(RuntimeLibraryUrl, RuntimeLibrary);
                     runtimeArtifact["path"] = RuntimeLibraryPath;
-                    WriteEntry("version.json", new JsonObject
+                    runtimeArtifact["url"] = "";
+                    versionLibraries.Add(new JsonObject
                     {
-                        ["libraries"] = new JsonArray(new JsonObject
-                        {
-                            ["name"] = "example:runtime:1",
-                            ["downloads"] = new JsonObject { ["artifact"] = runtimeArtifact }
-                        })
-                    }.ToJsonString());
+                        ["name"] = "example:runtime:1",
+                        ["url"] = "https://libraries.minecraft.net/",
+                        ["downloads"] = new JsonObject { ["artifact"] = runtimeArtifact }
+                    });
                     WriteEntry("maven/net/minecraftforge/installertools/1/installertools-1.jar", "test tool");
-                    if (!fallbackToOriginalInstaller)
-                        WriteEntry("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\nMain-Class: example.Installer\r\n\r\n");
+                }
+                var patchStep = new JsonObject
+                {
+                    ["jar"] = "example:processor:1",
+                    ["args"] = new JsonArray("--input", "{MINECRAFT_JAR}", "--apply", "{BINPATCH}", "--output",
+                        missingProcessorOutput ? "[example:missing:1]" : "[net.minecraftforge:forge:1:client]")
+                };
+                steps.Add(patchStep);
+                var id = loader == LoaderKind.Forge ? $"{version}-forge-{loaderVersion}"
+                    : NeoForgeArtifactResolver.ResolveInstaller(version, loaderVersion).ExpectedVersionId;
+                WriteEntry("version.json", new JsonObject { ["id"] = id, ["inheritsFrom"] = version, ["libraries"] = versionLibraries }.ToJsonString());
+                WriteEntry("data/client.lzma", "embedded patch");
+                WriteEntry("maven/example/derived/1/derived-1.jar", "derived library");
+                using (var tool = new MemoryStream())
+                {
+                    using (var jar = new ZipArchive(tool, ZipArchiveMode.Create, leaveOpen: true))
+                    using (var manifest = new StreamWriter(jar.CreateEntry("META-INF/MANIFEST.MF").Open()))
+                        manifest.Write("Manifest-Version: 1.0\r\nMain-Class: example.\r\n Processor\r\n\r\n");
+                    using var entry = archive.CreateEntry("maven/example/processor/1/processor-1.jar").Open();
+                    entry.Write(tool.ToArray());
                 }
                 WriteEntry("install_profile.json", profile.ToJsonString());
 

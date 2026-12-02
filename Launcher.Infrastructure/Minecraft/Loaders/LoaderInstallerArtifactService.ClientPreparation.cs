@@ -15,13 +15,16 @@ namespace Launcher.Infrastructure.Minecraft;
 
 internal sealed partial class LoaderInstallerArtifactService
 {
-    public async Task<(LoaderInstallerWorkspaceSnapshot Workspace, ForgeInstallerPlan Plan)> PrepareAndRunClientInstallerAsync(
+    public async Task<(LoaderInstallerWorkspaceSnapshot Workspace, ForgeInstallerPlan Plan, string SourceVersion)> PrepareAndRunClientInstallerAsync(
         MinecraftInstallPathLayout layout,
         string minecraftVersion,
         string installerPath,
         string loaderCategory,
+        string expectedVersionId,
         Func<CancellationToken, Task> downloadInstaller,
-        Func<PreparedLoaderInstaller, CancellationToken, Task> runInstaller,
+        Func<CancellationToken, Task<string>> resolveJava,
+        IForgeInstallerRunner runner,
+        Func<CancellationToken, Task<string>>? installLegacy,
         LoaderInstallerPrerequisiteSeeder seeder,
         IFinalVersionInstaller versionInstaller,
         DownloadSourcePreference preference,
@@ -89,33 +92,27 @@ internal sealed partial class LoaderInstallerArtifactService
             }
         }
 
-        async Task<(LoaderInstallerWorkspaceSnapshot, ForgeInstallerPlan)> PrepareAndRunJavaAsync()
+        async Task<(LoaderInstallerWorkspaceSnapshot, ForgeInstallerPlan, string)> PrepareAndRunJavaAsync()
         {
             await Task.WhenAll(baseTask, vanillaTask, mappingsTask, dependenciesTask).ConfigureAwait(false);
             var client = await baseTask.ConfigureAwait(false);
             var libraries = await dependenciesTask.ConfigureAwait(false);
-            var installer = await mappingsTask.ConfigureAwait(false);
-            var mappingPlan = await mappingPlanTask.ConfigureAwait(false);
-            if (mappingPlan is not null && ReferenceEquals(installer.Plan, await installerTask.ConfigureAwait(false)))
-            {
-                // The mappings branch already staged these files. Check them against
-                // the original plan without seeding over them from the shared cache.
-                await DownloadDiagnostics.RunStageAsync(logger, "InstallerFallbackDependencies", () =>
-                    MaterializePrerequisitesAsync(installerPath, installer.Plan, layout.WorkspaceMinecraftDirectory,
-                        preference, speedLimit, token, operation, speedMeter, parallelDownloads: true,
-                        includeLibrary: mappingPlan.Libraries.ContainsKey)).ConfigureAwait(false);
-            }
+            var mappings = await mappingsTask.ConfigureAwait(false);
+            var plan = mappings?.PreparedPlan ?? await installerTask.ConfigureAwait(false);
 
             token.ThrowIfCancellationRequested();
             parallelProgress?.ReportParallelInstallProgress(ParallelInstallPart.InstallerDependencies, 100);
-            await runInstaller(installer, token).ConfigureAwait(false);
+            var sourceVersion = plan.Client is null && installLegacy is not null
+                ? await installLegacy(token).ConfigureAwait(false)
+                : await RunClientProcessorsAsync(installerPath, layout.WorkspaceMinecraftDirectory, minecraftVersion,
+                    expectedVersionId, plan, mappings?.ProcessorIndices ?? [], resolveJava, runner, token).ConfigureAwait(false);
             await DownloadDiagnostics.RunStageAsync(logger, "RuntimeLibraries", () =>
-                MaterializeRuntimeLibrariesAsync(installerPath, installer.Plan, layout.WorkspaceMinecraftDirectory,
+                MaterializeRuntimeLibrariesAsync(installerPath, plan, layout.WorkspaceMinecraftDirectory,
                     preference, speedLimit, token, operation, speedMeter, parallelDownloads: true)).ConfigureAwait(false);
             parallelProgress?.ReportParallelInstallProgress(ParallelInstallPart.Loader, 100);
             if (parallelProgress is null && !assetsTask.IsCompleted)
                 progress?.Report(new LauncherProgress(ImportProgressStages.InstallingMinecraftBase, string.Empty));
-            return (MergeSeededFiles(client, libraries), installer.Plan);
+            return (MergeSeededFiles(client, libraries), plan, sourceVersion);
         }
 
         async Task<InstallerMappingsPlan?> ReadMappingsAsync()
@@ -124,18 +121,22 @@ internal sealed partial class LoaderInstallerArtifactService
             var metadata = await metadataTask.ConfigureAwait(false);
             return await DownloadDiagnostics.RunStageAsync(logger, "MappingsPlan", () =>
                 ReadInstallerMappingsPlanAsync(installerPath, plan, minecraftVersion, layout.WorkspaceMinecraftDirectory,
-                    metadata.VerifiedVersionMetadata, ModpackInstallEnvironment.Client, token)).ConfigureAwait(false);
+                    metadata.VerifiedVersionMetadata, ModpackInstallEnvironment.Client, token, managedClient: true)).ConfigureAwait(false);
         }
 
-        async Task<PreparedLoaderInstaller> PrepareMappingsAsync()
+        async Task<InstallerMappingsPlan?> PrepareMappingsAsync()
         {
             var mappings = await mappingPlanTask.ConfigureAwait(false);
-            var plan = await installerTask.ConfigureAwait(false);
-            var result = await DownloadDiagnostics.RunStageAsync(logger, "MappingsPreparation", () =>
-                PrepareInstallerMappingsAsync(installerPath, plan, mappings, minecraftVersion, layout.WorkspaceMinecraftDirectory,
-                    preference, speedLimit, token, operation, speedMeter, parallelDownloads: true)).ConfigureAwait(false);
+            if (mappings is not null)
+            {
+                await DownloadDiagnostics.RunStageAsync(logger, "MappingsPreparation", () =>
+                    MaterializeLibrariesAsync(installerPath, mappings.Libraries.Values, layout.WorkspaceMinecraftDirectory,
+                        preference, speedLimit, token, operation, speedMeter, parallelDownloads: true)).ConfigureAwait(false);
+                logger.LogInformation("Loader processor mappings prepared. ProcessorIndices={ProcessorIndices} MappingFiles={MappingFiles}",
+                    string.Join(",", mappings.ProcessorIndices), mappings.Libraries.Count);
+            }
             parallelProgress?.ReportParallelInstallProgress(ParallelInstallPart.Mappings, 100);
-            return result;
+            return mappings;
         }
 
         async Task<LoaderInstallerWorkspaceSnapshot> PrepareInstallerDependenciesAsync()
@@ -145,8 +146,7 @@ internal sealed partial class LoaderInstallerArtifactService
             var metadata = await metadataTask.ConfigureAwait(false);
             var result = await DownloadDiagnostics.RunStageAsync(logger, "InstallerDependencies", () =>
                 PrepareInstallerLibrariesAsync(metadata, plan, mappings)).ConfigureAwait(false);
-            // A fallback to the original installer may still need additional libraries before Java.
-            parallelProgress?.ReportParallelInstallProgress(ParallelInstallPart.InstallerDependencies, 80);
+            parallelProgress?.ReportParallelInstallProgress(ParallelInstallPart.InstallerDependencies, 100);
             return result;
         }
 
@@ -195,7 +195,8 @@ internal sealed partial class LoaderInstallerArtifactService
         {
             using var branch = DownloadDiagnostics.BeginBranch(logger, "LoaderInstaller");
             await DownloadDiagnostics.RunStageAsync(logger, "InstallerDownload", () => downloadInstaller(token)).ConfigureAwait(false);
-            var plan = await DownloadDiagnostics.RunStageAsync(logger, "InstallerPlan", () => ReadPlanAsync(installerPath, token))
+            var plan = await DownloadDiagnostics.RunStageAsync(logger, "InstallerPlan", () =>
+                ReadPlanAsync(installerPath, ModpackInstallEnvironment.Client, token, managedClient: true))
                 .ConfigureAwait(false);
             parallelProgress?.ReportParallelInstallProgress(ParallelInstallPart.Installer, 100);
             return plan;

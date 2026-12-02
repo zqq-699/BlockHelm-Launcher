@@ -676,6 +676,8 @@
   <data name="Status_InstallingLoaderFormat" xml:space="preserve"><value>正在安装 {0} {1}...</value></data>
   <data name="Status_InstanceInstalledFormat" xml:space="preserve"><value>游戏 {0} 已安装</value></data>
   <data name="Status_InstallFailed" xml:space="preserve"><value>安装失败，请稍后重试。</value></data>
+  <data name="Status_InstallDiskFull" xml:space="preserve"><value>磁盘空间不足。请在游戏目录和系统临时目录所在的磁盘上腾出空间后重试。</value></data>
+  <data name="Status_LoaderProcessorInstallFailed" xml:space="preserve"><value>加载器的本地安装步骤失败。请查看日志中的步骤和文件详情。</value></data>
   <data name="Status_MinecraftAssetInstallFailed" xml:space="preserve"><value>Minecraft 资源下载或校验失败，请稍后重试。</value></data>
   <data name="Status_ModpackPreparingArchive" xml:space="preserve"><value>正在准备整合包文件</value></data>
   <data name="Status_ModpackParsingManifest" xml:space="preserve"><value>正在解析整合包清单</value></data>

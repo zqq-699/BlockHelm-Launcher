@@ -95,10 +95,11 @@ public sealed class DownloadDiagnosticsTests : TestTempDirectory
     }
 
     [Fact]
-    public void CleanupEnumerationDenialCannotReplaceTheOriginalInstallerFailure()
+    public void WorkspaceCleanupDenialCannotReplaceTheOriginalInstallerFailure()
     {
         var versions = new DirectoryInfo(Path.Combine(TempRoot, "versions"));
         versions.Create();
+        File.WriteAllText(Path.Combine(versions.FullName, "pending.json"), "{}");
         var security = System.IO.FileSystemAclExtensions.GetAccessControl(versions);
         var originalSecurity = security.GetSecurityDescriptorSddlForm(System.Security.AccessControl.AccessControlSections.Access);
         using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
@@ -116,7 +117,7 @@ public sealed class DownloadDiagnosticsTests : TestTempDirectory
                 try { throw original; }
                 catch
                 {
-                    LoaderVersionDirectoryTransaction.CleanupCreatedVersionDirectories(TempRoot, [], null,
+                    LoaderVersionDirectoryTransaction.TryDeleteDirectory(versions.FullName,
                         factory.CreateLogger("CleanupEnumeration"));
                     throw;
                 }
@@ -129,7 +130,7 @@ public sealed class DownloadDiagnosticsTests : TestTempDirectory
             System.IO.FileSystemAclExtensions.SetAccessControl(versions, security);
         }
         var output = ReadLogs();
-        Assert.Contains("cleanup enumeration failed", output);
+        Assert.Contains("workspace cleanup denied", output);
         Assert.Contains("AccessDenied", output);
         Assert.DoesNotContain("private-original-failure", output);
     }
@@ -372,12 +373,15 @@ public sealed class DownloadDiagnosticsTests : TestTempDirectory
 
     [Theory]
     [InlineData(112, "DiskFull")]
+    [InlineData(39, "DiskFull")]
     [InlineData(5, "AccessDenied")]
     [InlineData(32, "SharingViolation")]
     public void LocalFileSystemFailureHasActionableCodeWithoutRawMessage(int nativeCode, string expected)
     {
+        var failure = new IOException("unlabelled-filesystem-secret", unchecked((int)0x80070000) | nativeCode);
+        Assert.Equal(expected == "DiskFull", SafeExceptionLog.IsDiskFull(new LoaderProcessorInstallationException(0, failure)));
         using (var sink = CreateMainLogger())
-            sink.Error(new IOException("unlabelled-filesystem-secret", unchecked((int)0x80070000) | nativeCode), "File publication failed.");
+            sink.Error(failure, "File publication failed.");
         var output = ReadLogs();
         Assert.Contains($"FileSystemFailure={expected}", output);
         Assert.DoesNotContain("unlabelled-filesystem-secret", output);
@@ -627,8 +631,8 @@ public sealed class DownloadDiagnosticsTests : TestTempDirectory
                     RedirectStandardOutput = true, RedirectStandardError = true
                 });
             }, factory.CreateLogger("InstallerInheritedOptions"));
-            var failure = await Assert.ThrowsAsync<InstallerProcessException>(() => runner.RunInstallerAsync(
-                Path.Combine(TempRoot, "java.exe"), "installer.jar", TempRoot, CancellationToken.None));
+            var failure = await Assert.ThrowsAsync<InstallerProcessException>(() => runner.RunProcessorAsync(
+                Path.Combine(TempRoot, "java.exe"), ["-cp", "tool.jar", "Example"], TempRoot, CancellationToken.None));
             Assert.DoesNotContain("unlabelled-", SafeExceptionLog.Format(failure));
         }
         var output = ReadLogs();
@@ -670,11 +674,11 @@ public sealed class DownloadDiagnosticsTests : TestTempDirectory
                 UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true
             }), logger);
-            var failure = await Assert.ThrowsAsync<InstallerProcessException>(() => runner.RunInstallerAsync(
+            var failure = await Assert.ThrowsAsync<InstallerProcessException>(() => runner.RunServerInstallerAsync(
                 Path.Combine(TempRoot, "java.exe"), "installer.jar", TempRoot, CancellationToken.None));
             Assert.Contains("7", SafeExceptionLog.Format(failure));
             var missing = new ForgeInstallerRunner(_ => throw new System.ComponentModel.Win32Exception(2), logger);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => missing.RunInstallerAsync(
+            await Assert.ThrowsAsync<InvalidOperationException>(() => missing.RunServerInstallerAsync(
                 Path.Combine(TempRoot, "missing-java.exe"), "installer.jar", TempRoot, CancellationToken.None));
         }
         var output = ReadLogs();

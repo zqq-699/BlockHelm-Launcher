@@ -36,7 +36,9 @@ namespace Launcher.Infrastructure.Minecraft;
 
 internal interface IForgeInstallerRunner
 {
-    Task<InstallerProcessResult?> RunInstallerAsync(string javaExecutablePath, string installerJarPath, string minecraftDirectory, CancellationToken cancellationToken);
+    Task<InstallerProcessResult?> RunProcessorAsync(string javaExecutablePath, IReadOnlyList<string> arguments,
+        string minecraftDirectory, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Processor execution is not supported by this runner.");
 
     Task<InstallerProcessResult?> RunServerInstallerAsync(
         string javaExecutablePath,
@@ -277,17 +279,9 @@ internal sealed class ForgeInstallerRunner : IForgeInstallerRunner
         this.logger = logger;
     }
 
-    public Task<InstallerProcessResult?> RunInstallerAsync(
-        string javaExecutablePath,
-        string installerJarPath,
-        string minecraftDirectory,
-        CancellationToken cancellationToken) =>
-        RunInstallerCoreAsync(
-            javaExecutablePath,
-            installerJarPath,
-            minecraftDirectory,
-            "--installClient",
-            cancellationToken);
+    public Task<InstallerProcessResult?> RunProcessorAsync(string javaExecutablePath, IReadOnlyList<string> arguments,
+        string minecraftDirectory, CancellationToken cancellationToken) =>
+        RunJavaAsync(javaExecutablePath, minecraftDirectory, arguments, "Processor", null, cancellationToken);
 
     public Task<InstallerProcessResult?> RunServerInstallerAsync(
         string javaExecutablePath,
@@ -301,15 +295,23 @@ internal sealed class ForgeInstallerRunner : IForgeInstallerRunner
             "--installServer",
             cancellationToken);
 
-    private async Task<InstallerProcessResult?> RunInstallerCoreAsync(
+    private Task<InstallerProcessResult?> RunInstallerCoreAsync(
         string javaExecutablePath,
         string installerJarPath,
         string minecraftDirectory,
         string installArgument,
         CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(javaExecutablePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(installerJarPath);
+        return RunJavaAsync(javaExecutablePath, minecraftDirectory,
+            ["-jar", installerJarPath, installArgument, minecraftDirectory], installArgument, Path.GetFileName(installerJarPath),
+            cancellationToken);
+    }
+
+    private async Task<InstallerProcessResult?> RunJavaAsync(string javaExecutablePath, string minecraftDirectory,
+        IReadOnlyList<string> arguments, string installMode, string? installerFile, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(javaExecutablePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(minecraftDirectory);
         if (!Path.IsPathFullyQualified(javaExecutablePath))
         {
@@ -320,7 +322,7 @@ internal sealed class ForgeInstallerRunner : IForgeInstallerRunner
 
         using var operation = DownloadDiagnostics.BeginOperation(logger, "LoaderInstallerProcess");
         var stopwatch = Stopwatch.StartNew();
-        logger?.LogInformation("Loader installer process starting. JavaPath={JavaPath} InstallerFile={InstallerFile} WorkingDirectory={WorkingDirectory} InstallMode={InstallMode}", javaExecutablePath, Path.GetFileName(installerJarPath), minecraftDirectory, installArgument);
+        logger?.LogInformation("Loader installer process starting. JavaPath={JavaPath} InstallerFile={InstallerFile} WorkingDirectory={WorkingDirectory} InstallMode={InstallMode}", javaExecutablePath, installerFile, minecraftDirectory, installMode);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -333,10 +335,8 @@ internal sealed class ForgeInstallerRunner : IForgeInstallerRunner
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
-            startInfo.ArgumentList.Add("-jar");
-            startInfo.ArgumentList.Add(installerJarPath);
-            startInfo.ArgumentList.Add(installArgument);
-            startInfo.ArgumentList.Add(minecraftDirectory);
+            foreach (var argument in arguments)
+                startInfo.ArgumentList.Add(argument);
 
             using var process = startProcess(startInfo)
                 ?? throw SafeExceptionLog.Describe(new InvalidOperationException("Forge installer could not be started."), "DownloadValidation", ("Reason", "Forge installer could not be started."));
@@ -346,7 +346,7 @@ internal sealed class ForgeInstallerRunner : IForgeInstallerRunner
             var inheritedOptions = new[] { "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS" }
                 .Select(name => startInfo.Environment.TryGetValue(name, out var value) ? value : null)
                 .Where(value => !string.IsNullOrWhiteSpace(value)).Select(value => value!).ToArray();
-            var capture = new InstallerProcessOutput(logger, process.Id, inheritedOptions);
+            var capture = new InstallerProcessOutput(installerFile is null ? null : logger, process.Id, inheritedOptions);
             var outputTask = capture.PumpAsync(process.StandardOutput, "stdout");
             var errorTask = capture.PumpAsync(process.StandardError, "stderr");
             using var heartbeat = new Timer(_ => logger?.LogInformation(

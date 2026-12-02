@@ -95,61 +95,6 @@ private async Task DownloadInstallerAsync(
     }
 
     /// <summary>
-    /// 从安装器输出目录中选择元数据确实匹配目标 Minecraft 与 Forge 版本的源版本。
-    /// </summary>
-    private static string FindInstalledSourceVersionName(
-        string gameDirectory,
-        string minecraftVersion,
-        string forgeVersion,
-        HashSet<string> existingVersionNames, ILogger? diagnosticLogger = null)
-    {
-        var versionsDirectory = Path.Combine(gameDirectory, "versions");
-        if (!Directory.Exists(versionsDirectory))
-            throw SafeExceptionLog.Describe(new InvalidOperationException("Forge installation did not create a version directory."), "InstallerMetadata", ("Reason", "Forge installation did not create a version directory."));
-
-        var candidates = Directory.GetDirectories(versionsDirectory)
-            .Select(directory => new DirectoryInfo(directory))
-            .OrderByDescending(directory => directory.LastWriteTimeUtc)
-            .ToList();
-
-        // 优先匹配本次新建目录；若安装器复用了目录，再以 Maven 坐标和版本文本进行受控兜底。
-        var sourceVersion = candidates
-            .Where(directory => !existingVersionNames.Contains(directory.Name))
-            .Select(directory => TryCreateSourceMatch(directory.FullName, directory.Name, minecraftVersion, forgeVersion, diagnosticLogger))
-            .FirstOrDefault(match => match is not null)
-            ?? candidates
-                .Select(directory => TryCreateSourceMatch(directory.FullName, directory.Name, minecraftVersion, forgeVersion, diagnosticLogger))
-                .FirstOrDefault(match => match is not null);
-
-        return sourceVersion?.VersionName
-            ?? throw SafeExceptionLog.Describe(new InvalidOperationException($"Forge installer did not produce a usable version for {minecraftVersion}-{forgeVersion}."), "InstalledVersionNotFound", ("MinecraftVersion", minecraftVersion), ("LoaderVersion", forgeVersion), ("CandidateVersions", candidates.Take(100).Select(item => item.Name).ToArray()));
-    }
-
-    private static ForgeSourceMatch? TryCreateSourceMatch(
-        string versionDirectory,
-        string versionName,
-        string minecraftVersion,
-        string forgeVersion, ILogger? diagnosticLogger = null)
-    {
-        var metadata = TryReadVersionMetadata(versionDirectory, versionName, diagnosticLogger);
-        if (metadata is null)
-            return null;
-
-        var combinedVersion = $"{minecraftVersion}-{forgeVersion}";
-        var hasExactForgeLibrary = metadata.LibraryNames.Any(library =>
-            library.Contains($"net.minecraftforge:forge:{combinedVersion}", StringComparison.OrdinalIgnoreCase));
-        var normalizedMetadata = $"{metadata.Id} {metadata.InheritsFrom} {metadata.Jar} {versionName}";
-        var hasLooseForgeMatch = normalizedMetadata.Contains("forge", StringComparison.OrdinalIgnoreCase)
-            && normalizedMetadata.Contains(minecraftVersion, StringComparison.OrdinalIgnoreCase)
-            && normalizedMetadata.Contains(forgeVersion, StringComparison.OrdinalIgnoreCase);
-
-        if (!hasExactForgeLibrary && !hasLooseForgeMatch)
-            return null;
-
-        return new ForgeSourceMatch(versionName, metadata);
-    }
-
-    /// <summary>
     /// 优先扁平化 Forge 派生版本；无法读取父版本时退化为源版本隔离复制。
     /// </summary>
     private static async Task<string> CreateFinalVersionAsync(
@@ -243,21 +188,5 @@ private async Task DownloadInstallerAsync(
         }
 
         return entries;
-    }
-
-    private static bool IsLegacyForgeInstallClientFailure(Exception exception)
-    {
-        for (var current = exception; current is not null; current = current.InnerException)
-        {
-            if (current is InstallerProcessException { UnsupportedInstallClient: true }
-                || current.Message.Contains(ForgeInstallerRunner.InstallClientUnrecognizedOptionMessage, StringComparison.OrdinalIgnoreCase)
-                || (current.Message.Contains("installClient", StringComparison.OrdinalIgnoreCase)
-                    && current.Message.Contains("UnrecognizedOptionException", StringComparison.OrdinalIgnoreCase)))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

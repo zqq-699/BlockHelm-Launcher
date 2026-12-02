@@ -1963,6 +1963,8 @@
   <data name="Status_InstanceInstalledFormat" xml:space="preserve">
     <value>ゲーム {0} をインストールしました</value>
   </data>
+  <data name="Status_InstallDiskFull" xml:space="preserve"><value>ディスクの空き容量が不足しています。ゲームフォルダーとシステムの一時フォルダーがあるドライブの空き容量を確保してから再試行してください。</value></data>
+  <data name="Status_LoaderProcessorInstallFailed" xml:space="preserve"><value>ローダーのローカルインストール処理に失敗しました。処理とファイルの詳細はログを確認してください。</value></data>
   <data name="Status_InstallFailed" xml:space="preserve">
     <value>インストールに失敗しました。しばらくしてから再試行してください。</value>
   </data>
