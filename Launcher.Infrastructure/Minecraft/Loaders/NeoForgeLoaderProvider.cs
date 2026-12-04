@@ -247,8 +247,6 @@ public sealed class NeoForgeLoaderProvider : ILoaderProvider, IStagedLoaderProvi
             isolatedVersionName);
         var speedMeter = SpeedMeterProgress.TryGet(progress);
 
-        // 记录目标目录原有版本，清理阶段只移除本次安装引入的中间目录。
-        var existingVersionNames = LoaderVersionDirectoryTransaction.CaptureExistingVersions(gameDirectory);
         var installerSessionDirectory = Path.Combine(tempRootDirectory, "launcher-neoforge", Guid.NewGuid().ToString("N"));
         var installerJarPath = Path.Combine(installerSessionDirectory, $"neoforge-{selectedLoaderVersion}-installer.jar");
         var installerMinecraftDirectory = Path.Combine(installerSessionDirectory, ".minecraft");
@@ -257,12 +255,9 @@ public sealed class NeoForgeLoaderProvider : ILoaderProvider, IStagedLoaderProvi
             sharedMinecraftDirectory);
         using var downloadOperation = VanillaLoaderProvider.CreateDownloadOperationContext(installPathLayout.Path);
         Directory.CreateDirectory(installerSessionDirectory);
-        InstallerProcessResult? installerOutput = null;
 
         try
         {
-            LoaderVersionDirectoryTransaction.EnsureLauncherProfileExists(installerMinecraftDirectory);
-
             var installerArtifactService = new LoaderInstallerArtifactService(
                 httpClient,
                 installerRunner,
@@ -271,11 +266,12 @@ public sealed class NeoForgeLoaderProvider : ILoaderProvider, IStagedLoaderProvi
                 logger,
                 tempRootDirectory);
             var prerequisiteSeeder = new LoaderInstallerPrerequisiteSeeder(httpClient, downloadSpeedLimitState, logger);
-            var (workspaceSnapshot, installerPlan) = await installerArtifactService.PrepareAndRunClientInstallerAsync(
-                installPathLayout, minecraftVersion, installerJarPath, "NeoForge",
+            var (workspaceSnapshot, installerPlan, sourceVersionName) = await installerArtifactService.PrepareAndRunClientInstallerAsync(
+                installPathLayout, minecraftVersion, installerJarPath, "NeoForge", installerArtifact.ExpectedVersionId,
+                installerArtifact.RuntimeLibraryCoordinate,
                 token => DownloadInstallerAsync(installerArtifact, installerJarPath, minecraftVersion,
                     downloadSourcePreference, token, downloadSpeedLimitMbPerSecond, speedMeter),
-                async (installer, token) =>
+                async token =>
                 {
                     progress?.Report(new LauncherProgress(InstallProgressStages.CheckingJava, string.Empty));
                     var resolver = javaRuntimeResolver
@@ -285,10 +281,9 @@ public sealed class NeoForgeLoaderProvider : ILoaderProvider, IStagedLoaderProvi
                         sharedMinecraftDirectory, downloadSourcePreference, downloadSpeedLimitMbPerSecond, progress),
                         token).ConfigureAwait(false);
                     progress?.Report(new LauncherProgress(InstallProgressStages.RunningLoaderInstaller, string.Empty));
-                    installerOutput = await DownloadDiagnostics.RunStageAsync(logger, "JavaInstallerProcess", () => installerRunner.RunInstallerAsync(
-                        javaRuntime.ExecutablePath, installer.ExecutionInstallerPath, installerMinecraftDirectory, token))
-                        .ConfigureAwait(false);
+                    return javaRuntime.ExecutablePath;
                 },
+                installerRunner, installLegacy: null,
                 prerequisiteSeeder, finalVersionInstaller, downloadSourcePreference, downloadSpeedLimitMbPerSecond,
                 downloadOperation, progress, speedMeter, cancellationToken).ConfigureAwait(false);
 
@@ -296,11 +291,7 @@ public sealed class NeoForgeLoaderProvider : ILoaderProvider, IStagedLoaderProvi
                 installerMinecraftDirectory,
                 installerPlan,
                 cancellationToken)).ConfigureAwait(false);
-
-            var sourceVersionName = DownloadDiagnostics.RunStage(logger, "InstalledVersionIdentification", () => FindInstalledSourceVersionName(
-                installerMinecraftDirectory,
-                installerArtifact,
-                existingVersionNames, logger));
+            downloadOperation.LocalLoaderOutputs = sandboxOutputs;
 
             progress?.Report(new LauncherProgress(InstallProgressStages.FinalizingVersion, string.Empty));
             var finalVersionName = await DownloadDiagnostics.RunStageAsync(logger, "VersionFinalization", () => CreateFinalVersionAsync(
@@ -363,11 +354,6 @@ public sealed class NeoForgeLoaderProvider : ILoaderProvider, IStagedLoaderProvi
                 publishedOutputs,
                 cancellationToken).ConfigureAwait(false);
 
-            LoaderVersionDirectoryTransaction.CopyFinalVersionDirectory(
-                installerMinecraftDirectory,
-                gameDirectory,
-                finalVersionName,
-                cancellationToken);
             await DownloadDiagnostics.RunStageAsync(logger, "ArtifactValidation", () => installerArtifactService.ValidatePublishedArtifactsAsync(
                 sharedMinecraftDirectory,
                 installerPlan,
@@ -375,7 +361,11 @@ public sealed class NeoForgeLoaderProvider : ILoaderProvider, IStagedLoaderProvi
                 downloadOperation,
                 previouslyInspectedOutputs: publishedOutputs)).ConfigureAwait(false);
 
-            LoaderVersionDirectoryTransaction.CleanupCreatedVersionDirectories(gameDirectory, existingVersionNames, finalVersionName, logger);
+            LoaderVersionDirectoryTransaction.CopyFinalVersionDirectory(
+                installerMinecraftDirectory,
+                gameDirectory,
+                finalVersionName,
+                cancellationToken);
             logger.LogInformation(
                 "NeoForge installation completed. MinecraftVersion={MinecraftVersion} LoaderVersion={LoaderVersion} FinalVersionName={FinalVersionName}",
                 minecraftVersion,
@@ -386,8 +376,6 @@ public sealed class NeoForgeLoaderProvider : ILoaderProvider, IStagedLoaderProvi
         catch (Exception exception)
         {
             logger.LogError(exception, "Loader installation failed before cleanup. MinecraftVersion={MinecraftVersion} LoaderVersion={LoaderVersion}", minecraftVersion, selectedLoaderVersion);
-            installerOutput?.LogAfterFailure(logger);
-            LoaderVersionDirectoryTransaction.CleanupCreatedVersionDirectories(gameDirectory, existingVersionNames, preserveVersionName: null, logger);
             throw;
         }
         finally
@@ -502,62 +490,6 @@ public sealed class NeoForgeLoaderProvider : ILoaderProvider, IStagedLoaderProvi
     }
 
     /// <summary>
-    /// 通过精确库坐标、预期版本身份和受控文本特征识别安装器输出版本。
-    /// </summary>
-    private static string FindInstalledSourceVersionName(
-        string gameDirectory,
-        NeoForgeInstallerArtifact artifact,
-        HashSet<string> existingVersionNames, ILogger? diagnosticLogger = null)
-    {
-        var versionsDirectory = Path.Combine(gameDirectory, "versions");
-        if (!Directory.Exists(versionsDirectory))
-            throw SafeExceptionLog.Describe(new InvalidOperationException("NeoForge installation did not create a version directory."), "InstallerMetadata", ("Reason", "NeoForge installation did not create a version directory."));
-
-        var candidates = Directory.GetDirectories(versionsDirectory)
-            .Select(directory => new DirectoryInfo(directory))
-            .OrderByDescending(directory => directory.LastWriteTimeUtc)
-            .ToList();
-
-        // 安装器输出名称会随版本变化，先限定新目录，再按库坐标和版本身份验证候选。
-        var sourceVersion = candidates
-            .Where(directory => !existingVersionNames.Contains(directory.Name))
-            .Select(directory => TryCreateSourceMatch(directory.FullName, directory.Name, artifact, diagnosticLogger))
-            .FirstOrDefault(match => match is not null)
-            ?? candidates
-                .Select(directory => TryCreateSourceMatch(directory.FullName, directory.Name, artifact, diagnosticLogger))
-                .FirstOrDefault(match => match is not null);
-
-        return sourceVersion?.VersionName
-            ?? throw SafeExceptionLog.Describe(new InvalidOperationException($"NeoForge installer did not produce a usable version for {artifact.LoaderVersion}."), "InstalledVersionNotFound", ("LoaderVersion", artifact.LoaderVersion), ("ExpectedVersionId", artifact.ExpectedVersionId), ("CandidateVersions", candidates.Take(100).Select(item => item.Name).ToArray()));
-    }
-
-    private static NeoForgeSourceMatch? TryCreateSourceMatch(
-        string versionDirectory,
-        string versionName,
-        NeoForgeInstallerArtifact artifact, ILogger? diagnosticLogger = null)
-    {
-        var metadata = TryReadVersionMetadata(versionDirectory, versionName, diagnosticLogger);
-        if (metadata is null)
-            return null;
-
-        var hasExactRuntimeLibrary = metadata.LibraryNames.Any(library =>
-            string.Equals(library, artifact.RuntimeLibraryCoordinate, StringComparison.OrdinalIgnoreCase)
-            || library.StartsWith(
-                artifact.RuntimeLibraryCoordinate + ":",
-                StringComparison.OrdinalIgnoreCase));
-        var hasExpectedVersionId =
-            string.Equals(metadata.Id, artifact.ExpectedVersionId, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(metadata.InheritsFrom, artifact.ExpectedVersionId, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(metadata.Jar, artifact.ExpectedVersionId, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(versionName, artifact.ExpectedVersionId, StringComparison.OrdinalIgnoreCase);
-
-        if (!hasExactRuntimeLibrary && !hasExpectedVersionId)
-            return null;
-
-        return new NeoForgeSourceMatch(versionName, metadata);
-    }
-
-    /// <summary>
     /// 将 NeoForge 输出转换为指定名称的自包含隔离版本，并写入 Launcher 元数据。
     /// </summary>
     private static async Task<string> CreateFinalVersionAsync(
@@ -620,10 +552,7 @@ public sealed class NeoForgeLoaderProvider : ILoaderProvider, IStagedLoaderProvi
             using var document = JsonDocument.Parse(stream);
             var root = document.RootElement;
             return new VersionJsonMetadata(
-                GetStringProperty(root, "id"),
-                GetStringProperty(root, "inheritsFrom"),
-                GetStringProperty(root, "jar"),
-                ReadLibraryNames(root));
+                GetStringProperty(root, "inheritsFrom"));
         }
         catch (JsonException exception)
         {
@@ -642,25 +571,6 @@ public sealed class NeoForgeLoaderProvider : ILoaderProvider, IStagedLoaderProvi
         }
     }
 
-    private static IReadOnlyList<string> ReadLibraryNames(JsonElement root)
-    {
-        if (!root.TryGetProperty("libraries", out var libraries)
-            || libraries.ValueKind is not JsonValueKind.Array)
-        {
-            return [];
-        }
-
-        var names = new List<string>();
-        foreach (var library in libraries.EnumerateArray())
-        {
-            var name = GetStringProperty(library, "name");
-            if (!string.IsNullOrWhiteSpace(name))
-                names.Add(name);
-        }
-
-        return names;
-    }
-
     private static string GetStringProperty(JsonElement element, string name)
     {
         return element.TryGetProperty(name, out var property)
@@ -669,13 +579,7 @@ public sealed class NeoForgeLoaderProvider : ILoaderProvider, IStagedLoaderProvi
             : string.Empty;
     }
 
-    private sealed record NeoForgeSourceMatch(string VersionName, VersionJsonMetadata Metadata);
-
-    private sealed record VersionJsonMetadata(
-        string Id,
-        string InheritsFrom,
-        string Jar,
-        IReadOnlyList<string> LibraryNames);
+    private sealed record VersionJsonMetadata(string InheritsFrom);
 
     private readonly record struct NeoForgeVersionKey(int[] Parts);
 

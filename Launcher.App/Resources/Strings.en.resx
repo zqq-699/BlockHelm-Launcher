@@ -1963,6 +1963,8 @@ Longer content wraps automatically.</value>
   <data name="Status_InstanceInstalledFormat" xml:space="preserve">
     <value>Game {0} installed</value>
   </data>
+  <data name="Status_InstallDiskFull" xml:space="preserve"><value>Not enough disk space. Free up space on the drives that contain the game and system temporary folders, then try again.</value></data>
+  <data name="Status_LoaderProcessorInstallFailed" xml:space="preserve"><value>A local loader installation step failed. Check the log for the step and file details.</value></data>
   <data name="Status_InstallFailed" xml:space="preserve">
     <value>Installation failed. Please try again later.</value>
   </data>

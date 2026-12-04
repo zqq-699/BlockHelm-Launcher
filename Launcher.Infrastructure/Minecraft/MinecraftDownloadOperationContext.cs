@@ -49,6 +49,7 @@ internal sealed class MinecraftDownloadOperationContext : IDisposable
     public string ManagedRoot { get; }
     internal DownloadHostHealthTracker HostHealth { get; } = new();
     internal VerifiedVanillaClient? ReusableVanillaClient { get; set; }
+    internal IReadOnlyDictionary<string, ProcessorOutputInspection>? LocalLoaderOutputs { get; set; }
 
     public string ResolveManagedRoot(string destinationPath)
     {

@@ -114,12 +114,22 @@ internal sealed class DownloadSpeedTrackingGameInstaller : ParallelGameInstaller
         IProgress<ByteProgress>? progress,
         CancellationToken cancellationToken)
     {
-        var fileUrl = file.Url
-                ?? throw SafeExceptionLog.Describe(new InvalidDataException($"CmlLib game file URL is missing: {file.Name}"), "GameFileMetadataMissing", ("FileName", file.Name), ("Field", "url"));
         var filePath = file.Path
                 ?? throw SafeExceptionLog.Describe(new InvalidDataException($"CmlLib game file path is missing: {file.Name}"), "GameFileMetadataMissing", ("FileName", file.Name), ("Field", "path"));
         if (minecraftPath is not null)
             filePath = MinecraftPathGuard.EnsureInstallFilePath(minecraftPath, filePath);
+        if (minecraftPath is not null && operationContext?.LocalLoaderOutputs is { Count: > 0 } outputs
+            && outputs.TryGetValue(Path.GetRelativePath(minecraftPath.Library, filePath).Replace('\\', '/'), out var local))
+        {
+            var status = await MinecraftFileIntegrity.EvaluateAsync(filePath, local.Sha1, local.Size,
+                MinecraftFileVerification.Full, cancellationToken).ConfigureAwait(false);
+            if (status != MinecraftFileIntegrityStatus.Valid)
+                throw SafeExceptionLog.Describe(new InvalidDataException("A generated loader file changed before finalization."),
+                    "LoaderProcessorOutputChanged", ("Artifact", local.RelativePath), ("Status", status.ToString()));
+            return;
+        }
+        var fileUrl = file.Url
+                ?? throw SafeExceptionLog.Describe(new InvalidDataException($"CmlLib game file URL is missing: {file.Name}"), "GameFileMetadataMissing", ("FileName", file.Name), ("Field", "url"));
         long? expectedSize = file.Size > 0 ? file.Size : null;
         var isAsset = operationContext?.TryGetAsset(filePath, file.Hash, expectedSize) is true;
         var options = isAsset

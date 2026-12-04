@@ -1963,6 +1963,8 @@
   <data name="Status_InstanceInstalledFormat" xml:space="preserve">
     <value>遊戲 {0} 已安裝</value>
   </data>
+  <data name="Status_InstallDiskFull" xml:space="preserve"><value>磁碟空間不足。請在遊戲目錄和系統暫存目錄所在的磁碟上釋出空間後重試。</value></data>
+  <data name="Status_LoaderProcessorInstallFailed" xml:space="preserve"><value>載入器的本機安裝步驟失敗。請查看記錄中的步驟和檔案詳情。</value></data>
   <data name="Status_InstallFailed" xml:space="preserve">
     <value>安裝失敗，請稍後再試。</value>
   </data>

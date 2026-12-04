@@ -536,7 +536,6 @@ internal sealed class LoaderInstallerPrerequisiteSeeder
                 VerifiedVersionMetadata = root,
                 CanPrepareBaseContent = TryGetDownloadUri(client, out _)
                     && MinecraftFileIntegrity.IsSha1(GetString(client?["sha1"]))
-                    && GetLong(client?["size"]) is > 0
             };
         }
         catch (OperationCanceledException)
@@ -571,8 +570,9 @@ internal sealed class LoaderInstallerPrerequisiteSeeder
         var client = metadata.VerifiedVersionMetadata?["downloads"]?["client"] as JsonObject;
         var sha1 = GetString(client?["sha1"]);
         var size = GetLong(client?["size"]);
-        if (!MinecraftFileIntegrity.IsSha1(sha1) || size is not > 0)
+        if (!MinecraftFileIntegrity.IsSha1(sha1))
             return metadata;
+        size = size is > 0 ? size : null;
 
         var workspace = metadata.WorkspaceMinecraftDirectory;
         var relativeJar = $"versions/{minecraftVersion}/{minecraftVersion}.jar";
@@ -582,7 +582,7 @@ internal sealed class LoaderInstallerPrerequisiteSeeder
             sha1, size, workspace, seededFiles, cancellationToken).ConfigureAwait(false);
         if (!seededFiles.ContainsKey(relativeJar) && TryGetDownloadUri(client, out var clientUri))
         {
-            await DownloadBaseClientAsync(httpClient!, clientUri!, destinationJar, sha1!, size.Value,
+            await DownloadBaseClientAsync(httpClient!, clientUri!, destinationJar, sha1!, size,
                 workspace, preference, speedLimit, operationContext, speedMeter, cancellationToken).ConfigureAwait(false);
             seededFiles[relativeJar] = sha1!;
         }
@@ -593,7 +593,7 @@ internal sealed class LoaderInstallerPrerequisiteSeeder
         Uri.TryCreate(GetString(metadata?["url"]), UriKind.Absolute, out uri) && uri.Scheme is "https" or "http";
 
     private async Task DownloadBaseClientAsync(
-        HttpClient client, Uri url, string destination, string sha1, long size, string managedRoot,
+        HttpClient client, Uri url, string destination, string sha1, long? size, string managedRoot,
         DownloadSourcePreference preference, int speedLimit, MinecraftDownloadOperationContext? operationContext,
         SpeedMeter? speedMeter, CancellationToken cancellationToken)
     {

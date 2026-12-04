@@ -21,8 +21,31 @@ public sealed class LoaderInstallerMappingsTests : TestTempDirectory
 {
     private const string MinecraftVersion = "1.21.1";
     private const string RelativePath = "net/minecraft/client/1.21.1/client-1.21.1-mappings.txt";
-    private static readonly byte[] Mappings = "net.minecraft.Client -> abc:\n"u8.ToArray();
+    private static readonly byte[] Mappings = Encoding.UTF8.GetBytes("# Mojang mappings\nnet.minecraft.Client -> abc:\n"
+        + "    int zField -> a\n    int aField -> z\n    1:2:int method(java.lang.String[],int) -> m\n");
+    private const string SanitizedMappings = "net/minecraft/Client abc\n\taField z\n\tzField a\n\tmethod ([Ljava/lang/String;I)I m\n";
     private static readonly string MappingUrl = $"https://piston-data.mojang.com/v1/objects/{Hash(Mappings)}/client.txt";
+
+    [Fact]
+    public async Task SanitizedMappingsDownloadIsConvertedToTheDeclaredLocalOutput()
+    {
+        var (installer, profile, plan) = await CreateInstallerAsync(tool: "net.minecraftforge");
+        profile["processors"]![0]!["args"]!.AsArray().Add("--sanitize");
+        WriteInstaller(installer, profile);
+        var handler = new MappingHandler();
+        using var client = new HttpClient(handler);
+        var service = new LoaderInstallerArtifactService(client);
+        var game = Path.Combine(TempRoot, "game");
+
+        var result = await service.PrepareInstallerMappingsAsync(installer, plan, MinecraftVersion, game,
+            Metadata(), DownloadSourcePreference.Official, 0, CancellationToken.None,
+            resolveJava: _ => Task.FromResult("java.exe"), runner: new MappingConverterRunner());
+
+        Assert.Equal(SanitizedMappings, await File.ReadAllTextAsync(Path.Combine(game, "libraries", RelativePath)));
+        Assert.Empty(result.Plan.PrerequisiteLibraries);
+        Assert.Single(await service.ValidatePublishedArtifactsAsync(game, result.Plan, CancellationToken.None));
+        Assert.Single(handler.Requests);
+    }
 
     [Theory]
     [InlineData("net.minecraftforge", false)]
@@ -309,6 +332,21 @@ public sealed class LoaderInstallerMappingsTests : TestTempDirectory
         public bool IsEnabled(LogLevel logLevel) => true;
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
             Func<TState, Exception?, string> formatter) => Messages.Enqueue((logLevel, formatter(state, exception)));
+    }
+
+    private sealed class MappingConverterRunner : IForgeInstallerRunner
+    {
+        public async Task<InstallerProcessResult?> RunProcessorAsync(string javaExecutablePath, IReadOnlyList<string> arguments,
+            string minecraftDirectory, CancellationToken cancellationToken)
+        {
+            Assert.Equal("java.exe", javaExecutablePath);
+            Assert.Equal("-cp", arguments[0]);
+            Assert.Equal("BlockHelmMojangMappings", arguments[2]);
+            Assert.True(File.Exists(Path.Combine(arguments[1].Split(Path.PathSeparator)[0], "BlockHelmMojangMappings.class")));
+            Assert.Equal(Mappings, await File.ReadAllBytesAsync(arguments[3], cancellationToken));
+            await File.WriteAllTextAsync(arguments[4], SanitizedMappings, cancellationToken);
+            return null;
+        }
     }
 
     private sealed class MappingHandler(bool failOfficial = false, bool corrupt = false, CancellationTokenSource? cancel = null) : HttpMessageHandler

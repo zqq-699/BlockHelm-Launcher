@@ -39,7 +39,7 @@ public sealed partial class ForgeLoaderProvider
 /// <summary>
     /// 根据旧版 install_profile.json 手工创建版本元数据和 Forge Maven 构件。
     /// </summary>
-    private async Task InstallLegacyForgeClientAsync(
+    private async Task<string> InstallLegacyForgeClientAsync(
         string installerJarPath,
         string gameDirectory,
         string minecraftVersion,
@@ -72,6 +72,7 @@ public sealed partial class ForgeLoaderProvider
             minecraftVersion,
             forgeVersion,
             profile.SourceVersionName);
+        return profile.SourceVersionName;
     }
 
     private async Task<LegacyForgeInstallProfile> ReadLegacyForgeInstallProfileAsync(
@@ -96,6 +97,9 @@ public sealed partial class ForgeLoaderProvider
                 ?? throw SafeExceptionLog.Describe(new InvalidDataException("Legacy Forge install_profile.json is missing versionInfo."), "DownloadValidation", ("Reason", "Legacy Forge install_profile.json is missing versionInfo."));
 
             var sourceVersionName = GetRequiredString(versionInfo, "id", "versionInfo.id");
+            if (sourceVersionName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+                || sourceVersionName is "." or "..")
+                throw new InvalidDataException("Legacy Forge installer contains an unsafe version id.");
             var installMinecraftVersion = GetStringProperty(installObject, "minecraft");
             if (!string.IsNullOrWhiteSpace(installMinecraftVersion)
                 && !string.Equals(installMinecraftVersion, minecraftVersion, StringComparison.OrdinalIgnoreCase))
@@ -231,10 +235,7 @@ public sealed partial class ForgeLoaderProvider
             using var document = JsonDocument.Parse(stream);
             var root = document.RootElement;
             return new VersionJsonMetadata(
-                GetStringProperty(root, "id"),
-                GetStringProperty(root, "inheritsFrom"),
-                GetStringProperty(root, "jar"),
-                ReadLibraryNames(root));
+                GetStringProperty(root, "inheritsFrom"));
         }
         catch (JsonException exception)
         {
@@ -253,25 +254,6 @@ public sealed partial class ForgeLoaderProvider
         }
     }
 
-    private static IReadOnlyList<string> ReadLibraryNames(JsonElement root)
-    {
-        if (!root.TryGetProperty("libraries", out var libraries)
-            || libraries.ValueKind is not JsonValueKind.Array)
-        {
-            return [];
-        }
-
-        var names = new List<string>();
-        foreach (var library in libraries.EnumerateArray())
-        {
-            var name = GetStringProperty(library, "name");
-            if (!string.IsNullOrWhiteSpace(name))
-                names.Add(name);
-        }
-
-        return names;
-    }
-
     private static string GetStringProperty(JsonElement element, string name)
     {
         return element.TryGetProperty(name, out var property)
@@ -285,19 +267,11 @@ public sealed partial class ForgeLoaderProvider
         string ForgeVersion,
         Uri InstallerUrl);
 
-    private sealed record ForgeSourceMatch(
-        string VersionName,
-        VersionJsonMetadata Metadata);
-
     private sealed record LegacyForgeInstallProfile(
         string SourceVersionName,
         string ForgeLibraryCoordinate,
         string InstallerFilePath,
         JsonObject VersionInfo);
 
-    private sealed record VersionJsonMetadata(
-        string Id,
-        string InheritsFrom,
-        string Jar,
-        IReadOnlyList<string> LibraryNames);
+    private sealed record VersionJsonMetadata(string InheritsFrom);
 }

@@ -182,9 +182,13 @@ public sealed partial class DownloadInstallViewModel : ObservableObject
         catch (Exception exception)
         {
             instanceNameTracker.RemovePending(request.InstanceName);
-            var message = exception is MinecraftAssetInstallationException
-                ? Strings.Status_MinecraftAssetInstallFailed
-                : Strings.Status_InstallFailed;
+            var message = exception switch
+            {
+                _ when SafeExceptionLog.IsDiskFull(exception) => Strings.Status_InstallDiskFull,
+                LoaderProcessorInstallationException => Strings.Status_LoaderProcessorInstallFailed,
+                MinecraftAssetInstallationException => Strings.Status_MinecraftAssetInstallFailed,
+                _ => Strings.Status_InstallFailed
+            };
             SetLatestInstallFailure(installSequence, message);
             installTask.Fail(message);
             logger.LogError(

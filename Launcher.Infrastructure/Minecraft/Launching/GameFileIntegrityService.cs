@@ -684,8 +684,12 @@ internal sealed class RequiredGameFileManifestBuilder
         foreach (var artifact in contribution.Manifest.Artifacts)
         {
             var usesRecordedHashes = LoaderArtifactVerificationPolicy.UsesRecordedHashes(artifact);
+            var path = LoaderArtifactManifestStore.ResolveManagedPath(request.MinecraftDirectory, artifact.RelativePath);
+            if (artifact.Kind == LoaderArtifactKind.ProcessorOutput
+                && files.TryGetValue(path, out var library) && library.Category == "Library")
+                files.Remove(path);
             Add(files, new RequiredGameFile(
-                LoaderArtifactManifestStore.ResolveManagedPath(request.MinecraftDirectory, artifact.RelativePath),
+                path,
                 artifact.Kind switch
                 {
                     LoaderArtifactKind.InstallerPrerequisite => "LoaderPrerequisite",
