@@ -268,6 +268,7 @@ public sealed class NeoForgeLoaderProvider : ILoaderProvider, IStagedLoaderProvi
             var prerequisiteSeeder = new LoaderInstallerPrerequisiteSeeder(httpClient, downloadSpeedLimitState, logger);
             var (workspaceSnapshot, installerPlan, sourceVersionName) = await installerArtifactService.PrepareAndRunClientInstallerAsync(
                 installPathLayout, minecraftVersion, installerJarPath, "NeoForge", installerArtifact.ExpectedVersionId,
+                installerArtifact.RuntimeLibraryCoordinate,
                 token => DownloadInstallerAsync(installerArtifact, installerJarPath, minecraftVersion,
                     downloadSourcePreference, token, downloadSpeedLimitMbPerSecond, speedMeter),
                 async token =>

@@ -94,6 +94,7 @@ private async Task<string> InstallCoreAsync(
             var prerequisiteSeeder = new LoaderInstallerPrerequisiteSeeder(httpClient, downloadSpeedLimitState, logger);
             var (workspaceSnapshot, installerPlan, sourceVersionName) = await installerArtifactService.PrepareAndRunClientInstallerAsync(
                 installPathLayout, minecraftVersion, installerJarPath, "Forge", $"{minecraftVersion}-forge-{selectedLoaderVersion}",
+                $"net.minecraftforge:forge:{minecraftVersion}-{selectedLoaderVersion}",
                 token => DownloadInstallerAsync(catalogEntry.InstallerUrl, installerJarPath, minecraftVersion,
                     downloadSourcePreference, token, downloadSpeedLimitMbPerSecond, speedMeter),
                 token => ResolveForgeInstallerJavaAsync(sharedMinecraftDirectory, minecraftVersion, isolatedVersionName,

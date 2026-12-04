@@ -354,11 +354,12 @@ internal sealed class ServerRuntimeInstaller : IServerRuntimeInstaller
             await DownloadDiagnostics.RunStageAsync(logger, "ServerBasePrerequisites", () => SeedForgeLikeServerJarAsync(
                 targetDirectory, serverJarName, modpack.MinecraftVersion, versionJson, installerPlan.ServerJarPath,
                 cancellationToken)).ConfigureAwait(false);
+            string? javaPath = null;
             var speedMeter = SpeedMeterProgress.TryGet(progress);
             var preparedInstaller = await DownloadDiagnostics.RunStageAsync(logger, "ServerMappingsPreparation",
                 () => artifactService.PrepareInstallerMappingsAsync(installerPath, installerPlan, modpack.MinecraftVersion,
                     targetDirectory, versionJson, preference, speedLimit, cancellationToken,
-                    downloadOperation, speedMeter, ModpackInstallEnvironment.Server)).ConfigureAwait(false);
+                    downloadOperation, speedMeter, ModpackInstallEnvironment.Server, ResolveJavaAsync, forgeInstallerRunner)).ConfigureAwait(false);
             installerPlan = preparedInstaller.Plan;
             await artifactService.MaterializePrerequisitesAsync(
                 installerPath,
@@ -370,23 +371,10 @@ internal sealed class ServerRuntimeInstaller : IServerRuntimeInstaller
                 operationContext: downloadOperation,
                 speedMeter: speedMeter).ConfigureAwait(false);
 
-            progress?.Report(new LauncherProgress(InstallProgressStages.CheckingJava, string.Empty));
-            var resolver = javaRuntimeResolver
-                ?? throw SafeExceptionLog.Describe(new InvalidOperationException("The loader installer Java runtime resolver is not configured."), "DownloadValidation", ("Reason", "The loader installer Java runtime resolver is not configured."));
-            var runtime = await resolver.ResolveAsync(
-                new LoaderInstallerJavaRuntimeRequest(
-                    modpack.MinecraftVersion,
-                    Path.GetFileName(targetDirectory),
-                    modpack.Loader,
-                    modpack.LoaderVersion,
-                    targetDirectory,
-                    preference,
-                    speedLimit,
-                    progress),
-                cancellationToken).ConfigureAwait(false);
+            var executable = await ResolveJavaAsync(cancellationToken).ConfigureAwait(false);
             progress?.Report(new LauncherProgress(InstallProgressStages.RunningLoaderInstaller, string.Empty));
             installerOutput = await DownloadDiagnostics.RunStageAsync(logger, "ServerJavaInstaller", () => forgeInstallerRunner.RunServerInstallerAsync(
-                runtime.ExecutablePath,
+                executable,
                 preparedInstaller.ExecutionInstallerPath,
                 targetDirectory,
                 cancellationToken)).ConfigureAwait(false);
@@ -404,6 +392,20 @@ internal sealed class ServerRuntimeInstaller : IServerRuntimeInstaller
                 installerPlan,
                 cancellationToken)).ConfigureAwait(false);
             ValidateForgeLikeInstall(targetDirectory, modpack, artifact);
+
+            async Task<string> ResolveJavaAsync(CancellationToken token)
+            {
+                if (javaPath is not null)
+                    return javaPath;
+                progress?.Report(new LauncherProgress(InstallProgressStages.CheckingJava, string.Empty));
+                var resolver = javaRuntimeResolver
+                    ?? throw SafeExceptionLog.Describe(new InvalidOperationException("The loader installer Java runtime resolver is not configured."), "DownloadValidation", ("Reason", "The loader installer Java runtime resolver is not configured."));
+                var runtime = await resolver.ResolveAsync(new LoaderInstallerJavaRuntimeRequest(
+                    modpack.MinecraftVersion, Path.GetFileName(targetDirectory), modpack.Loader, modpack.LoaderVersion,
+                    targetDirectory, preference, speedLimit, progress), token).ConfigureAwait(false);
+                javaPath = runtime.ExecutablePath;
+                return javaPath;
+            }
         }
         catch
         {

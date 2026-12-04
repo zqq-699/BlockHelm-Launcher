@@ -7,6 +7,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
 using Launcher.Application.Services;
 using Launcher.Infrastructure.Persistence;
@@ -23,6 +24,10 @@ internal sealed record ForgeClientInstallPlan(
 
 internal sealed partial class LoaderInstallerArtifactService
 {
+    private static readonly Regex ProcessorArgumentTokens = new(
+        "\\\\(?<escaped>.)|'(?<quoted>(?:\\\\.|[^'\\\\])*)'|\\{(?<name>(?:\\\\.|[^}\\\\])+)\\}", RegexOptions.CultureInvariant);
+    private static readonly Regex ProcessorArgumentEscape = new("\\\\(.)", RegexOptions.CultureInvariant);
+
     private static string ReadClientVersionEntry(JsonObject profile)
     {
         var entry = (MappingString(profile["json"]) ?? "/version.json").TrimStart('/');
@@ -53,33 +58,54 @@ internal sealed partial class LoaderInstallerArtifactService
         string minecraftDirectory,
         string minecraftVersion,
         string expectedVersionId,
+        string expectedRuntimeLibrary,
         ForgeInstallerPlan plan,
         IReadOnlyList<int> preparedMappingIndices,
         Func<CancellationToken, Task<string>> resolveJava,
         IForgeInstallerRunner runner,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<string, CancellationToken, Task<IReadOnlySet<int>>>? convertMappings = null)
     {
         var client = plan.Client ?? throw InvalidProcessor("MissingClientPlan");
         var versionId = MappingString(client.Version["id"]);
-        if (versionId is null || !string.Equals(versionId, expectedVersionId, StringComparison.OrdinalIgnoreCase)
+        if (versionId is null || !VersionDirectoryName.IsSafeDirectoryName(versionId)
             || !string.Equals(MappingString(client.Version["inheritsFrom"]), minecraftVersion, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(versionId, minecraftVersion, StringComparison.OrdinalIgnoreCase)
-            || !IsSafeRelativePath(versionId) || versionId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            || string.Equals(versionId, minecraftVersion, StringComparison.OrdinalIgnoreCase))
             throw InvalidProcessor("UnexpectedVersionIdentity");
 
-        var steps = client.Steps.Where(step => !preparedMappingIndices.Contains(step.Index)).ToArray();
+        if (!string.Equals(versionId, expectedVersionId, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!DeclaresRuntimeLibrary(client.Version, expectedRuntimeLibrary)
+                && !plan.AllLibraries.Any(library => MatchesRuntimeLibrary(library.Artifact.LibraryName, expectedRuntimeLibrary)))
+                throw InvalidProcessor("UnexpectedVersionIdentity");
+            logger.LogDebug("Loader version alias matched its runtime library. VersionId={VersionId} ExpectedVersionId={ExpectedVersionId} Library={Library}",
+                versionId, expectedVersionId, expectedRuntimeLibrary);
+        }
+
+        string? resolvedJava = null;
+        async Task<string> GetJavaAsync() => resolvedJava ??= await resolveJava(cancellationToken).ConfigureAwait(false);
+        var failedConversions = convertMappings is null ? new HashSet<int>() : await DownloadDiagnostics.RunStageAsync(logger,
+            "MappingsConversion", async () => await convertMappings(await GetJavaAsync().ConfigureAwait(false), cancellationToken)
+                .ConfigureAwait(false)).ConfigureAwait(false);
+        var steps = client.Steps.Where(step => !preparedMappingIndices.Contains(step.Index) || failedConversions.Contains(step.Index)).ToArray();
+        var clientJar = Path.Combine(minecraftDirectory, "versions", minecraftVersion, minecraftVersion + ".jar");
+        if (steps.Length != 0 && !File.Exists(clientJar))
+            throw SafeExceptionLog.Describe(new InvalidDataException("The vanilla client JAR could not be prepared for the loader."),
+                "LoaderBaseClientUnavailable", ("MinecraftVersion", minecraftVersion));
+        var java = steps.Length != 0
+            ? await GetJavaAsync().ConfigureAwait(false)
+            : null;
+
         if (steps.Length != 0)
         {
-            var java = await resolveJava(cancellationToken).ConfigureAwait(false);
             await using var installerStream = File.OpenRead(installerPath);
             using var archive = OpenInstallerArchive(installerStream, installerPath);
-            var clientJar = Path.Combine(minecraftDirectory, "versions", minecraftVersion, minecraftVersion + ".jar");
             var inputDirectory = Path.Combine(minecraftDirectory, "processor-inputs");
             Directory.CreateDirectory(inputDirectory);
             var isolatedJar = Path.Combine(inputDirectory, "minecraft.jar");
             await CopyProcessorInputAsync(File.OpenRead(clientJar), isolatedJar, cancellationToken).ConfigureAwait(false);
 
-            var values = new Dictionary<string, string>(StringComparer.Ordinal)
+            var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["SIDE"] = "client",
                 ["ROOT"] = minecraftDirectory,
@@ -90,6 +116,8 @@ internal sealed partial class LoaderInstallerArtifactService
             };
             var libraryPaths = plan.AllLibraries.Select(library => library.Artifact.RelativePath)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var output in plan.ProcessorOutputs.Where(output => output.Required && !libraryPaths.Contains(output.RelativePath)))
+                Directory.CreateDirectory(Path.GetDirectoryName(ResolveLibraryPath(minecraftDirectory, output.RelativePath))!);
             foreach (var step in steps)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -122,9 +150,20 @@ internal sealed partial class LoaderInstallerArtifactService
                 using var toolArchive = ZipFile.OpenRead(toolPath);
                 var mainClass = ReadProcessorMainClass(await ReadExecutableManifestAsync(toolArchive, cancellationToken)
                     .ConfigureAwait(false), step.Index);
-                var arguments = new List<string> { "-cp", string.Join(Path.PathSeparator, classpath), mainClass };
+                var processorArguments = new List<string>(step.Arguments.Count);
                 foreach (var argument in step.Arguments)
-                    arguments.Add(await ResolveArgumentAsync(argument, step.Index).ConfigureAwait(false));
+                    processorArguments.Add(await ResolveArgumentAsync(argument, step.Index).ConfigureAwait(false));
+                var mappingsOptions = ReadMappingsOptions(processorArguments);
+                string? mappingsOutput = null;
+                if (mappingsOptions.GetValueOrDefault("task") == "DOWNLOAD_MOJMAPS"
+                    && mappingsOptions.GetValueOrDefault("output") is { Length: > 0 } outputPath)
+                {
+                    mappingsOutput = MinecraftPathGuard.EnsureSafeFileDestination(
+                        Path.GetFullPath(outputPath, Path.GetFullPath(minecraftDirectory)), minecraftDirectory, "Loader processor mappings");
+                    Directory.CreateDirectory(Path.GetDirectoryName(mappingsOutput)!);
+                }
+                var arguments = new List<string> { "-cp", string.Join(Path.PathSeparator, classpath), mainClass };
+                arguments.AddRange(processorArguments);
 
                 foreach (var output in step.Outputs)
                 {
@@ -132,10 +171,12 @@ internal sealed partial class LoaderInstallerArtifactService
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 }
                 logger.LogInformation("Loader processor starting. ProcessorIndex={ProcessorIndex} Tool={Tool}", step.Index, step.Tool);
-                var result = await runner.RunProcessorAsync(java, arguments, minecraftDirectory, cancellationToken).ConfigureAwait(false);
+                var result = await runner.RunProcessorAsync(java!, arguments, minecraftDirectory, cancellationToken).ConfigureAwait(false);
                 try
                 {
-                    foreach (var output in step.Outputs.Where(item => !libraryPaths.Contains(item.RelativePath)))
+                    if (mappingsOutput is not null && (!File.Exists(mappingsOutput) || new FileInfo(mappingsOutput).Length == 0))
+                        throw InvalidProcessor("MissingMappingsOutput", step.Index);
+                    foreach (var output in step.Outputs.Where(item => item.Required && !libraryPaths.Contains(item.RelativePath)))
                         await ProcessorOutputInspector.InspectAsync(ResolveLibraryPath(minecraftDirectory, output.RelativePath),
                             output, cancellationToken).ConfigureAwait(false);
                 }
@@ -153,44 +194,56 @@ internal sealed partial class LoaderInstallerArtifactService
                 var equals = argument.StartsWith("--", StringComparison.Ordinal) ? argument.IndexOf('=') : -1;
                 if (equals >= 0)
                     return argument[..(equals + 1)] + await ResolveArgumentAsync(argument[(equals + 1)..], index).ConfigureAwait(false);
-                if (Path.IsPathRooted(argument) || argument.Split('/', '\\').Contains(".."))
+                var literal = TrimLiteral(argument) ?? string.Empty;
+                if (Path.IsPathFullyQualified(literal) || HasWindowsDrivePrefix(literal)
+                    || literal.Split('/', '\\').Contains(".."))
                     throw InvalidProcessor("UnscopedArgumentPath", index);
 
-                foreach (System.Text.RegularExpressions.Match match in PlaceholderRegex.Matches(argument))
+                foreach (Match match in ProcessorArgumentTokens.Matches(argument))
                 {
-                    var key = match.Groups["name"].Value;
+                    if (!match.Groups["name"].Success)
+                        continue;
+                    var key = UnescapeProcessorText(match.Groups["name"].Value);
                     if (values.ContainsKey(key))
                         continue;
                     if (!client.Data.TryGetValue(key, out var value))
                         throw InvalidProcessor("UnknownArgumentVariable", index);
-                    if (value.StartsWith('/'))
+                    if (value.StartsWith('[') && value.EndsWith(']'))
                     {
-                        var entryName = value[1..];
-                        if (!IsSafeRelativePath(entryName) || entryName.Contains('\\') || entryName.Contains(':')
-                            || archive.GetEntry(entryName) is not { Length: > 0 } entry)
-                            throw InvalidProcessor("InvalidProcessorArchiveInput", index);
-                        var destination = MinecraftPathGuard.EnsureSafeFileDestination(
-                            Path.Combine(inputDirectory, key + Path.GetExtension(entryName)), inputDirectory, "Loader processor input");
-                        await CopyProcessorInputAsync(entry.Open(), destination, cancellationToken).ConfigureAwait(false);
-                        values.Add(key, destination);
+                        if (PlaceholderRegex.IsMatch(value))
+                            throw InvalidProcessor("UnknownArgumentVariable", index);
+                        values.Add(key, ResolveProcessorCoordinate(value[1..^1], minecraftDirectory));
+                    }
+                    else if (value.Length > 1 && value.StartsWith('\'') && value.EndsWith('\''))
+                    {
+                        var dataLiteral = value[1..^1];
+                        if (Path.IsPathFullyQualified(dataLiteral) || HasWindowsDrivePrefix(dataLiteral)
+                            || dataLiteral.Split('/', '\\').Contains(".."))
+                            throw InvalidProcessor("UnscopedProcessorDataPath", index);
+                        values.Add(key, dataLiteral);
                     }
                     else
                     {
-                        if (Path.IsPathRooted(TrimLiteral(value) ?? string.Empty) || value.Split('/', '\\').Contains(".."))
-                            throw InvalidProcessor("UnscopedProcessorDataPath", index);
-                        values.Add(key, ConvertLiteral(value));
+                        var entryName = value.StartsWith('/') ? value[1..] : value;
+                        if (!IsSafeRelativePath(entryName) || entryName.Contains('\\') || entryName.Contains(':')
+                            || archive.GetEntry(entryName) is not { Length: > 0 } entry)
+                            throw InvalidProcessor(PlaceholderRegex.IsMatch(value) ? "UnknownArgumentVariable" : "InvalidProcessorArchiveInput", index);
+                        var destination = MinecraftPathGuard.EnsureSafeFileDestination(
+                            Path.Combine(inputDirectory, "input-" + values.Count + Path.GetExtension(entryName)), inputDirectory, "Loader processor input");
+                        await CopyProcessorInputAsync(entry.Open(), destination, cancellationToken).ConfigureAwait(false);
+                        values.Add(key, destination);
                     }
                 }
 
-                var resolved = ConvertLiteral(ResolveExpression(argument, values));
-                if (PlaceholderRegex.IsMatch(resolved))
-                    throw InvalidProcessor("UnknownArgumentVariable", index);
-                return resolved;
+                // Resolved values contain literal filesystem paths, which may themselves contain braces.
+                var resolved = ProcessorArgumentTokens.Replace(argument, match =>
+                    match.Groups["escaped"].Success ? match.Groups["escaped"].Value
+                    : match.Groups["quoted"].Success ? UnescapeProcessorText(match.Groups["quoted"].Value)
+                    : values[UnescapeProcessorText(match.Groups["name"].Value)]);
+                return argument.StartsWith('[') && argument.EndsWith(']')
+                    ? ResolveProcessorCoordinate(resolved[1..^1], minecraftDirectory)
+                    : resolved;
             }
-
-            string ConvertLiteral(string value) => value.StartsWith('[') && value.EndsWith(']')
-                ? ResolveProcessorCoordinate(value[1..^1], minecraftDirectory)
-                : TrimLiteral(value) ?? string.Empty;
         }
 
         var versions = Path.Combine(minecraftDirectory, "versions");
@@ -199,6 +252,20 @@ internal sealed partial class LoaderInstallerArtifactService
         await AtomicJsonFileWriter.WriteAsync(target, client.Version, JsonOptions, cancellationToken).ConfigureAwait(false);
         return versionId;
     }
+
+    private static string UnescapeProcessorText(string value) => ProcessorArgumentEscape.Replace(value, "$1");
+
+    private static bool HasWindowsDrivePrefix(string value) => value.Length >= 2
+        && char.IsAsciiLetter(value[0]) && value[1] == ':';
+
+    private static bool DeclaresRuntimeLibrary(JsonObject version, string coordinate) =>
+        version["libraries"] is JsonArray libraries && libraries.OfType<JsonObject>().Any(library =>
+            MatchesRuntimeLibrary(MappingString(library["name"]), coordinate));
+
+    private static bool MatchesRuntimeLibrary(string? name, string coordinate) => name is not null
+        && (name.Equals(coordinate, StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith(coordinate + ":", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith(coordinate + "@", StringComparison.OrdinalIgnoreCase));
 
     private static string ResolveProcessorCoordinate(string coordinate, string minecraftDirectory)
     {

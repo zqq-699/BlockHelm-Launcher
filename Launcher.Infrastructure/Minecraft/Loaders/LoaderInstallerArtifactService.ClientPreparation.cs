@@ -21,6 +21,7 @@ internal sealed partial class LoaderInstallerArtifactService
         string installerPath,
         string loaderCategory,
         string expectedVersionId,
+        string expectedRuntimeLibrary,
         Func<CancellationToken, Task> downloadInstaller,
         Func<CancellationToken, Task<string>> resolveJava,
         IForgeInstallerRunner runner,
@@ -105,7 +106,10 @@ internal sealed partial class LoaderInstallerArtifactService
             var sourceVersion = plan.Client is null && installLegacy is not null
                 ? await installLegacy(token).ConfigureAwait(false)
                 : await RunClientProcessorsAsync(installerPath, layout.WorkspaceMinecraftDirectory, minecraftVersion,
-                    expectedVersionId, plan, mappings?.ProcessorIndices ?? [], resolveJava, runner, token).ConfigureAwait(false);
+                    expectedVersionId, expectedRuntimeLibrary, plan, mappings?.ProcessorIndices ?? [], resolveJava, runner, token,
+                    mappings is { SanitizedSteps.Count: > 0 }
+                        ? (java, ct) => ConvertPreparedMappingsAsync(installerPath, mappings, layout.WorkspaceMinecraftDirectory, java, runner, ct)
+                        : null).ConfigureAwait(false);
             await DownloadDiagnostics.RunStageAsync(logger, "RuntimeLibraries", () =>
                 MaterializeRuntimeLibrariesAsync(installerPath, plan, layout.WorkspaceMinecraftDirectory,
                     preference, speedLimit, token, operation, speedMeter, parallelDownloads: true)).ConfigureAwait(false);
@@ -121,16 +125,17 @@ internal sealed partial class LoaderInstallerArtifactService
             var metadata = await metadataTask.ConfigureAwait(false);
             return await DownloadDiagnostics.RunStageAsync(logger, "MappingsPlan", () =>
                 ReadInstallerMappingsPlanAsync(installerPath, plan, minecraftVersion, layout.WorkspaceMinecraftDirectory,
-                    metadata.VerifiedVersionMetadata, ModpackInstallEnvironment.Client, token, managedClient: true)).ConfigureAwait(false);
+                    metadata.VerifiedVersionMetadata, ModpackInstallEnvironment.Client, preference, speedLimit, token,
+                    managedClient: true)).ConfigureAwait(false);
         }
 
         async Task<InstallerMappingsPlan?> PrepareMappingsAsync()
         {
             var mappings = await mappingPlanTask.ConfigureAwait(false);
-            if (mappings is not null)
+            if (mappings is { Libraries.Count: > 0 })
             {
                 await DownloadDiagnostics.RunStageAsync(logger, "MappingsPreparation", () =>
-                    MaterializeLibrariesAsync(installerPath, mappings.Libraries.Values, layout.WorkspaceMinecraftDirectory,
+                    MaterializeMappingsAsync(installerPath, mappings, layout.WorkspaceMinecraftDirectory,
                         preference, speedLimit, token, operation, speedMeter, parallelDownloads: true)).ConfigureAwait(false);
                 logger.LogInformation("Loader processor mappings prepared. ProcessorIndices={ProcessorIndices} MappingFiles={MappingFiles}",
                     string.Join(",", mappings.ProcessorIndices), mappings.Libraries.Count);
@@ -156,7 +161,8 @@ internal sealed partial class LoaderInstallerArtifactService
             var sharedPaths = split && metadata.CanPrepareBaseContent
                 ? GetExplicitVanillaLibraryPaths(metadata.VerifiedVersionMetadata)
                 : null;
-            bool Include(string path) => mappings?.Libraries.ContainsKey(path) != true;
+            bool Include(string path) => mappings?.Libraries.ContainsKey(path) != true
+                && mappings?.ProcessorPaths.Contains(path) != true;
             if (sharedPaths is null)
             {
                 await vanillaTask.ConfigureAwait(false);

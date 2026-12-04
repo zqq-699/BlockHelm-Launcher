@@ -122,8 +122,12 @@ internal static class LoaderArtifactManifestStore
             if (artifacts.ContainsKey(relativePath))
                 continue;
             if (!inspectedOutputs.TryGetValue(output.RelativePath, out var inspection))
+            {
+                if (!output.Required)
+                    continue;
                 throw SafeExceptionLog.Describe(new InvalidDataException("Loader output has not been validated."),
                     "ProcessorOutputInspectionMissing", ("Artifact", relativePath));
+            }
             var fullPath = ResolveManagedPath(minecraftDirectory, relativePath);
             var entry = await CreateEntryAsync(
                 relativePath,
