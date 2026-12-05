@@ -347,7 +347,7 @@ internal sealed partial class MinecraftDownloadRequestExecutor
                             destinationPath,
                             expectedSha1,
                             expectedSize,
-                            context.AttemptNumber,
+                            context.ProgressAttemptNumber,
                             reportAttemptProgress,
                             token,
                             managedRoot,
@@ -1774,6 +1774,7 @@ internal sealed partial class MinecraftDownloadRequestExecutor
         var sourceFailures = new List<SourceFailure>();
         var maxAttemptsPerFileSource = Math.Max(1, retryOptions.MaxFileAttemptsPerSource);
         var attempts = new int[candidates.Count];
+        var fileAttemptCount = 0;
         var mirrorForbiddenRetried = new HashSet<int>();
         ResolvedDownloadRequest? lastResolution = null;
 
@@ -1824,7 +1825,8 @@ internal sealed partial class MinecraftDownloadRequestExecutor
                         speedMeter: speedMeter,
                         enableSlowBodyWatchdog: true,
                         expectedFileSize: expectedFileSize,
-                        sourceAttempt: sourceAttempt).ConfigureAwait(false);
+                        sourceAttempt: sourceAttempt,
+                        progressAttemptNumber: ++fileAttemptCount).ConfigureAwait(false);
                     LogRecoveredRequest(resolution, attempt, failures);
                     return DownloadLookupResult<T>.Success(value);
                 }
@@ -1964,7 +1966,8 @@ internal sealed partial class MinecraftDownloadRequestExecutor
         DownloadHostConcurrencyController.DownloadAdmissionLease? preacquiredAdmission = null,
         long? expectedFileSize = null,
         FileSourceAttempt sourceAttempt = default,
-        SegmentedReadProgress? readProgress = null)
+        SegmentedReadProgress? readProgress = null,
+        int? progressAttemptNumber = null)
     {
         DownloadNetworkObservation.SelectCandidate(resolution.ActualUrl);
         using var requestScope = DownloadDiagnostics.BeginRequest(logger);
@@ -2061,7 +2064,7 @@ internal sealed partial class MinecraftDownloadRequestExecutor
                         : null,
                 rangeProgress: response.StatusCode is HttpStatusCode.PartialContent ? readProgress : null).ConfigureAwait(false);
             var value = await operation(
-                new DownloadAttemptContext(resolution, response, transportResult, attempt)
+                new DownloadAttemptContext(resolution, response, transportResult, progressAttemptNumber ?? attempt)
                 {
                     HasReadyAlternative = sourceAttempt.BackupIsReady
                 },

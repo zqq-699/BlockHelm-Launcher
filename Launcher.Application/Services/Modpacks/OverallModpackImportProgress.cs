@@ -170,6 +170,8 @@ internal sealed class OverallModpackImportProgress
             case InstallProgressStages.RunningLoaderInstaller:
             case InstallProgressStages.FinalizingVersion:
             case InstallProgressStages.CompletingFiles:
+            case InstallProgressStages.DownloadingGameFiles:
+            case InstallProgressStages.InstallingGame:
             case LaunchProgressStages.CheckingFiles:
             case LaunchProgressStages.DownloadingFiles:
                 installProgress = Math.Max(installProgress, normalizedPercent);

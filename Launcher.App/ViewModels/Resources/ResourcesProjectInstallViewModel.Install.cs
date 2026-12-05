@@ -255,8 +255,9 @@ internal async Task InstallAsync(
             return;
         }
         BeginSession(context, context.Target.Title);
-        BeginUserFeedback(context.Item);
-        context.Session!.BeginModpackImport();
+        floatingMessageService?.Show(Strings.Status_InstallStartingDownload);
+        reportStatus(Strings.Status_InstallPreparing);
+        context.Session!.BeginModpackImport(installAsGame: true);
         var result = (await installationService!.ExecuteAsync(
             new ResourceProjectInstallationRequest(
                 context.Item.Version,
@@ -306,7 +307,7 @@ internal async Task InstallAsync(
 
         floatingMessageService?.Show(Strings.Status_ServerDeploying);
         reportStatus(Strings.Status_ServerDeploying);
-        context.Session!.BeginModpackImport();
+        context.Session!.BeginModpackImport(installAsGame: false);
         var result = await installationService.ExecuteAsync(
             request,
             context.Session.Progress,

@@ -39,6 +39,19 @@ internal static class LauncherProgressTextFormatter
         };
     }
 
+    public static string FormatClientModpack(LauncherProgress progress) => progress.Stage switch
+    {
+        ImportProgressStages.PreparingArchive or ImportProgressStages.ParsingManifest
+            or ImportProgressStages.CreatingInstance or ImportProgressStages.InstallingLoader
+            => Strings.Status_InstallPreparing,
+        ModProgressStages.DownloadingFile or ImportProgressStages.ResolvingPackFiles
+            or ImportProgressStages.DownloadingPackFiles or ImportProgressStages.InstallingMinecraftBase
+            => Strings.Status_InstallDownloadingFiles,
+        ImportProgressStages.ProcessingPackFiles or ImportProgressStages.CopyingOverrides
+            => Strings.Status_InstallInstallingGame,
+        _ => Format(progress)
+    };
+
     public static string Format(LauncherProgress progress)
     {
         return progress.Stage switch

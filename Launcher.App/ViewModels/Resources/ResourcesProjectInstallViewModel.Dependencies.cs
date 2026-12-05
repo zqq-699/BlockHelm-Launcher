@@ -141,7 +141,7 @@ private async Task<bool> InstallDependenciesAsync(
         var instance = result.ImportedInstance!;
         var message = result.HasManualDownloads
             ? string.Format(Strings.Status_ModpackImportedWithManualDownloadsFormat, instance.Name)
-            : string.Format(options.InstalledFormat, instance.Name);
+            : string.Format(Strings.Status_InstanceInstalledFormat, instance.Name);
         context.Session?.Complete(message);
         reportStatus(message);
         uiDispatcher.Invoke(() =>

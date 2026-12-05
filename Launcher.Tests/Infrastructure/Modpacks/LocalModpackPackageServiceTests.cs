@@ -31,13 +31,15 @@ public sealed class LocalModpackPackageServiceTests : TestTempDirectory
     {
         var path = Path.Combine(TempRoot, archiveFileName);
         CreateArchive(path, archive => AddEntry(archive, manifestName, kind == ModpackPackageKind.Modrinth
-            ? """{"name":"Demo","dependencies":{"minecraft":"1.20.1","fabric-loader":"0.16.10"},"files":[]}"""
+            ? """{"name":"Demo","dependencies":{"minecraft":"1.20.1","fabric-loader":"0.16.10"},"files":[{"path":"mods/demo.jar","downloads":["https://download.test/demo.jar"],"hashes":{"sha1":"0000000000000000000000000000000000000000"},"fileSize":2048}]}"""
             : """{"name":"Demo","minecraft":{"version":"1.20.4","modLoaders":[{"id":"neoforge-20.4.237","primary":true}]},"files":[]}"""));
 
         var prepared = await CreateService().PrepareAsync(path);
 
         Assert.Equal(kind, prepared.PackageKind);
         Assert.Equal(loader, prepared.Loader);
+        if (kind == ModpackPackageKind.Modrinth)
+            Assert.Equal(2048L, Assert.Single(prepared.Files).FileSize);
         Assert.Equal("Demo", prepared.PackageName);
     }
 
@@ -238,11 +240,103 @@ public sealed class LocalModpackPackageServiceTests : TestTempDirectory
         };
         Directory.CreateDirectory(prepared.WorkingDirectory);
 
+        var progress = new ThreadSafeProgress();
         var exception = await Assert.ThrowsAsync<ModpackImportException>(() =>
-            service.InstallContentAsync(prepared, instance, null));
+            service.InstallContentAsync(prepared, instance, progress));
 
         Assert.Equal(ModpackImportFailureReason.HashMismatch, exception.FailureReason);
         Assert.Empty(Directory.EnumerateFiles(instance.InstanceDirectory, "*.download", SearchOption.AllDirectories));
+        Assert.DoesNotContain(progress.Snapshot(), report => report.Percent == 100
+            && report.Stage is ImportProgressStages.DownloadingPackFiles or ImportProgressStages.ProcessingPackFiles);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReportsByteWeightedProgressBeforeAFileCompletes(bool hasDeclaredSize)
+    {
+        var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var http = new HttpClient(new ProgressDownloadHandler(uri => uri.AbsolutePath == "/large.jar"
+            ? CreateDownloadResponse(new BodyGateStream(new byte[8], release.Task, bytesBeforeGate: 4, paused: paused), hasDeclaredSize ? null : 8)
+            : CreateDownloadResponse(new BodyGateStream(new byte[2], release.Task), 2)));
+        var prepared = new PreparedModpack
+        {
+            PackageKind = ModpackPackageKind.Modrinth,
+            Files =
+            [
+                new PreparedModpackDownload { RelativePath = "mods/large.jar", SourceUrl = "https://download.test/large.jar", FileSize = hasDeclaredSize ? 8 : null },
+                new PreparedModpackDownload { RelativePath = "mods/small.jar", SourceUrl = "https://download.test/small.jar", FileSize = 2 }
+            ]
+        };
+        var progress = new ThreadSafeProgress();
+        var instance = new GameInstance { InstanceDirectory = Path.Combine(TempRoot, "instance") };
+        var download = CreateService(http).DownloadFilesAsync(prepared, instance, progress, timeout.Token);
+        try
+        {
+            await paused.Task.WaitAsync(timeout.Token);
+
+            Assert.Contains(progress.Snapshot(), report => report.Stage == ImportProgressStages.DownloadingPackFiles && report.Percent == 40);
+            Assert.False(File.Exists(Path.Combine(instance.InstanceDirectory, "mods", "large.jar")));
+        }
+        finally
+        {
+            release.TrySetResult();
+            await download;
+        }
+
+        Assert.Equal(100, progress.Snapshot().Last().Percent);
+    }
+
+    [Fact]
+    public async Task RestartedTransferDoesNotCountBytesFromTheDiscardedAttempt()
+    {
+        var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var startParallelFile = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var parallelFilePaused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var requests = 0;
+        using var http = new HttpClient(new ProgressDownloadHandler(uri => CreateDownloadResponse(
+            uri.AbsolutePath == "/parallel.jar"
+                ? new BodyGateStream(new byte[8], release.Task, bytesBeforeGate: 4, paused: parallelFilePaused, start: startParallelFile.Task)
+                : Interlocked.Increment(ref requests) == 1
+                ? new MemoryStream(new byte[4])
+                : new BodyGateStream(new byte[8], release.Task, bytesBeforeGate: 2, paused: paused), 8)));
+        var prepared = new PreparedModpack
+        {
+            PackageKind = ModpackPackageKind.Modrinth,
+            Files =
+            [
+                new PreparedModpackDownload { RelativePath = "mods/retry.jar", SourceUrl = "https://retry.test/mod.jar", FileSize = 8 },
+                new PreparedModpackDownload { RelativePath = "mods/parallel.jar", SourceUrl = "https://download.test/parallel.jar", FileSize = 8 }
+            ]
+        };
+        var progress = new ThreadSafeProgress();
+        var instance = new GameInstance { InstanceDirectory = Path.Combine(TempRoot, "instance") };
+        var download = CreateService(http).DownloadFilesAsync(prepared, instance, progress, timeout.Token);
+        try
+        {
+            await paused.Task.WaitAsync(timeout.Token);
+
+            Assert.Equal(25, progress.Snapshot().Last(report => report.Stage == ImportProgressStages.DownloadingPackFiles).Percent);
+
+            startParallelFile.TrySetResult();
+            await parallelFilePaused.Task.WaitAsync(timeout.Token);
+
+            var transfers = progress.Snapshot().Where(report => report.Stage == ImportProgressStages.DownloadingPackFiles);
+            Assert.Equal(37, transfers.Max(report => report.Percent));
+            Assert.Equal(37, transfers.Last().Percent);
+        }
+        finally
+        {
+            startParallelFile.TrySetResult();
+            release.TrySetResult();
+            await download;
+        }
+
+        Assert.Equal(100, progress.Snapshot().Last().Percent);
     }
 
     [Fact]
@@ -363,7 +457,25 @@ public sealed class LocalModpackPackageServiceTests : TestTempDirectory
         }
     }
 
-    private sealed class BodyGateStream(byte[] content, Task release) : Stream
+    private sealed class ProgressDownloadHandler(Func<Uri, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(respond(request.RequestUri!));
+    }
+
+    private static HttpResponseMessage CreateDownloadResponse(Stream stream, long? size)
+    {
+        var content = new StreamContent(stream);
+        content.Headers.ContentLength = size;
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+    }
+
+    private sealed class BodyGateStream(
+        byte[] content,
+        Task release,
+        int bytesBeforeGate = 0,
+        TaskCompletionSource? paused = null,
+        Task? start = null) : Stream
     {
         private readonly MemoryStream inner = new(content, writable: false);
 
@@ -377,26 +489,28 @@ public sealed class LocalModpackPackageServiceTests : TestTempDirectory
         {
         }
 
-        public override int Read(byte[] buffer, int offset, int count)
-        {
-            release.GetAwaiter().GetResult();
-            return inner.Read(buffer, offset, count);
-        }
+        public override int Read(byte[] buffer, int offset, int count) =>
+            ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
 
-        public override async Task<int> ReadAsync(
+        public override Task<int> ReadAsync(
             byte[] buffer,
             int offset,
             int count,
-            CancellationToken cancellationToken)
-        {
-            await release.WaitAsync(cancellationToken);
-            return await inner.ReadAsync(buffer.AsMemory(offset, count), cancellationToken);
-        }
+            CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
 
         public override async ValueTask<int> ReadAsync(
             Memory<byte> buffer,
             CancellationToken cancellationToken = default)
         {
+            if (start is not null)
+                await start.WaitAsync(cancellationToken);
+
+            var remainingBeforeGate = bytesBeforeGate - inner.Position;
+            if (remainingBeforeGate > 0)
+                return await inner.ReadAsync(buffer[..(int)Math.Min(buffer.Length, remainingBeforeGate)], cancellationToken);
+
+            paused?.TrySetResult();
             await release.WaitAsync(cancellationToken);
             return await inner.ReadAsync(buffer, cancellationToken);
         }

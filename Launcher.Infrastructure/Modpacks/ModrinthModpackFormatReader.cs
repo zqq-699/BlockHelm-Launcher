@@ -132,11 +132,16 @@ internal static class ModrinthModpackFormatReader
                     $"Modrinth file is missing supported hashes: {relativePath}");
             }
 
+            var fileSize = file.TryGetProperty("fileSize", out var size)
+                && size.ValueKind is JsonValueKind.Number && size.TryGetInt64(out var length) && length > 0
+                ? length
+                : (long?)null;
             downloads.Add(new PreparedModpackDownload
             {
                 FileName = Path.GetFileName(relativePath),
                 RelativePath = relativePath,
                 SourceUrl = sourceUrl,
+                FileSize = fileSize,
                 Sha1 = string.IsNullOrWhiteSpace(sha1) ? null : sha1,
                 Sha512 = string.IsNullOrWhiteSpace(sha512) ? null : sha512
             });

@@ -72,6 +72,8 @@ public sealed class PreparedModpackDownload
 
     public long? FileId { get; init; }
 
+    public long? FileSize { get; init; }
+
     public string? Sha1 { get; init; }
 
     public string? Sha512 { get; init; }

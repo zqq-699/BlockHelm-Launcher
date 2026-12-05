@@ -107,6 +107,10 @@ public sealed class CurseForgeApiClient
             primaryUrl);
 
         var hashes = ResolveHashes(file.Hashes);
+        var fileSize = file.FileLength.ValueKind is JsonValueKind.Number
+            && file.FileLength.TryGetInt64(out var length) && length > 0
+            ? length
+            : (long?)null;
         logger.LogDebug(
             "Resolved CurseForge file download candidates. ProjectId={ProjectId} FileId={FileId} FileName={FileName} DownloadUrlStatusCode={DownloadUrlStatusCode} HasDirectDownloadUrl={HasDirectDownloadUrl} FallbackUrlCount={FallbackUrlCount}",
             projectId,
@@ -123,6 +127,7 @@ public sealed class CurseForgeApiClient
             string.IsNullOrWhiteSpace(file.DisplayName) ? file.FileName : file.DisplayName,
             primaryUrl,
             fallbackUrls,
+            fileSize,
             hashes.Sha1,
             hashes.Sha512,
             isDistributionRestricted);
@@ -487,6 +492,7 @@ public sealed class CurseForgeApiClient
         string DisplayName,
         string PrimaryUrl,
         IReadOnlyList<string> FallbackUrls,
+        long? FileSize,
         string? Sha1,
         string? Sha512,
         bool IsDistributionRestricted);
@@ -541,6 +547,9 @@ public sealed class CurseForgeApiClient
 
         [JsonPropertyName("downloadUrl")]
         public string? DownloadUrl { get; init; }
+
+        [JsonPropertyName("fileLength")]
+        public JsonElement FileLength { get; init; }
 
         [JsonPropertyName("hashes")]
         public IReadOnlyList<CurseForgeFileHash>? Hashes { get; init; }

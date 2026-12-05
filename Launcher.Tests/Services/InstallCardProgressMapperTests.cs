@@ -123,6 +123,30 @@ public sealed class InstallCardProgressMapperTests
         Assert.Equal((InstallProgressStages.InstallingGame, 66.5d), card.Latest);
     }
 
+    [Fact]
+    public void ModpackImportKeepsUnifiedLoaderAndPackFilesWithinTheirWeights()
+    {
+        var card = new RecordingProgress();
+        var import = new OverallModpackImportProgress(card);
+        var files = import.CreateParallelBranch(ModpackImportProgressBranch.PackFiles);
+        var loader = import.CreateParallelBranch(ModpackImportProgressBranch.LoaderInstall);
+        var mapper = new InstallCardProgressMapper(loader, LoaderKind.Forge, hasOptionalContent: false, useUnifiedCard: true);
+
+        files.Report(new LauncherProgress(ImportProgressStages.DownloadingPackFiles, string.Empty, 25));
+        mapper.ReportParallelInstallProgress(ParallelInstallPart.Metadata, 100);
+        mapper.ReportParallelInstallProgress(ParallelInstallPart.Assets, 100);
+        Assert.Equal(InstallProgressStages.DownloadingGameFiles, card.Latest.Stage);
+        Assert.Equal(33.8, card.Latest.Percent, precision: 6);
+
+        mapper.Report(new LauncherProgress(InstallProgressStages.RunningLoaderInstaller, string.Empty));
+        Assert.Equal(InstallProgressStages.InstallingGame, card.Latest.Stage);
+        Assert.Equal(33.8, card.Latest.Percent, precision: 6);
+
+        files.Report(new LauncherProgress(ImportProgressStages.ProcessingPackFiles, string.Empty, 100));
+        loader.Report(new LauncherProgress(InstallProgressStages.InstallingGame, string.Empty, 100));
+        Assert.Equal(74, card.Latest.Percent);
+    }
+
     private sealed class RecordingProgress : IProgress<LauncherProgress>
     {
         public (string Stage, double Percent) Latest { get; private set; }

@@ -73,8 +73,9 @@ public sealed partial class DownloadLocalImportDialogViewModel
             DownloadTaskItem createdTask = null!;
             ExecuteOnUiThread(() =>
             {
-                floatingMessageService.Show(Strings.Status_ModpackInstalling);
+                floatingMessageService.Show(Strings.Status_InstallPreparing);
                 createdTask = downloadTasksPage.BeginTask(Strings.Download_LocalImportTaskTitle, importFileName);
+                createdTask.Report(new LauncherProgress(InstallProgressStages.Preparing, Strings.Status_InstallPreparing, 0));
                 Close(resetDialogState: true);
             });
 

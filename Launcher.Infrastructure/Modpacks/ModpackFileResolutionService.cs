@@ -88,6 +88,7 @@ internal sealed class ModpackFileResolutionService
             await RunDownloadPipelineAsync(context, cancellationToken).ConfigureAwait(false);
             context.ReportProcessing();
             PublishPendingDownloads(context, cancellationToken);
+            context.ReportProcessing(completed: true);
             logger.LogInformation(
                 "Modpack file batch completed. PackageKind={PackageKind} Total={Total} Downloaded={Downloaded} Reused={Reused} Manual={Manual} TransferredBytes={TransferredBytes} DurationMs={DurationMs}",
                 preparedModpack.PackageKind,
@@ -180,13 +181,14 @@ internal sealed class ModpackFileResolutionService
                                 "ManualRequired",
                                 file.SourceUrl);
                             context.RecordManual();
-                            context.ReportFileCompleted(networkTransferStarted: false);
+                            context.ReportFileFinished(index, completed: true);
                             return;
                         }
                         if (resolution.Download is null)
                             throw SafeExceptionLog.Describe(new InvalidOperationException("Resolved modpack download was unexpectedly missing."), "DownloadValidation", ("Reason", "Resolved modpack download was unexpectedly missing."));
 
                         context.ReserveDownloadTarget(index, resolution.Download.RelativePath);
+                        context.SetFileSizeHint(index, resolution.Download.FileSize);
                         await writer.WriteAsync(
                             new ResolvedPackFileWorkItem(index, resolution.Download, logScope),
                             token).ConfigureAwait(false);
@@ -247,18 +249,15 @@ internal sealed class ModpackFileResolutionService
         CancellationToken cancellationToken)
     {
         using var diagnosticContext = workItem.LogScope.RestoreContext();
-        var networkTransferStarted = 0;
+        var completed = false;
         try
         {
             var result = await DownloadResolvedPackFileToTemporaryAsync(
                 context,
                 workItem.Download,
                 workItem.LogScope,
-                (_, _, _) =>
-                {
-                    if (Interlocked.Exchange(ref networkTransferStarted, 1) == 0)
-                        context.ReportDownloadStarted(workItem.Download.FileName);
-                },
+                (attempt, bytes, totalBytes) => context.ReportDownloadProgress(
+                    workItem.FileIndex, workItem.Download.FileName, attempt, bytes, totalBytes),
                 cancellationToken).ConfigureAwait(false);
             context.ManualDownloads[workItem.FileIndex] = result.ManualDownload;
             context.PendingDownloads[workItem.FileIndex] = result.PendingDownload;
@@ -266,6 +265,7 @@ internal sealed class ModpackFileResolutionService
             {
                 workItem.LogScope.Complete(result.Resolution);
                 context.RecordCompleted(workItem.LogScope.TransferredBytes);
+                completed = true;
             }
             else if (result.ManualDownload is not null)
             {
@@ -274,6 +274,7 @@ internal sealed class ModpackFileResolutionService
                     "ManualRequired",
                     workItem.Download.PrimaryUrl);
                 context.RecordManual();
+                completed = true;
             }
         }
         catch (OperationCanceledException)
@@ -288,8 +289,7 @@ internal sealed class ModpackFileResolutionService
         }
         finally
         {
-            context.ReportFileCompleted(
-                networkTransferStarted: Volatile.Read(ref networkTransferStarted) != 0);
+            context.ReportFileFinished(workItem.FileIndex, completed);
         }
     }
 
@@ -364,6 +364,7 @@ internal sealed class ModpackFileResolutionService
                     resolved.FallbackUrls,
                     resolved.ProjectId,
                     resolved.FileId,
+                    resolved.FileSize,
                     resolved.Sha1,
                     resolved.Sha512,
                     resolved.IsDistributionRestricted),
@@ -545,6 +546,7 @@ internal sealed class ModpackFileResolutionService
         [],
         file.ProjectId,
         file.FileId,
+        file.FileSize,
         file.Sha1,
         file.Sha512,
         false);
@@ -609,8 +611,14 @@ internal sealed class ModpackFileResolutionService
     {
         private readonly object targetSyncRoot = new();
         private readonly Dictionary<string, int> reservedTargets = new(StringComparer.OrdinalIgnoreCase);
+        private readonly object progressSyncRoot = new();
+        private readonly FileProgress[] files;
+        private int filesWithKnownSize;
+        private int completedFilesWithUnknownSize;
+        private double knownSizeBytes;
+        private double availableBytes;
+        private int lastDownloadPercent;
         private int resolvedCount;
-        private int completedFileCount;
         private int activeDownloadCount;
         private int downloadedCount;
         private int reusedCount;
@@ -636,6 +644,13 @@ internal sealed class ModpackFileResolutionService
             SpeedMeter = SpeedMeterProgress.TryGet(progress);
             ManualDownloads = new ManualModpackDownload?[package.Files.Count];
             PendingDownloads = new PendingPackFileDownload?[package.Files.Count];
+            files = progress is null ? [] : new FileProgress[package.Files.Count];
+            for (var index = 0; index < files.Length; index++)
+            {
+                var file = new FileProgress();
+                files[index] = file;
+                UpdateFilePosition(file, 0, package.Files[index].FileSize);
+            }
         }
 
         public PreparedModpack Package { get; }
@@ -689,69 +704,147 @@ internal sealed class ModpackFileResolutionService
             progress?.Report(new LauncherProgress(ImportProgressStages.ResolvingPackFiles, $"0/{TotalCount}", 0));
         }
 
+        public void SetFileSizeHint(int index, long? size)
+        {
+            if (progress is null || size is not > 0)
+                return;
+
+            lock (progressSyncRoot)
+                UpdateFilePosition(files[index], 0, size);
+        }
+
         public void ReportResolutionCompleted()
         {
-            var count = Interlocked.Increment(ref resolvedCount);
-            progress?.Report(new LauncherProgress(
+            if (progress is null)
+                return;
+
+            lock (progressSyncRoot)
+            {
+                resolvedCount++;
+                ReportResolution();
+                if (activeDownloadCount > 0)
+                    ReportActiveDownloads(force: true);
+            }
+        }
+
+        public void ReportDownloadProgress(int index, string fileName, int attempt, long bytes, long? totalBytes)
+        {
+            if (progress is null)
+                return;
+
+            lock (progressSyncRoot)
+            {
+                var file = files[index];
+                if (file.Finished || attempt < file.Attempt)
+                    return;
+
+                var started = !file.Active;
+                if (started)
+                {
+                    file.Active = true;
+                    activeDownloadCount++;
+                }
+
+                // A retry can restart at a lower position. Replace that file's contribution.
+                var position = attempt == file.Attempt ? Math.Max(file.Position, bytes) : Math.Max(0, bytes);
+                file.Attempt = attempt;
+                UpdateFilePosition(file, position, totalBytes);
+                ReportActiveDownloads(started ? fileName : null);
+            }
+        }
+
+        public void ReportFileFinished(int index, bool completed)
+        {
+            if (progress is null)
+                return;
+
+            lock (progressSyncRoot)
+            {
+                var file = files[index];
+                file.Finished = true;
+                if (file.Active)
+                    activeDownloadCount--;
+
+                if (!completed)
+                    return;
+
+                if (file.Size > 0)
+                    UpdateFilePosition(file, file.Size, null);
+                else
+                    completedFilesWithUnknownSize++;
+
+                if (activeDownloadCount > 0)
+                    ReportActiveDownloads();
+                else if (resolvedCount < TotalCount)
+                    ReportResolution();
+                else
+                    ReportProcessingProgress(GetDownloadPercent());
+            }
+        }
+
+        public void ReportProcessing(bool completed = false)
+        {
+            if (progress is null)
+                return;
+
+            lock (progressSyncRoot)
+                ReportProcessingProgress(completed ? 100 : GetDownloadPercent());
+        }
+
+        private void ReportResolution() =>
+            progress!.Report(new LauncherProgress(
                 ImportProgressStages.ResolvingPackFiles,
-                $"{count}/{TotalCount}",
-                count * 100d / TotalCount));
-            if (Volatile.Read(ref activeDownloadCount) > 0)
-                ReportActiveDownloads();
-        }
+                $"{resolvedCount}/{TotalCount}",
+                resolvedCount * 100d / TotalCount));
 
-        public void ReportDownloadStarted(string fileName)
+        private void ReportProcessingProgress(int percent)
         {
-            Interlocked.Increment(ref activeDownloadCount);
-            progress?.Report(new LauncherProgress(
-                ImportProgressStages.DownloadingPackFiles,
-                fileName,
-                GetCompletedPercent()));
-        }
-
-        public void ReportFileCompleted(bool networkTransferStarted)
-        {
-            Interlocked.Increment(ref completedFileCount);
-            if (networkTransferStarted)
-                Interlocked.Decrement(ref activeDownloadCount);
-
-            if (Volatile.Read(ref activeDownloadCount) > 0)
-            {
-                ReportActiveDownloads();
-                return;
-            }
-
-            var resolved = Volatile.Read(ref resolvedCount);
-            if (resolved < TotalCount)
-            {
-                progress?.Report(new LauncherProgress(
-                    ImportProgressStages.ResolvingPackFiles,
-                    $"{resolved}/{TotalCount}",
-                    resolved * 100d / TotalCount));
-                return;
-            }
-
-            ReportProcessing();
-        }
-
-        public void ReportProcessing()
-        {
-            progress?.Report(new LauncherProgress(
+            lastDownloadPercent = Math.Min(percent, 99);
+            progress!.Report(new LauncherProgress(
                 ImportProgressStages.ProcessingPackFiles,
                 string.Empty,
-                GetCompletedPercent()));
+                percent));
         }
 
-        private void ReportActiveDownloads()
+        private void ReportActiveDownloads(string? fileName = null, bool force = false)
         {
-            progress?.Report(new LauncherProgress(
-                ImportProgressStages.DownloadingPackFiles,
-                string.Empty,
-                GetCompletedPercent()));
+            var percent = GetDownloadPercent();
+            if (!force && fileName is null && percent <= lastDownloadPercent)
+                return;
+
+            lastDownloadPercent = percent;
+            progress!.Report(new LauncherProgress(ImportProgressStages.DownloadingPackFiles, fileName ?? string.Empty, percent));
         }
 
-        private double GetCompletedPercent() =>
-            Volatile.Read(ref completedFileCount) * 100d / TotalCount;
+        private void UpdateFilePosition(FileProgress file, long position, long? size)
+        {
+            var nextSize = size is > 0 ? size.Value : file.Size;
+            if (file.Size == 0 && nextSize > 0)
+                filesWithKnownSize++;
+
+            knownSizeBytes += (double)nextSize - file.Size;
+            availableBytes += (double)Math.Min(position, nextSize) - Math.Min(file.Position, file.Size);
+            file.Size = nextSize;
+            file.Position = position;
+        }
+
+        private int GetDownloadPercent()
+        {
+            // Give unknown-size files the mean known size until their actual size is reported.
+            var unknownWeight = filesWithKnownSize > 0 ? knownSizeBytes / filesWithKnownSize : 1d;
+            var totalWeight = knownSizeBytes + (TotalCount - filesWithKnownSize) * unknownWeight;
+            var completedWeight = availableBytes + completedFilesWithUnknownSize * unknownWeight;
+            return Math.Clamp((int)(completedWeight * 100d / totalWeight), lastDownloadPercent, 99);
+        }
+
+        private sealed class FileProgress
+        {
+            public long Size { get; set; }
+            public long Position { get; set; }
+            public int Attempt { get; set; }
+            public bool Active { get; set; }
+            public bool Finished { get; set; }
+        }
 
         public void CleanupPendingDownloads()
         {
@@ -805,6 +898,7 @@ internal sealed class ModpackFileResolutionService
         IReadOnlyList<string> FallbackSourceUrls,
         long? ProjectId,
         long? FileId,
+        long? FileSize,
         string? Sha1,
         string? Sha512,
         bool IsCurseForgeDistributionRestricted);
