@@ -65,7 +65,8 @@ public sealed class ResourcesProjectInstallViewModelTests
         Assert.True(viewModel.IsInstalling);
         Assert.Equal(2, tasks.Tasks.Count);
         Assert.All(tasks.Tasks, task => Assert.Equal(DownloadTaskState.Running, task.State));
-        Assert.Equal(2, messages.Messages.Count(message => message == "downloading"));
+        Assert.All(tasks.Tasks, task => Assert.Equal(Strings.Status_InstallPreparing, task.StatusMessage));
+        Assert.Equal(2, messages.Messages.Count(message => message == Strings.Status_InstallStartingDownload));
 
         installation.Complete("first", CreateSuccessfulModpackResult("first-instance"));
         await first;
@@ -73,8 +74,41 @@ public sealed class ResourcesProjectInstallViewModelTests
         await second;
 
         Assert.False(viewModel.IsInstalling);
-        Assert.Equal(DownloadTaskState.Completed, tasks.Tasks.Single(task => task.Title == "Version first").State);
+        var completedTask = tasks.Tasks.Single(task => task.Title == "Version first");
+        Assert.Equal(DownloadTaskState.Completed, completedTask.State);
+        Assert.Equal(string.Format(Strings.Status_InstanceInstalledFormat, "first-instance"), completedTask.StatusMessage);
         Assert.Equal(DownloadTaskState.Failed, tasks.Tasks.Single(task => task.Title == "Version second").State);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ModpackTaskUsesGameProgressTextForClientInstall(bool installAsGame)
+    {
+        var tasks = new DownloadTasksPageViewModel(TimeSpan.FromMinutes(1));
+        var session = ResourceInstallTaskSession.Begin(tasks, "Pack", "Version", string.Empty);
+        session.BeginModpackImport(installAsGame);
+        var task = Assert.Single(tasks.Tasks);
+
+        session.Report(new LauncherProgress(ModProgressStages.DownloadingFile, "pack.zip", 50));
+        Assert.Equal(2.5, task.ProgressPercent);
+        Assert.Equal(
+            installAsGame ? Strings.Status_InstallDownloadingFiles : string.Format(Strings.Status_ModDownloadingFormat, "pack.zip"),
+            task.StatusMessage);
+
+        session.Report(new LauncherProgress(ImportProgressStages.PreparingArchive, string.Empty, 0));
+        Assert.Equal(installAsGame ? Strings.Status_InstallPreparing : Strings.Status_ModpackPreparingArchive, task.StatusMessage);
+
+        session.Report(new LauncherProgress(ImportProgressStages.DownloadingPackFiles, "dependency.jar", 30));
+        Assert.Equal(
+            installAsGame ? Strings.Status_InstallDownloadingFiles : string.Format(Strings.Status_ModpackDownloadingFileFormat, "dependency.jar"),
+            task.StatusMessage);
+
+        session.Report(new LauncherProgress(ImportProgressStages.CopyingOverrides, string.Empty, 98));
+        Assert.Equal(installAsGame ? Strings.Status_InstallInstallingGame : Strings.Status_ModpackCopyingOverrides, task.StatusMessage);
+        session.Report(new LauncherProgress(ImportProgressStages.CleaningUp, string.Empty, 99));
+        Assert.Equal(Strings.Status_ModpackCleaningUp, task.StatusMessage);
+        session.Complete("done");
     }
 
     [Theory]

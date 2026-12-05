@@ -35,6 +35,36 @@ public sealed class MinecraftDownloadRetryTests
     private const string ManifestUrl = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
     private const string BmclManifestUrl = "https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json";
 
+    [Fact]
+    public async Task FileProgressStartsANewAttemptWhenTheSourceChanges()
+    {
+        const string primary = "https://progress-primary.test/artifact.jar";
+        const string fallback = "https://progress-fallback.test/artifact.jar";
+        using var client = CreateClient(new CallbackRequestHandler((_, request, _) =>
+        {
+            var content = new ByteArrayContent(new byte[request.RequestUri!.AbsoluteUri == primary ? 4 : 8]);
+            content.Headers.ContentLength = 8;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }));
+        var executor = CreateExecutor(client, new DownloadRetryOptions { MaxFileAttemptsPerSource = 1 });
+        var directory = CreateTempDirectory();
+        var updates = new List<(int Attempt, long Bytes, long? Total)>();
+        try
+        {
+            var result = await executor.DownloadFileAsync(
+                [primary, fallback], DownloadSourcePreference.Official, "ThirdParty", Path.Combine(directory, "artifact.jar"),
+                expectedSha1: null, expectedSize: null, CancellationToken.None,
+                (attempt, bytes, total) => updates.Add((attempt, bytes, total)));
+
+            Assert.Equal(fallback, result.ActualUrl);
+            Assert.Equal(new (int Attempt, long Bytes, long? Total)[] { (1, 4, 8), (2, 8, 8) }, updates);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("valid")]
     [InlineData("lightweight")]

@@ -45,7 +45,7 @@ private bool TryResolveSingleFile(IReadOnlyList<string> paths, out string resolv
     {
         return importTask.CreateProgress(progress =>
         {
-            importTask.Report(progress with { Message = LauncherProgressTextFormatter.Format(progress) });
+            importTask.Report(progress with { Message = LauncherProgressTextFormatter.FormatClientModpack(progress) });
         });
     }
 

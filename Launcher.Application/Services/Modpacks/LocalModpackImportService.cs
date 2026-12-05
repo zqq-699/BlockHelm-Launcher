@@ -378,7 +378,7 @@ public sealed class LocalModpackImportService : ILocalModpackImportService
         var installStageProgress = CreateInstallStageProgress(progress, ImportProgressStages.InstallingLoader);
         var installProgress = installStageProgress is null
             ? null
-            : new InstallCardProgressMapper(installStageProgress, preparedModpack.Loader, hasOptionalContent: false);
+            : new InstallCardProgressMapper(installStageProgress, preparedModpack.Loader, hasOptionalContent: false, useUnifiedCard: true);
         // 整合包文件下载已在并行分支中启动；租约只覆盖会写入共享 Minecraft 内容的 Loader 安装阶段。
         var coordinatorWait = Stopwatch.StartNew();
         logger.LogDebug(
@@ -417,7 +417,7 @@ public sealed class LocalModpackImportService : ILocalModpackImportService
             cancellationToken,
             downloadSourcePreference,
             downloadSpeedLimitMbPerSecond).ConfigureAwait(false);
-        installProgress?.ReportBaseInstallCompleted();
+        installStageProgress?.Report(new LauncherProgress(InstallProgressStages.InstallingGame, string.Empty, 100));
         logger.LogInformation(
             "Modpack loader installation completed. InstanceName={InstanceName} Loader={Loader} VersionName={VersionName} DurationMs={DurationMs}",
             stagedInstance.ResolvedInstanceName,

@@ -197,7 +197,7 @@ public sealed class ModpackMetadataHostConcurrencyTests
         {
             var json = request.RequestUri!.AbsolutePath.EndsWith("/download-url", StringComparison.Ordinal)
                 ? """{"data":"https://download.example/example.jar"}"""
-                : """{"data":{"displayName":"Example","fileName":"example.jar","downloadUrl":"https://download.example/example.jar","hashes":[]}}""";
+                : """{"data":{"displayName":"Example","fileName":"example.jar","downloadUrl":"https://download.example/example.jar","fileLength":2048,"hashes":[]}}""";
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 RequestMessage = request,
@@ -213,6 +213,7 @@ public sealed class ModpackMetadataHostConcurrencyTests
         var result = await client.GetFileDownloadAsync(123, 456, "test-key", CancellationToken.None);
 
         Assert.False(result.IsDistributionRestricted);
+        Assert.Equal(2048L, result.FileSize);
         Assert.Equal("https://download.example/example.jar", result.PrimaryUrl);
         Assert.Equal(
             [

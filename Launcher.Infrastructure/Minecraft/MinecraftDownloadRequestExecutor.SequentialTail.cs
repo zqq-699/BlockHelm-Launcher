@@ -35,7 +35,7 @@ internal sealed partial class MinecraftDownloadRequestExecutor
                     bytes => logger.LogDebug("Slow sequential download reused its completed tail. Host={Host} TailBytesUsed={TailBytesUsed}", uri.Host, bytes),
                     cancellationToken)
                 : null;
-        return session.WriteAsync(context.Response, context.Resolution, context.AttemptNumber, reportAttemptProgress,
+        return session.WriteAsync(context.Response, context.Resolution, context.ProgressAttemptNumber, reportAttemptProgress,
             cancellationToken, reportTransferredBytes, prepareTail);
 
         bool ShouldYield() => bandwidthLimiter?.IsEnabled == true

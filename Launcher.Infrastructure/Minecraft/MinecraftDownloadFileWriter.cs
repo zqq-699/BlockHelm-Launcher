@@ -87,6 +87,7 @@ internal static class MinecraftDownloadFileWriter
                 : IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
             var buffer = ArrayPool<byte>.Shared.Rent(DownloadBufferSize);
             long totalRead = 0;
+            var reportedSize = expectedSize is > 0 ? expectedSize : response.Content.Headers.ContentLength;
 
             try
             {
@@ -100,7 +101,7 @@ internal static class MinecraftDownloadFileWriter
                     await WriteLocalAsync(destination, tempPath, buffer, read, cancellationToken).ConfigureAwait(false);
                     sha1?.AppendData(buffer, 0, read);
                     totalRead += read;
-                    reportAttemptProgress?.Invoke(attemptNumber, totalRead, expectedSize);
+                    reportAttemptProgress?.Invoke(attemptNumber, totalRead, reportedSize);
                 }
             }
             finally

@@ -261,7 +261,7 @@ internal sealed record DownloadAttemptContext(
     ResolvedDownloadRequest Resolution,
     HttpResponseMessage Response,
     DownloadTransportResult Transport,
-    int AttemptNumber)
+    int ProgressAttemptNumber)
 {
     public Func<bool>? HasReadyAlternative { get; init; }
 }

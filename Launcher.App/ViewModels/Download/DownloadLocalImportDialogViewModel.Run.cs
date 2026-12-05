@@ -59,7 +59,7 @@ private async Task RunImportTaskAsync(
                 }
                 else
                 {
-                    importTask.Complete(string.Format(Strings.Status_ModpackImportedFormat, result.ImportedInstance.Name));
+                    importTask.Complete(string.Format(Strings.Status_InstanceInstalledFormat, result.ImportedInstance.Name));
                 }
 
                 ModpackImported?.Invoke(this, result.ImportedInstance);

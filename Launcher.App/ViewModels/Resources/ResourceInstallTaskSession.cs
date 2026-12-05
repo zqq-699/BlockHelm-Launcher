@@ -35,6 +35,7 @@ internal sealed class ResourceInstallTaskSession
     private double primaryDownloadStart = 2;
     private bool primaryDownloadActive;
     private bool modpackImportActive;
+    private bool useClientModpackText;
     private readonly IProgress<LauncherProgress>? progress;
 
     private ResourceInstallTaskSession(DownloadTasksPageViewModel? owner, DownloadTaskItem? task, string initialMessage)
@@ -99,10 +100,12 @@ internal sealed class ResourceInstallTaskSession
         ReportToTask(new LauncherProgress(ModProgressStages.DownloadingFile, initialMessage, primaryDownloadStart));
     }
 
-    public void BeginModpackImport()
+    public void BeginModpackImport(bool installAsGame)
     {
         modpackImportActive = true;
-        ReportToTask(new LauncherProgress(ModProgressStages.DownloadingFile, initialMessage, 0));
+        useClientModpackText = installAsGame;
+        var stage = installAsGame ? InstallProgressStages.Preparing : ModProgressStages.DownloadingFile;
+        ReportToTask(new LauncherProgress(stage, initialMessage, 0));
     }
 
     public void Report(LauncherProgress progress)
@@ -144,7 +147,12 @@ internal sealed class ResourceInstallTaskSession
     }
 
     private void ReportToTask(LauncherProgress progress) =>
-        Task?.Report(progress with { Message = LauncherProgressTextFormatter.Format(progress) });
+        Task?.Report(progress with
+        {
+            Message = useClientModpackText
+                ? LauncherProgressTextFormatter.FormatClientModpack(progress)
+                : LauncherProgressTextFormatter.Format(progress)
+        });
 
     public void Complete(string message) => Task?.Complete(message);
 
