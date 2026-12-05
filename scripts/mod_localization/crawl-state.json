@@ -7,127 +7,127 @@
   },
   "lastRun": {
     "attempted": {
-      "edited": 50,
+      "edited": 27,
       "gap": 10,
-      "new": 131,
+      "new": 153,
       "retry": 4
     },
-    "catalogRowsChanged": 144,
-    "date": "2026-11-23",
+    "catalogRowsChanged": 158,
+    "date": "2026-11-30",
     "existingOnly": false,
-    "newIdBacklog": 583,
+    "newIdBacklog": 640,
     "newQuarantines": 0,
-    "newestSeenId": 33200,
-    "nextNewId": 32618,
+    "newestSeenId": 33410,
+    "nextNewId": 32771,
     "outcomes": {
-      "failed": 4,
-      "missing": 6,
-      "ok": 185
+      "failed": 9,
+      "missing": 3,
+      "ok": 182
     },
     "requestLimit": 200,
     "requests": 200,
     "retryNow": false
   },
-  "nextNewId": 32618,
+  "nextNewId": 32771,
   "pendingUpdates": {},
   "quarantine": {},
   "recentEditedIds": [
-    14140,
-    32902,
-    3511,
-    33014,
-    25283,
-    29895,
-    33198,
-    33197,
-    33196,
-    33195,
-    33194,
-    33193,
-    33192,
-    33191,
-    33189,
-    33187,
-    33186,
-    33184,
-    33183,
-    33182,
+    32274,
+    28331,
+    32682,
+    33408,
+    33407,
+    33406,
+    33405,
+    33404,
+    33403,
+    33402,
+    33401,
+    32643,
+    25004,
+    26985,
+    30151,
     26140,
-    46,
-    23052,
-    18210,
-    5298,
-    5402,
-    8400,
-    16560,
-    18759,
-    29576,
-    28440,
-    20826,
-    6188,
-    13377,
-    13370,
-    1972,
-    19601,
-    5854,
-    31499,
-    10830,
-    12673,
-    10608,
-    16750,
-    31659,
-    28868,
-    14936,
-    25396,
-    684,
-    2095,
-    775,
-    3849,
-    4561,
-    3531,
-    478,
-    2088,
-    8739,
-    10280,
-    2781,
-    10070,
-    21200,
-    17685,
-    7082,
-    8797,
-    13560,
-    12008,
-    16360,
-    31810,
-    21870,
-    6683,
-    19873,
-    10952,
-    31430,
-    29090,
-    30455,
-    22891,
-    16964,
-    8461,
-    18156,
-    21663,
-    33027,
-    12613,
-    33028,
-    3399,
-    21933,
-    28405,
-    28861,
-    32732,
-    16189,
-    24550,
-    32878,
-    33019,
-    32875,
-    26214,
-    30935,
-    14665,
-    20866
+    33363,
+    33396,
+    28472,
+    33280,
+    32850,
+    33313,
+    12018,
+    5194,
+    5397,
+    30867,
+    5399,
+    33356,
+    33357,
+    33371,
+    33368,
+    33373,
+    27770,
+    33381,
+    33382,
+    33389,
+    33375,
+    33391,
+    33393,
+    33395,
+    33397,
+    33399,
+    33350,
+    33370,
+    33354,
+    33324,
+    33351,
+    33349,
+    33318,
+    33321,
+    33322,
+    33323,
+    33326,
+    33329,
+    33327,
+    33332,
+    33334,
+    33348,
+    33311,
+    33309,
+    33305,
+    33301,
+    33298,
+    33299,
+    33295,
+    21336,
+    33261,
+    33265,
+    33271,
+    33272,
+    33365,
+    33359,
+    33268,
+    3574,
+    18017,
+    18718,
+    33233,
+    15219,
+    17185,
+    12771,
+    4349,
+    463,
+    513,
+    19825,
+    16752,
+    29140,
+    33398,
+    33386,
+    33394,
+    33392,
+    33388,
+    33387,
+    33385,
+    33384,
+    33383,
+    14899
   ],
   "records": {
     "10017": {
@@ -347,6 +347,13 @@
       "nextRetry": null,
       "status": "ok"
     },
+    "12018": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
     "1203": {
       "failures": 0,
       "lastChecked": "2026-10-22",
@@ -458,6 +465,13 @@
       "lastSuccess": null,
       "nextRetry": "2027-01-20",
       "status": "missing"
+    },
+    "12771": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
     },
     "128": {
       "failures": 1,
@@ -648,6 +662,13 @@
       "nextRetry": null,
       "status": "ok"
     },
+    "1415": {
+      "failures": 1,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": null,
+      "nextRetry": "2027-02-28",
+      "status": "missing"
+    },
     "14311": {
       "failures": 0,
       "lastChecked": "2026-10-22",
@@ -697,10 +718,17 @@
       "nextRetry": "2027-01-20",
       "status": "missing"
     },
+    "1482": {
+      "failures": 1,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": null,
+      "nextRetry": "2027-02-28",
+      "status": "missing"
+    },
     "14899": {
       "failures": 0,
-      "lastChecked": "2026-11-15",
-      "lastSuccess": "2026-11-15",
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -753,6 +781,13 @@
       "nextRetry": null,
       "status": "ok"
     },
+    "15219": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
     "15339": {
       "failures": 0,
       "lastChecked": "2026-10-22",
@@ -771,6 +806,13 @@
       "failures": 0,
       "lastChecked": "2026-10-22",
       "lastSuccess": "2026-10-22",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "1541": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -865,6 +907,13 @@
       "nextRetry": null,
       "status": "ok"
     },
+    "1672": {
+      "failures": 1,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": null,
+      "nextRetry": "2027-02-28",
+      "status": "missing"
+    },
     "1674": {
       "failures": 0,
       "lastChecked": "2026-10-22",
@@ -879,10 +928,38 @@
       "nextRetry": null,
       "status": "ok"
     },
+    "16752": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "1684": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
     "16861": {
       "failures": 0,
       "lastChecked": "2026-10-25",
       "lastSuccess": "2026-10-25",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "1688": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "1705": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -897,6 +974,13 @@
       "failures": 0,
       "lastChecked": "2026-10-22",
       "lastSuccess": "2026-10-22",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "17185": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -921,6 +1005,20 @@
       "nextRetry": null,
       "status": "ok"
     },
+    "1747": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "1756": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
     "17599": {
       "failures": 0,
       "lastChecked": "2026-11-08",
@@ -932,6 +1030,13 @@
       "failures": 0,
       "lastChecked": "2026-11-08",
       "lastSuccess": "2026-11-08",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "1782": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -960,6 +1065,13 @@
       "failures": 0,
       "lastChecked": "2026-10-25",
       "lastSuccess": "2026-10-25",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "18017": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -1037,6 +1149,13 @@
       "failures": 0,
       "lastChecked": "2026-10-22",
       "lastSuccess": "2026-10-22",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "18718": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -1173,6 +1292,13 @@
       "nextRetry": null,
       "status": "ok"
     },
+    "19825": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
     "19873": {
       "failures": 0,
       "lastChecked": "2026-11-23",
@@ -1282,6 +1408,13 @@
       "failures": 0,
       "lastChecked": "2026-11-15",
       "lastSuccess": "2026-11-15",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "21336": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -1600,6 +1733,13 @@
       "nextRetry": null,
       "status": "ok"
     },
+    "25004": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
     "25040": {
       "failures": 0,
       "lastChecked": "2026-10-22",
@@ -1707,8 +1847,8 @@
     },
     "26140": {
       "failures": 0,
-      "lastChecked": "2026-11-23",
-      "lastSuccess": "2026-11-23",
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -1772,6 +1912,13 @@
       "failures": 0,
       "lastChecked": "2026-11-08",
       "lastSuccess": "2026-11-08",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "26985": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -1856,6 +2003,13 @@
       "failures": 0,
       "lastChecked": "2026-11-08",
       "lastSuccess": "2026-11-08",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "27770": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -1964,6 +2118,13 @@
       "nextRetry": null,
       "status": "ok"
     },
+    "28331": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
     "28405": {
       "failures": 0,
       "lastChecked": "2026-11-23",
@@ -1975,6 +2136,13 @@
       "failures": 0,
       "lastChecked": "2026-11-08",
       "lastSuccess": "2026-11-08",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "28472": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -2024,6 +2192,13 @@
       "failures": 0,
       "lastChecked": "2026-10-22",
       "lastSuccess": "2026-10-22",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "29140": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -2146,6 +2321,13 @@
       "nextRetry": null,
       "status": "ok"
     },
+    "30151": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
     "30198": {
       "failures": 0,
       "lastChecked": "2026-10-22",
@@ -2227,6 +2409,13 @@
       "failures": 0,
       "lastChecked": "2026-10-22",
       "lastSuccess": "2026-10-22",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "30867": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -7285,10 +7474,10 @@
       "status": "ok"
     },
     "32213": {
-      "failures": 2,
-      "lastChecked": "2026-11-15",
+      "failures": 3,
+      "lastChecked": "2026-11-30",
       "lastSuccess": null,
-      "nextRetry": "2026-11-29",
+      "nextRetry": "2026-12-28",
       "status": "failed"
     },
     "32214": {
@@ -7537,10 +7726,10 @@
       "status": "ok"
     },
     "32249": {
-      "failures": 2,
-      "lastChecked": "2026-11-15",
+      "failures": 3,
+      "lastChecked": "2026-11-30",
       "lastSuccess": null,
-      "nextRetry": "2026-11-29",
+      "nextRetry": "2026-12-28",
       "status": "failed"
     },
     "32250": {
@@ -7713,8 +7902,8 @@
     },
     "32274": {
       "failures": 0,
-      "lastChecked": "2026-11-08",
-      "lastSuccess": "2026-11-08",
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -10133,6 +10322,1077 @@
       "nextRetry": null,
       "status": "ok"
     },
+    "32618": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32619": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32620": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32621": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32622": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32623": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32624": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32625": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32626": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32627": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32628": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32629": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32630": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32631": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32632": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32633": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32634": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32635": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32636": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32637": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32638": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32639": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32640": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32641": {
+      "failures": 1,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": null,
+      "nextRetry": "2026-12-07",
+      "status": "failed"
+    },
+    "32642": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32643": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32644": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32645": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32646": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32647": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32648": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32649": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32650": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32651": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32652": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32653": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32654": {
+      "failures": 1,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": null,
+      "nextRetry": "2026-12-07",
+      "status": "failed"
+    },
+    "32655": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32656": {
+      "failures": 1,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": null,
+      "nextRetry": "2026-12-07",
+      "status": "failed"
+    },
+    "32657": {
+      "failures": 1,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": null,
+      "nextRetry": "2026-12-07",
+      "status": "failed"
+    },
+    "32658": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32659": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32660": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32661": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32662": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32663": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32664": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32665": {
+      "failures": 1,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": null,
+      "nextRetry": "2026-12-07",
+      "status": "failed"
+    },
+    "32666": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32667": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32668": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32669": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32670": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32671": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32672": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32673": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32674": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32675": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32676": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32677": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32678": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32679": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32680": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32681": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32682": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32683": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32684": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32685": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32686": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32687": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32688": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32689": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32690": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32691": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32692": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32693": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32694": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32695": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32696": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32697": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32698": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32699": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32700": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32701": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32702": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32703": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32704": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32705": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32706": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32707": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32708": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32709": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32710": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32711": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32712": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32713": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32714": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32715": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32716": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32717": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32718": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32719": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32720": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32721": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32722": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32723": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32724": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32725": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32726": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32727": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32728": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32729": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32730": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32731": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32732": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32733": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32734": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32735": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32736": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32737": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32738": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32739": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32740": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32741": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32742": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32743": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32744": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32745": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32746": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32747": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32748": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32749": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32750": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32751": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32752": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32753": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32754": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32755": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32756": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32757": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32758": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32759": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32760": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32761": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32762": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32763": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32764": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32765": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32766": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32767": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32768": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32769": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "32770": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
     "328": {
       "failures": 0,
       "lastChecked": "2026-10-22",
@@ -10209,6 +11469,13 @@
       "lastSuccess": null,
       "nextRetry": "2027-01-23",
       "status": "missing"
+    },
+    "3574": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
     },
     "3584": {
       "failures": 0,
@@ -10385,6 +11652,13 @@
       "nextRetry": null,
       "status": "ok"
     },
+    "4349": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
     "436": {
       "failures": 0,
       "lastChecked": "2026-10-22",
@@ -10431,6 +11705,13 @@
       "failures": 0,
       "lastChecked": "2026-11-08",
       "lastSuccess": "2026-11-08",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "463": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -10490,10 +11771,24 @@
       "nextRetry": null,
       "status": "ok"
     },
+    "513": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
     "5134": {
       "failures": 0,
       "lastChecked": "2026-10-22",
       "lastSuccess": "2026-10-22",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "5194": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -10536,6 +11831,20 @@
       "failures": 0,
       "lastChecked": "2026-10-22",
       "lastSuccess": "2026-10-22",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "5397": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
+      "nextRetry": null,
+      "status": "ok"
+    },
+    "5399": {
+      "failures": 0,
+      "lastChecked": "2026-11-30",
+      "lastSuccess": "2026-11-30",
       "nextRetry": null,
       "status": "ok"
     },
@@ -10757,10 +12066,10 @@
       "status": "ok"
     },
     "580": {
-      "failures": 2,
-      "lastChecked": "2026-11-15",
+      "failures": 3,
+      "lastChecked": "2026-11-30",
       "lastSuccess": null,
-      "nextRetry": "2026-11-29",
+      "nextRetry": "2026-12-28",
       "status": "failed"
     },
     "581": {
@@ -10813,10 +12122,10 @@
       "status": "ok"
     },
     "61": {
-      "failures": 2,
-      "lastChecked": "2026-11-15",
+      "failures": 3,
+      "lastChecked": "2026-11-30",
       "lastSuccess": null,
-      "nextRetry": "2026-11-29",
+      "nextRetry": "2026-12-28",
       "status": "failed"
     },
     "6103": {
