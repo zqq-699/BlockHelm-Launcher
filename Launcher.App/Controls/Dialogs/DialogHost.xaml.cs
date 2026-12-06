@@ -19,8 +19,11 @@
 
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Markup;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Media3D;
 using Launcher.App.Services;
 
 namespace Launcher.App.Controls;
@@ -147,6 +150,50 @@ public partial class DialogHost : UserControl
     {
         ResetIntegratedOverlayService();
     }
+
+    // 弹窗打开时遮罩铺满整个窗口，会连同标题栏一起盖住；主窗口是自绘标题栏
+    // （WindowChrome.CaptionHeight=0），拖动完全依赖标题栏上的透明命中区。
+    // 遮罩本身没有点击行为，因此把“按在遮罩上拖动”接管为移动窗口，
+    // 否则更新提示这类自动弹出的窗口会让整个主窗口无法拖动。点击对话框表面不在此列。
+    private void RootOverlay_OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || e.ClickCount > 1)
+            return;
+
+        if (IsWithinDialogSurface(e.OriginalSource as DependencyObject))
+            return;
+
+        var window = Window.GetWindow(this);
+        if (window is null)
+            return;
+
+        e.Handled = true;
+        try
+        {
+            window.DragMove();
+        }
+        catch (InvalidOperationException)
+        {
+            // 鼠标键在进入拖动循环前已经释放，或窗口尚未激活，忽略这次拖动即可。
+        }
+    }
+
+    private bool IsWithinDialogSurface(DependencyObject? source)
+    {
+        for (var current = source; current is not null; current = GetParent(current))
+        {
+            if (ReferenceEquals(current, Surface))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static DependencyObject? GetParent(DependencyObject node) => node switch
+    {
+        Visual or Visual3D => VisualTreeHelper.GetParent(node),
+        _ => LogicalTreeHelper.GetParent(node)
+    };
 
     private void SetIsOpenValue(bool value)
     {

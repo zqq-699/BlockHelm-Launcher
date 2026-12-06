@@ -25,7 +25,8 @@
              Focusable="False">
     <Grid x:Name="RootOverlay"
           behaviors:BackdropBlurHost.IsBlurSuppressed="True"
-          Style="{StaticResource DialogOverlayStyle}">
+          Style="{StaticResource DialogOverlayStyle}"
+          MouseLeftButtonDown="RootOverlay_OnMouseLeftButtonDown">
         <Border Width="{Binding DialogWidth, ElementName=Host}"
                 MaxHeight="{Binding ActualHeight, ElementName=Host}"
                 Margin="0,24"
