@@ -301,6 +301,73 @@ public sealed class ResourcesProjectListViewModelTests
         Assert.Equal("sodium", Assert.Single(viewModel.VisibleProjects).Project.ProjectId);
     }
 
+    [Fact]
+    public async Task FailedMultiSourceProviderIsPausedForPaginationUntilRefresh()
+    {
+        var service = new SequencedResourceCatalogService(
+            () => Task.FromResult(new ResourceCatalogSearchResult
+            {
+                Projects =
+                [
+                    new ResourceProject
+                    {
+                        Kind = ResourceProjectKind.Mod,
+                        Source = ResourceProjectSource.CurseForge,
+                        ProjectId = "cf-1",
+                        Title = "CF 1"
+                    }
+                ],
+                IsModrinthUnavailable = true,
+                HasMore = true
+            }),
+            () => Task.FromResult(new ResourceCatalogSearchResult
+            {
+                Projects =
+                [
+                    new ResourceProject
+                    {
+                        Kind = ResourceProjectKind.Mod,
+                        Source = ResourceProjectSource.CurseForge,
+                        ProjectId = "cf-2",
+                        Title = "CF 2"
+                    }
+                ],
+                HasMore = true
+            }),
+            () => Task.FromResult(new ResourceCatalogSearchResult
+            {
+                Projects =
+                [
+                    new ResourceProject
+                    {
+                        Kind = ResourceProjectKind.Mod,
+                        Source = ResourceProjectSource.CurseForge,
+                        ProjectId = "cf-3",
+                        Title = "CF 3"
+                    }
+                ],
+                HasMore = false
+            }),
+            () => Task.FromResult(CreateSearchResult()));
+        using var page = new ResourcesPageViewModel(service).ModPage;
+        var viewModel = page.ProjectList;
+
+        await viewModel.RefreshAsync();
+        await viewModel.LoadMoreAsync();
+        await viewModel.LoadMoreAsync();
+        await viewModel.RefreshAsync();
+
+        Assert.Equal(4, service.Requests.Count);
+        Assert.Null(service.Requests[0].Source);
+        Assert.Equal(0, service.Requests[0].Offset);
+        Assert.Equal(ResourceProjectSource.CurseForge, service.Requests[1].Source);
+        Assert.Equal(20, service.Requests[1].Offset);
+        Assert.Equal(ResourceProjectSource.CurseForge, service.Requests[2].Source);
+        Assert.Equal(40, service.Requests[2].Offset);
+        Assert.Null(service.Requests[3].Source);
+        Assert.Equal(0, service.Requests[3].Offset);
+    }
+
     private sealed class QueuedUiDispatcher : IUiDispatcher
     {
         public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
@@ -433,14 +500,16 @@ public sealed class ResourcesProjectListViewModelTests
 
         public int CallCount { get; private set; }
 
-        public ResourceCatalogSearchRequest? LastRequest { get; private set; }
+        public ResourceCatalogSearchRequest? LastRequest => Requests.LastOrDefault();
+
+        public List<ResourceCatalogSearchRequest> Requests { get; } = [];
 
         public Task<ResourceCatalogSearchResult> SearchModsAsync(
             ResourceCatalogSearchRequest request,
             CancellationToken cancellationToken = default)
         {
             CallCount++;
-            LastRequest = request;
+            Requests.Add(request);
             return responses.Dequeue()();
         }
 

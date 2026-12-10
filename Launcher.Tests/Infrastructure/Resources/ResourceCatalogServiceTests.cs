@@ -94,6 +94,84 @@ public sealed class ResourceCatalogServiceTests : TestTempDirectory
     }
 
     [Fact]
+    public async Task MultiSourceSearchDegradesToCurseForgeWhenModrinthFails()
+    {
+        var handler = new StubHandler(request => request.RequestUri!.Host == "api.modrinth.com"
+            ? throw new HttpRequestException("Modrinth timed out.")
+            : Json("""{"data":[{"id":9,"name":"CurseForge Mod","slug":"cf-mod","summary":"","downloadCount":120,"links":null,"logo":null}],"pagination":{"totalCount":25}}"""));
+        var service = CreateService(handler, "key");
+
+        var result = await service.SearchProjectsAsync(new ResourceCatalogSearchRequest
+        {
+            Kind = ResourceProjectKind.Mod
+        });
+
+        var project = Assert.Single(result.Projects);
+        Assert.Equal(ResourceProjectSource.CurseForge, project.Source);
+        Assert.Equal("9", project.ProjectId);
+        Assert.True(result.IsModrinthUnavailable);
+        Assert.False(result.IsCurseForgeUnavailable);
+        Assert.True(result.HasMore);
+    }
+
+    [Fact]
+    public async Task MultiSourceSearchDegradesToModrinthWhenCurseForgeFails()
+    {
+        var handler = new StubHandler(request => request.RequestUri!.Host == "api.curseforge.com"
+            ? new HttpResponseMessage(HttpStatusCode.BadGateway)
+            : Json("""{"hits":[{"project_id":"m1","slug":"modrinth-mod","title":"Modrinth Mod","description":"","downloads":50}],"total_hits":1}"""));
+        var service = CreateService(handler, "key");
+
+        var result = await service.SearchProjectsAsync(new ResourceCatalogSearchRequest
+        {
+            Kind = ResourceProjectKind.Mod
+        });
+
+        var project = Assert.Single(result.Projects);
+        Assert.Equal(ResourceProjectSource.Modrinth, project.Source);
+        Assert.Equal("m1", project.ProjectId);
+        Assert.False(result.IsModrinthUnavailable);
+        Assert.True(result.IsCurseForgeUnavailable);
+    }
+
+    [Fact]
+    public async Task MultiSourceSearchThrowsWhenAllProvidersFail()
+    {
+        var handler = new StubHandler(_ => throw new HttpRequestException("offline"));
+        var service = CreateService(handler, "key");
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => service.SearchProjectsAsync(new ResourceCatalogSearchRequest
+        {
+            Kind = ResourceProjectKind.Mod
+        }));
+    }
+
+    [Fact]
+    public async Task MultiSourceSearchThrowsWhenModrinthFailsAndCurseForgeApiKeyMissing()
+    {
+        var handler = new StubHandler(_ => throw new HttpRequestException("Modrinth timed out."));
+        var service = CreateService(handler, key: null);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => service.SearchProjectsAsync(new ResourceCatalogSearchRequest
+        {
+            Kind = ResourceProjectKind.Mod
+        }));
+    }
+
+    [Fact]
+    public async Task SingleSourceSearchThrowsWhenSelectedProviderFails()
+    {
+        var handler = new StubHandler(_ => throw new HttpRequestException("Modrinth timed out."));
+        var service = CreateService(handler, "key");
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => service.SearchProjectsAsync(new ResourceCatalogSearchRequest
+        {
+            Kind = ResourceProjectKind.Mod,
+            Source = ResourceProjectSource.Modrinth
+        }));
+    }
+
+    [Fact]
     public async Task SearchAddsChineseTitleFromEmbeddedCatalog()
     {
         using var culture = new TestUiCultureScope("zh-Hans");

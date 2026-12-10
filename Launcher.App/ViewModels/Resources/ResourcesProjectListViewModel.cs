@@ -53,6 +53,9 @@ public sealed partial class ResourcesProjectListViewModel : ObservableObject, ID
     private bool isApplyingVersionOptions;
     private bool isApplyingInstanceFilters;
     private bool isApplyingPendingFilters;
+    // 在“全部来源”搜索会话中若某一来源故障，则后续翻页只继续拉可用来源，避免故障源恢复后跳过前几页；
+    // 刷新或变更搜索/筛选时会重置，重新加载两边。
+    private ResourceProjectSource? activeMultiSourceFallback;
 
     internal ResourcesProjectListViewModel(
         ResourcesOnlineProjectPageOptions options,
@@ -217,7 +220,7 @@ public sealed partial class ResourcesProjectListViewModel : ObservableObject, ID
         IsLoadingMore = true;
         LoadMoreMessage = options.ProjectsLoadingMoreText;
         UpdateFooter();
-        return LoadAsync(CreateSearchRequest(NextPageOffset), append: true, requestCancellation?.Token ?? CancellationToken.None);
+        return LoadAsync(CreateSearchRequest(NextPageOffset, useActiveFallback: true), append: true, requestCancellation?.Token ?? CancellationToken.None);
     }
 
     [RelayCommand]
@@ -395,6 +398,7 @@ public sealed partial class ResourcesProjectListViewModel : ObservableObject, ID
         previous?.Dispose();
 
         // 根查询开始时分页立即失效，用户不能在旧查询仍显示时继续加载下一页。
+        activeMultiSourceFallback = null;
         IsLoading = true;
         IsLoadingMore = false;
         HasMore = false;
@@ -437,7 +441,7 @@ public sealed partial class ResourcesProjectListViewModel : ObservableObject, ID
             // 只排队不等待会让 await 提前返回，此时 VisibleProjects 和 IsLoading 都还是旧的。
             await uiDispatcher
                 .PostAfterTransitionAsync(
-                    () => ApplyResult(result, items, request.Offset, append, cancellationToken))
+                    () => ApplyResult(request, result, items, append, cancellationToken))
                 .ConfigureAwait(false);
             if (thumbnailService is not null)
                 Observe(RefreshThumbnailSourcesAsync(items, cancellationToken), "refresh resource project thumbnails");
@@ -516,9 +520,9 @@ public sealed partial class ResourcesProjectListViewModel : ObservableObject, ID
     /// 应用首页或追加页结果，并把大结果集拆成多个 UI 批次。
     /// </summary>
     private void ApplyResult(
+        ResourceCatalogSearchRequest request,
         ResourceCatalogSearchResult result,
         IReadOnlyList<ResourcesModProjectItemViewModel> items,
-        int offset,
         bool append,
         CancellationToken cancellationToken)
     {
@@ -532,12 +536,21 @@ public sealed partial class ResourcesProjectListViewModel : ObservableObject, ID
             ListItems.Clear();
         }
 
+        if (request.Source is null && ShowsSourceFilters)
+        {
+            if (result.IsModrinthUnavailable && !result.IsCurseForgeUnavailable)
+                activeMultiSourceFallback = ResourceProjectSource.CurseForge;
+            else if (result.IsCurseForgeUnavailable && !result.IsModrinthUnavailable)
+                activeMultiSourceFallback = ResourceProjectSource.Modrinth;
+        }
+
         // 游标按服务页大小推进，而不是按过滤后的数量推进，避免重复请求同一远端页。
-        NextPageOffset = offset + CatalogPageSize;
+        NextPageOffset = request.Offset + CatalogPageSize;
         HasMore = result.HasMore && items.Count > 0;
         LoadMoreMessage = HasMore || items.Count == 0 ? string.Empty : options.ProjectsNoMoreText;
         // 某个来源不可用仍可展示其他来源结果，因此使用非阻断警告而不是整体错误页。
-        PartialWarningMessage = result.IsCurseForgeApiKeyMissing ? options.CurseForgeMissingApiKeyText : string.Empty;
+        if (!append || result.IsCurseForgeApiKeyMissing)
+            PartialWarningMessage = result.IsCurseForgeApiKeyMissing ? options.CurseForgeMissingApiKeyText : string.Empty;
 
         var batchSize = append ? AppendProjectBatchSize : InitialProjectBatchSize;
         // 首批立即呈现，其余项分帧追加，避免一次性创建大量 WPF 项导致界面卡顿。
@@ -615,10 +628,16 @@ public sealed partial class ResourcesProjectListViewModel : ObservableObject, ID
         logger?.LogError(exception, "Failed to load resource projects. Kind={Kind} Append={Append}", options.Kind, append);
     }
 
-    private ResourceCatalogSearchRequest CreateSearchRequest(int offset)
+    private ResourceCatalogSearchRequest CreateSearchRequest(int offset, bool useActiveFallback = false)
     {
         // “全部小版本”筛选通过 MinecraftVersions 传递；单版本同时填充旧字段保持提供方兼容。
         var versions = ResolveMinecraftVersions(SelectedVersionOption);
+        var selectedSource = SelectedSourceOption?.Id switch
+        {
+            "modrinth" => ResourceProjectSource.Modrinth,
+            "curseforge" => ResourceProjectSource.CurseForge,
+            _ => (ResourceProjectSource?)null
+        };
         return new ResourceCatalogSearchRequest
         {
             Kind = options.Kind,
@@ -633,12 +652,7 @@ public sealed partial class ResourcesProjectListViewModel : ObservableObject, ID
                 "quilt" => LoaderKind.Quilt,
                 _ => LoaderKind.Vanilla
             },
-            Source = SelectedSourceOption?.Id switch
-            {
-                "modrinth" => ResourceProjectSource.Modrinth,
-                "curseforge" => ResourceProjectSource.CurseForge,
-                _ => null
-            },
+            Source = selectedSource ?? (useActiveFallback ? activeMultiSourceFallback : null),
             Category = ResolveCategory(SelectedTypeOption),
             Offset = offset,
             PageSize = CatalogPageSize

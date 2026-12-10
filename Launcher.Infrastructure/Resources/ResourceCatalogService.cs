@@ -19,6 +19,7 @@
 
 using System.Diagnostics;
 using System.Net.Http;
+using System.Runtime.ExceptionServices;
 using Launcher.Application.Services;
 using Launcher.Domain.Models;
 using Launcher.Infrastructure.CurseForge;
@@ -56,9 +57,12 @@ public sealed class ResourceCatalogService :
         IModNameLocalizationService? modNameLocalizationService = null)
     {
         var resolvedPathProvider = pathProvider ?? new LauncherPathProvider();
-        var resolvedHttpClient = LauncherHttpUserAgent.Apply(
-            httpClient ?? MinecraftHttpClientFactory.CreateTransportClient());
         this.logger = logger ?? NullLogger<ResourceCatalogService>.Instance;
+        var resolvedHttpClient = LauncherHttpUserAgent.Apply(
+            httpClient ?? MinecraftHttpClientFactory.CreateTransportClient(
+                resolvedPathProvider,
+                this.logger,
+                "ResourceCatalog"));
         this.modNameLocalizationService = modNameLocalizationService
             ?? new EmbeddedModNameLocalizationService();
         var keyResolver = curseForgeApiKeyResolver
@@ -191,8 +195,10 @@ public sealed class ResourceCatalogService :
             .ToArray();
         var projects = new List<ResourceProject>();
         var hasMore = false;
+        var modrinthUnavailable = false;
         var curseForgeUnavailable = false;
         var curseForgeApiKeyMissing = false;
+        var allowPartialFailure = supportedProviders.Length > 1;
 
         var isChineseModSearch = request.Kind is ResourceProjectKind.Mod
             && request.Query?.Any(character => character is >= '\u3400' and <= '\u9FFF'
@@ -204,14 +210,31 @@ public sealed class ResourceCatalogService :
                 : null;
             if (!string.IsNullOrWhiteSpace(searchTerm))
                 logger.LogDebug("Resolved Chinese mod search term. Source={Source}", provider.Source);
-            return SearchProviderAsync(provider,
-                searchTerm is null ? request : CopyWithQuery(request, searchTerm), cancellationToken);
+            return SearchProviderAsync(
+                provider,
+                searchTerm is null ? request : CopyWithQuery(request, searchTerm),
+                allowPartialFailure,
+                cancellationToken);
         })).ConfigureAwait(false);
-        foreach (var (providerSource, result) in providerResults)
+
+        var firstFailure = providerResults
+            .Select(entry => entry.Failure)
+            .FirstOrDefault(failure => failure is not null);
+        if (firstFailure is not null
+            && providerResults.All(entry => entry.Failure is not null || entry.Result.IsUnavailable))
+        {
+            ExceptionDispatchInfo.Capture(firstFailure).Throw();
+        }
+
+        foreach (var (providerSource, result, _) in providerResults)
         {
             projects.AddRange(result.Projects);
             hasMore |= result.HasMore;
-            if (providerSource is ResourceProjectSource.CurseForge)
+            if (providerSource is ResourceProjectSource.Modrinth)
+            {
+                modrinthUnavailable |= result.IsUnavailable;
+            }
+            else if (providerSource is ResourceProjectSource.CurseForge)
             {
                 curseForgeUnavailable |= result.IsUnavailable;
                 curseForgeApiKeyMissing |= result.IsApiKeyMissing;
@@ -229,15 +252,18 @@ public sealed class ResourceCatalogService :
                 .ThenByDescending(project => project.Downloads)
                 .ThenBy(project => project.Title, StringComparer.CurrentCultureIgnoreCase)
                 .ToList(),
+            IsModrinthUnavailable = modrinthUnavailable,
             IsCurseForgeUnavailable = curseForgeUnavailable,
             IsCurseForgeApiKeyMissing = curseForgeApiKeyMissing,
             HasMore = hasMore
         };
         logger.LogInformation(
-            "Resource project search completed. Kind={Kind} ProviderCount={ProviderCount} ResultCount={ResultCount} ElapsedMilliseconds={ElapsedMilliseconds}",
+            "Resource project search completed. Kind={Kind} ProviderCount={ProviderCount} ResultCount={ResultCount} ModrinthUnavailable={ModrinthUnavailable} CurseForgeUnavailable={CurseForgeUnavailable} ElapsedMilliseconds={ElapsedMilliseconds}",
             request.Kind,
             supportedProviders.Length,
             searchResult.Projects.Count,
+            modrinthUnavailable,
+            curseForgeUnavailable,
             totalStopwatch.ElapsedMilliseconds);
         return searchResult;
     }
@@ -260,9 +286,10 @@ public sealed class ResourceCatalogService :
         PageSize = request.PageSize
     };
 
-    private async Task<(ResourceProjectSource Source, ResourceProviderSearchResult Result)> SearchProviderAsync(
+    private async Task<(ResourceProjectSource Source, ResourceProviderSearchResult Result, Exception? Failure)> SearchProviderAsync(
         IResourceProviderClient provider,
         ResourceCatalogSearchRequest request,
+        bool tolerateFailure,
         CancellationToken cancellationToken)
     {
         var stopwatch = Stopwatch.StartNew();
@@ -275,7 +302,7 @@ public sealed class ResourceCatalogService :
                 provider.Source,
                 result.Projects.Count,
                 stopwatch.ElapsedMilliseconds);
-            return (provider.Source, result);
+            return (provider.Source, result, null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -289,7 +316,10 @@ public sealed class ResourceCatalogService :
                 request.Kind,
                 provider.Source,
                 stopwatch.ElapsedMilliseconds);
-            throw;
+            if (!tolerateFailure)
+                throw;
+
+            return (provider.Source, new ResourceProviderSearchResult([], false, IsUnavailable: true), exception);
         }
     }
 
