@@ -94,8 +94,11 @@ internal static class DownloadHttpDiagnostics
             catch (OperationCanceledException exception) when (!callerToken.IsCancellationRequested
                 && (deadline.IsCancellationRequested || exception.InnerException is TimeoutException))
             {
+                var timeoutMessage = deadline.IsCancellationRequested
+                    ? $"The metadata request exceeded its {budget} time limit."
+                    : "The metadata request timed out in the underlying HTTP client or transport.";
                 throw new HttpRequestException("The metadata request timed out.",
-                    new TimeoutException($"The metadata request exceeded its {effectiveTimeout} time limit.", exception));
+                    new TimeoutException(timeoutMessage, exception));
             }
         }, callerToken, effectiveTimeout);
     }

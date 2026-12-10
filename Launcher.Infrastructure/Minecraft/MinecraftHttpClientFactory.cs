@@ -43,7 +43,8 @@ internal static class MinecraftHttpClientFactory
         {
             AllowAutoRedirect = false,
             UseProxy = true,
-            ConnectCallback = logger is null ? null : (context, token) =>
+            EnableMultipleHttp2Connections = true,
+            ConnectCallback = (context, token) =>
                 DownloadConnectionDiagnostics.ConnectAsync(context, logger, connectionPurpose, token),
             ConnectTimeout = TimeSpan.FromSeconds(10),
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),

@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -61,6 +62,184 @@ public sealed class MinecraftHttpClientFactoryTests
         Assert.Equal(TimeSpan.FromMinutes(2), handler.PooledConnectionIdleTimeout);
         Assert.True(handler.UseProxy);
         Assert.False(handler.AllowAutoRedirect);
+        Assert.True(handler.EnableMultipleHttp2Connections);
+        Assert.NotNull(handler.ConnectCallback);
+    }
+
+    [Fact]
+    public async Task HappyEyeballsOrderCandidatesInterleavesFamiliesAndPrefersCachedSuccess()
+    {
+        var v6First = IPAddress.Parse("2606:4700::1");
+        var v6Second = IPAddress.Parse("2606:4700::2");
+        var v4First = IPAddress.Parse("104.18.22.35");
+        var v4Second = IPAddress.Parse("104.18.23.35");
+        var addresses = new[] { v6First, v6Second, v4First, v4Second };
+
+        var connector = new HappyEyeballsConnector(
+            resolveAddressesAsync: (_, _) => Task.FromResult(addresses),
+            connectAddressAsync: (address, _, token) =>
+            {
+                if (address.Equals(v4First))
+                    return Task.FromResult<Stream>(new TrackingStream());
+                return Task.FromException<Stream>(new SocketException((int)SocketError.NetworkUnreachable));
+            },
+            attemptDelay: TimeSpan.FromMilliseconds(10));
+
+        var initialOrder = connector.OrderCandidates("api.modrinth.com", 443, addresses);
+        Assert.Equal([v6First, v4First, v6Second, v4Second], initialOrder);
+
+        await using var stream = await connector.ConnectAsync(new DnsEndPoint("api.modrinth.com", 443), CancellationToken.None);
+        Assert.IsType<TrackingStream>(stream);
+
+        var cachedOrder = connector.OrderCandidates("api.modrinth.com", 443, addresses);
+        Assert.Equal([v4First, v6First, v4Second, v6Second], cachedOrder);
+    }
+
+    [Fact]
+    public void HappyEyeballsOrderCandidatesStartsWithSystemFirstFamilyWhenUncached()
+    {
+        var v4First = IPAddress.Parse("104.18.22.35");
+        var v4Second = IPAddress.Parse("104.18.23.35");
+        var v6First = IPAddress.Parse("2606:4700::1");
+        var v6Second = IPAddress.Parse("2606:4700::2");
+
+        var connector = new HappyEyeballsConnector();
+
+        var ipv4FirstOrder = connector.OrderCandidates("ipv4-first.example", 443, [v4First, v4Second, v6First, v6Second]);
+        Assert.Equal([v4First, v6First, v4Second, v6Second], ipv4FirstOrder);
+
+        var ipv6FirstOrder = connector.OrderCandidates("ipv6-first.example", 443, [v6First, v6Second, v4First, v4Second]);
+        Assert.Equal([v6First, v4First, v6Second, v4Second], ipv6FirstOrder);
+    }
+
+    [Fact]
+    public async Task HappyEyeballsFallsBackWhenFirstCandidateStalls()
+    {
+        var blackholedV6 = IPAddress.Parse("2606:4700::6812:1623");
+        var reachableV4 = IPAddress.Parse("104.18.22.35");
+        var v6Canceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var connector = new HappyEyeballsConnector(
+            resolveAddressesAsync: (_, _) => Task.FromResult(new[] { blackholedV6, reachableV4 }),
+            connectAddressAsync: async (address, _, token) =>
+            {
+                if (address.Equals(blackholedV6))
+                {
+                    try
+                    {
+                        await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        v6Canceled.TrySetResult();
+                        throw;
+                    }
+                }
+
+                return new TrackingStream();
+            },
+            attemptDelay: TimeSpan.FromMilliseconds(40));
+
+        var stopwatch = Stopwatch.StartNew();
+        await using var stream = await connector.ConnectAsync(new DnsEndPoint("api.modrinth.com", 443), CancellationToken.None);
+        stopwatch.Stop();
+
+        Assert.IsType<TrackingStream>(stream);
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(2));
+        await v6Canceled.Task.WaitAsync(TimeSpan.FromSeconds(2));
+    }
+
+    [Fact]
+    public async Task HappyEyeballsAdvancesImmediatelyWhenFirstCandidateFailsFast()
+    {
+        var refusedV6 = IPAddress.Parse("2606:4700::1");
+        var reachableV4 = IPAddress.Parse("104.18.22.35");
+
+        var connector = new HappyEyeballsConnector(
+            resolveAddressesAsync: (_, _) => Task.FromResult(new[] { refusedV6, reachableV4 }),
+            connectAddressAsync: (address, _, _) => address.Equals(refusedV6)
+                ? Task.FromException<Stream>(new SocketException((int)SocketError.ConnectionRefused))
+                : Task.FromResult<Stream>(new TrackingStream()),
+            attemptDelay: TimeSpan.FromSeconds(5));
+
+        var stopwatch = Stopwatch.StartNew();
+        await using var stream = await connector.ConnectAsync(new DnsEndPoint("api.modrinth.com", 443), CancellationToken.None);
+        stopwatch.Stop();
+
+        Assert.IsType<TrackingStream>(stream);
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task HappyEyeballsDisposesLosingConnectedStreamWhenAnotherCandidateWins()
+    {
+        var slowAddress = IPAddress.Parse("2606:4700::1");
+        var fastAddress = IPAddress.Parse("104.18.22.35");
+        var loserStream = new TrackingStream();
+        var releaseLoser = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var connector = new HappyEyeballsConnector(
+            resolveAddressesAsync: (_, _) => Task.FromResult(new[] { slowAddress, fastAddress }),
+            connectAddressAsync: async (address, _, _) =>
+            {
+                if (address.Equals(slowAddress))
+                {
+                    await releaseLoser.Task;
+                    return loserStream;
+                }
+
+                return new TrackingStream();
+            },
+            attemptDelay: TimeSpan.FromMilliseconds(20));
+
+        await using var winner = await connector.ConnectAsync(new DnsEndPoint("api.modrinth.com", 443), CancellationToken.None);
+        Assert.NotSame(loserStream, winner);
+
+        releaseLoser.TrySetResult();
+        await loserStream.Disposed.Task.WaitAsync(TimeSpan.FromSeconds(2));
+    }
+
+    [Fact]
+    public async Task ExecuteMetadataUsesGenericMessageForUnderlyingTransportTimeoutEvenWithShorterClientTimeout()
+    {
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(1) };
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            DownloadHttpDiagnostics.ExecuteMetadataAsync<string>(
+                client,
+                logger: null,
+                resource: "TestMetadata",
+                action: _ => Task.FromException<string>(
+                    new TaskCanceledException("connect timed out", new TimeoutException("ConnectTimeout"))),
+                callerToken: CancellationToken.None,
+                timeout: TimeSpan.FromSeconds(30)));
+
+        var timeout = Assert.IsType<TimeoutException>(exception.InnerException);
+        Assert.Contains("underlying HTTP client or transport", timeout.Message);
+        Assert.DoesNotContain("00:00:01", timeout.Message);
+    }
+
+    [Fact]
+    public async Task ExecuteMetadataReportsBudgetWhenDeadlineTriggers()
+    {
+        using var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        var budget = TimeSpan.FromMilliseconds(40);
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            DownloadHttpDiagnostics.ExecuteMetadataAsync<string>(
+                client,
+                logger: null,
+                resource: "TestMetadata",
+                action: async token =>
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                    return string.Empty;
+                },
+                callerToken: CancellationToken.None,
+                timeout: budget));
+
+        var timeout = Assert.IsType<TimeoutException>(exception.InnerException);
+        Assert.Contains(budget.ToString(), timeout.Message);
     }
 
     [Theory]
@@ -107,5 +286,22 @@ public sealed class MinecraftHttpClientFactoryTests
         public bool IsEnabled(LogLevel logLevel) => true;
         public void Log<TState>(LogLevel level, EventId eventId, TState state, Exception? exception,
             Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
+    }
+
+    private sealed class TrackingStream : MemoryStream
+    {
+        public TaskCompletionSource Disposed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            Disposed.TrySetResult();
+        }
+
+        public override ValueTask DisposeAsync()
+        {
+            Disposed.TrySetResult();
+            return base.DisposeAsync();
+        }
     }
 }
