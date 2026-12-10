@@ -4,11 +4,13 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
+using System.Windows.Threading;
 using Launcher.App.Services;
 using Launcher.App.ViewModels.Download;
 using Launcher.App.ViewModels.GameSettings;
 using Launcher.Application.Services;
 using Launcher.Domain.Models;
+using Launcher.Tests.Helpers;
 
 namespace Launcher.Tests.ViewModels.GameSettings;
 
@@ -204,71 +206,63 @@ public sealed class InstanceModUpdateViewModelTests
         Assert.False(context.ViewModel.IsBulkUpdateBusy);
     }
 
-    [Fact]
-    public async Task CancelingDuringBulkCheckCancelsAndRemovesAggregateTask()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public Task CancelingBulkCheckRemovesTaskWithoutWaitingForHiddenDialog(
+        bool returnAfterCancellation, bool failAfterCancellation) =>
+        RunOnUiThreadAsync(async () =>
+        {
+            using var context = await CreateContextAsync();
+            context.UpdateService.BlockBatchCheck = true;
+            context.UpdateService.ReturnBatchCheckAfterCancellation = returnAfterCancellation;
+            context.UpdateService.FailBatchCheckAfterCancellation = failAfterCancellation;
+            ModBulkUpdateConfirmationRequest? pending = null;
+            context.ViewModel.ModBulkUpdateConfirmationRequested += request => pending = request;
+
+            context.ViewModel.UpdateAllModsCommand.Execute(null);
+            Assert.NotNull(pending);
+            pending.Confirm();
+            await context.UpdateService.BatchCheckStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(ModBulkUpdateConfirmationStage.Checking, pending.Stage);
+            Assert.Single(context.Tasks.Tasks);
+            pending.Cancel();
+            Assert.True(await context.Tasks.WaitForTrackedBackgroundTasksAsync(TimeSpan.FromSeconds(5)));
+
+            Assert.Empty(context.Tasks.Tasks);
+            Assert.Equal(0, context.UpdateService.UpdateManyCalls);
+            Assert.False(context.ViewModel.IsBulkUpdateBusy);
+        });
+
+    private static Task RunOnUiThreadAsync(Func<Task> action)
     {
-        using var context = await CreateContextAsync();
-        context.UpdateService.BlockBatchCheck = true;
-        ModBulkUpdateConfirmationRequest? pending = null;
-        context.ViewModel.ModBulkUpdateConfirmationRequested += request => pending = request;
-
-        context.ViewModel.UpdateAllModsCommand.Execute(null);
-        Assert.NotNull(pending);
-        pending.Confirm();
-        await context.UpdateService.BatchCheckStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-
-        Assert.Equal(ModBulkUpdateConfirmationStage.Checking, pending.Stage);
-        Assert.Single(context.Tasks.Tasks);
-        pending.Cancel();
-        await context.Tasks.WaitForTrackedBackgroundTasksAsync(TimeSpan.FromSeconds(5));
-
-        Assert.Empty(context.Tasks.Tasks);
-        Assert.Equal(0, context.UpdateService.UpdateManyCalls);
-        Assert.False(context.ViewModel.IsBulkUpdateBusy);
-    }
-
-    [Fact]
-    public async Task CancelingAsBulkCheckCompletesDoesNotWaitForHiddenSummary()
-    {
-        using var context = await CreateContextAsync();
-        context.UpdateService.BlockBatchCheck = true;
-        context.UpdateService.ReturnBatchCheckAfterCancellation = true;
-        ModBulkUpdateConfirmationRequest? pending = null;
-        context.ViewModel.ModBulkUpdateConfirmationRequested += request => pending = request;
-
-        context.ViewModel.UpdateAllModsCommand.Execute(null);
-        Assert.NotNull(pending);
-        pending.Confirm();
-        await context.UpdateService.BatchCheckStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-
-        pending.Cancel();
-        await context.Tasks.WaitForTrackedBackgroundTasksAsync(TimeSpan.FromSeconds(5));
-
-        Assert.Empty(context.Tasks.Tasks);
-        Assert.Equal(0, context.UpdateService.UpdateManyCalls);
-        Assert.False(context.ViewModel.IsBulkUpdateBusy);
-    }
-
-    [Fact]
-    public async Task CheckFailureAfterCancellationDoesNotWaitForHiddenFailureDialog()
-    {
-        using var context = await CreateContextAsync();
-        context.UpdateService.BlockBatchCheck = true;
-        context.UpdateService.FailBatchCheckAfterCancellation = true;
-        ModBulkUpdateConfirmationRequest? pending = null;
-        context.ViewModel.ModBulkUpdateConfirmationRequested += request => pending = request;
-
-        context.ViewModel.UpdateAllModsCommand.Execute(null);
-        Assert.NotNull(pending);
-        pending.Confirm();
-        await context.UpdateService.BatchCheckStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-
-        pending.Cancel();
-        await context.Tasks.WaitForTrackedBackgroundTasksAsync(TimeSpan.FromSeconds(5));
-
-        Assert.Empty(context.Tasks.Tasks);
-        Assert.Equal(0, context.UpdateService.UpdateManyCalls);
-        Assert.False(context.ViewModel.IsBulkUpdateBusy);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            var dispatcher = Dispatcher.CurrentDispatcher;
+            // Match WPF's ordering of the cancel command and the async check continuation.
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
+            try
+            {
+                var test = action();
+                DispatcherTestWait.Until(() => test.IsCompleted);
+                test.GetAwaiter().GetResult();
+                completion.SetResult();
+            }
+            catch (Exception exception)
+            {
+                completion.SetException(exception);
+            }
+            finally
+            {
+                dispatcher.InvokeShutdown();
+            }
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return completion.Task;
     }
 
     [Fact]

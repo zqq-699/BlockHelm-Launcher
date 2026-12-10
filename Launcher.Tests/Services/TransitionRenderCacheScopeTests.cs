@@ -39,7 +39,10 @@ public sealed class TransitionRenderCacheScopeTests
                     SupportedCapabilities);
 
                 Assert.True(scope.IsActive);
-                Assert.Equal(320L * 200L * 4L, scope.EstimatedBytes);
+                var dpi = VisualTreeHelper.GetDpi(fixture.Element);
+                var expectedPixelWidth = (long)Math.Ceiling(320 * dpi.DpiScaleX);
+                var expectedPixelHeight = (long)Math.Ceiling(200 * dpi.DpiScaleY);
+                Assert.Equal(expectedPixelWidth * expectedPixelHeight * 4L, scope.EstimatedBytes);
                 var cache = Assert.IsType<BitmapCache>(fixture.Element.CacheMode);
                 Assert.Equal(1d, cache.RenderAtScale);
                 Assert.False(cache.EnableClearType);
