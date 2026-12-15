@@ -138,6 +138,11 @@ internal sealed partial class ThirdPartyAccountService
             ? uri
             : new Uri($"{uri.AbsoluteUri}/", UriKind.Absolute);
 
+    private static Uri WithoutTrailingSlash(Uri uri) =>
+        uri.AbsolutePath != "/" && uri.AbsoluteUri.EndsWith("/", StringComparison.Ordinal)
+            ? new Uri(uri.AbsoluteUri.TrimEnd('/'), UriKind.Absolute)
+            : uri;
+
     private static bool UrisEqual(Uri left, Uri right) =>
         string.Equals(
             EnsureTrailingSlash(left).AbsoluteUri,

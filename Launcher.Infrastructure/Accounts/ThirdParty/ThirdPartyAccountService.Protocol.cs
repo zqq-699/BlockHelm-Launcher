@@ -25,7 +25,8 @@ internal sealed partial class ThirdPartyAccountService
         Uri initialUri,
         CancellationToken cancellationToken)
     {
-        using var initialResponse = await httpClient.GetAsync(initialUri, cancellationToken).ConfigureAwait(false);
+        var initialRequestUri = WithoutTrailingSlash(initialUri);
+        using var initialResponse = await httpClient.GetAsync(initialRequestUri, cancellationToken).ConfigureAwait(false);
         if (!initialResponse.IsSuccessStatusCode)
         {
             throw new ThirdPartyAccountLoginException(
@@ -33,7 +34,7 @@ internal sealed partial class ThirdPartyAccountService
                 $"Authentication server metadata failed with HTTP status {(int)initialResponse.StatusCode}.");
         }
 
-        var responseUri = initialResponse.RequestMessage?.RequestUri ?? initialUri;
+        var responseUri = initialResponse.RequestMessage?.RequestUri ?? initialRequestUri;
         var apiRoot = responseUri;
         if (initialResponse.Headers.TryGetValues(ApiLocationHeader, out var values))
         {
@@ -46,7 +47,8 @@ internal sealed partial class ThirdPartyAccountService
         if (UrisEqual(apiRoot, responseUri))
             return (apiRoot, await ReadJsonAsync(initialResponse, cancellationToken).ConfigureAwait(false));
 
-        using var metadataResponse = await httpClient.GetAsync(apiRoot, cancellationToken).ConfigureAwait(false);
+        var metadataUri = WithoutTrailingSlash(apiRoot);
+        using var metadataResponse = await httpClient.GetAsync(metadataUri, cancellationToken).ConfigureAwait(false);
         if (!metadataResponse.IsSuccessStatusCode)
         {
             throw new ThirdPartyAccountLoginException(
