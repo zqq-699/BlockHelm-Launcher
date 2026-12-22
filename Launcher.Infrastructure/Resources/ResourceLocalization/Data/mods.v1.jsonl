@@ -307,7 +307,7 @@
 {"mcmodId":329,"chineseName":"地幔","englishName":"Mantle","abbreviation":null,"curseForgeSlugs":["mantle"],"modrinthSlugs":["mantle"],"modIds":["Mantle","mantle"]}
 {"mcmodId":330,"chineseName":"自定义矿物生成","englishName":"Custom Ore Generation","abbreviation":"COG","curseForgeSlugs":["customoregen"],"modrinthSlugs":[],"modIds":["CustomOreGen"]}
 {"mcmodId":331,"chineseName":"女仆","englishName":"LittleMaidMob","abbreviation":"LMM","curseForgeSlugs":["littlemaidmobx"],"modrinthSlugs":[],"modIds":["MMMLibX","lmmx"]}
-{"mcmodId":332,"chineseName":"植物魔法","englishName":"Botania","abbreviation":"BOT","curseForgeSlugs":["botania"],"modrinthSlugs":["botania"],"modIds":["botania","Botania"]}
+{"mcmodId":332,"chineseName":"植物魔法","englishName":"Botania","abbreviation":"BOT","curseForgeSlugs":["botania","botania-fabric"],"modrinthSlugs":["botania"],"modIds":["botania","Botania"]}
 {"mcmodId":333,"chineseName":"交替性地形生成","englishName":"Alternate Terrain Generation","abbreviation":"ATG","curseForgeSlugs":["alternate-terrain-generation"],"modrinthSlugs":[],"modIds":["atg"]}
 {"mcmodId":334,"chineseName":"基因工业","englishName":"Gendustry","abbreviation":null,"curseForgeSlugs":["gendustry"],"modrinthSlugs":[],"modIds":["gendustry"]}
 {"mcmodId":335,"chineseName":"红石力量2","englishName":"RedPower2","abbreviation":"RP2","curseForgeSlugs":[],"modrinthSlugs":["redpower2-core"],"modIds":[]}
@@ -1038,7 +1038,7 @@
 {"mcmodId":1080,"chineseName":"祛魔台","englishName":"The Disenchanter","abbreviation":null,"curseForgeSlugs":["the-disenchanter-mod"],"modrinthSlugs":[],"modIds":["disenchanter"]}
 {"mcmodId":1081,"chineseName":"搬运","englishName":"Carry On","abbreviation":null,"curseForgeSlugs":["carry-on"],"modrinthSlugs":["carry-on"],"modIds":["carryon"]}
 {"mcmodId":1082,"chineseName":"更好看的羊驼","englishName":"Better Than Llamas","abbreviation":null,"curseForgeSlugs":["better-than-llamas"],"modrinthSlugs":["better-than-llamas"],"modIds":["betterthanllamas"]}
-{"mcmodId":1083,"chineseName":"动态环境/动态环绕","englishName":"Dynamic Surroundings","abbreviation":"DS","curseForgeSlugs":["dynamic-surroundings"],"modrinthSlugs":["dynamicsurroundingsfabric"],"modIds":["dsurround","dsurroundcore"]}
+{"mcmodId":1083,"chineseName":"动态环境/动态环绕","englishName":"Dynamic Surroundings","abbreviation":"DS","curseForgeSlugs":["dynamic-surroundings","dynamic-surroundings-fabric-edition"],"modrinthSlugs":["dynamicsurroundingsfabric"],"modIds":["dsurround","dsurroundcore"]}
 {"mcmodId":1084,"chineseName":"亚尔夫海姆","englishName":"Alfheim","abbreviation":null,"curseForgeSlugs":["alfheim"],"modrinthSlugs":["alfheim"],"modIds":["alfheim"]}
 {"mcmodId":1085,"chineseName":"生物大乱斗","englishName":"Mob Battle Mod","abbreviation":null,"curseForgeSlugs":["mob-battle-mod"],"modrinthSlugs":["mob-battle-mod"],"modIds":["mobbattle"]}
 {"mcmodId":1086,"chineseName":"平滑字体","englishName":"Smooth Font","abbreviation":"SF","curseForgeSlugs":["smooth-font"],"modrinthSlugs":[],"modIds":["smoothfont","smoothfontcore"]}
@@ -2243,6 +2243,7 @@
 {"mcmodId":2303,"chineseName":"妖怪之山通用库","englishName":"MysteriousMountainLib","abbreviation":"MMLib","curseForgeSlugs":["mysterious-mountain-lib"],"modrinthSlugs":["mmlib"],"modIds":["mmlib","mysterious_mountain_lib"]}
 {"mcmodId":2304,"chineseName":"LootTweaker","englishName":null,"abbreviation":null,"curseForgeSlugs":["loottweaker"],"modrinthSlugs":[],"modIds":["loottweaker"]}
 {"mcmodId":2305,"chineseName":"特性重现","englishName":"Rediscovered","abbreviation":null,"curseForgeSlugs":["rediscovered"],"modrinthSlugs":["rediscovered"],"modIds":["rediscovered"]}
+{"mcmodId":2306,"chineseName":"厨房","englishName":"The Kitchen Mod","abbreviation":null,"curseForgeSlugs":["kitchen-mod","the-kitchen-mod-knife-and-fork"],"modrinthSlugs":[],"modIds":[]}
 {"mcmodId":2307,"chineseName":"GVCLib","englishName":null,"abbreviation":null,"curseForgeSlugs":["gvclib"],"modrinthSlugs":[],"modIds":["gvclib"]}
 {"mcmodId":2308,"chineseName":"饰品栏重置版","englishName":"Baubles Reborn","abbreviation":null,"curseForgeSlugs":["baubles-reborn"],"modrinthSlugs":[],"modIds":["baubles"]}
 {"mcmodId":2309,"chineseName":"潘马斯酿造工艺","englishName":"Pam's Brewcraft","abbreviation":null,"curseForgeSlugs":["pams-brewcraft"],"modrinthSlugs":[],"modIds":["pambrewcraft"]}
@@ -2261,6 +2262,7 @@
 {"mcmodId":2322,"chineseName":"Beacons For All","englishName":null,"abbreviation":null,"curseForgeSlugs":["beacons-for-all"],"modrinthSlugs":["beacons-for-all"],"modIds":["beaconsforall"]}
 {"mcmodId":2323,"chineseName":"混沌凋灵","englishName":"Chaos Wither","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":["chaoswither"]}
 {"mcmodId":2324,"chineseName":"更多功能花","englishName":"More Flowers","abbreviation":null,"curseForgeSlugs":["more-flowers"],"modrinthSlugs":[],"modIds":["moreflowers"]}
+{"mcmodId":2325,"chineseName":"神秘附魔学","englishName":"Enchanting With Thaumcraft","abbreviation":null,"curseForgeSlugs":["enchanting-with-thaumcraft"],"modrinthSlugs":[],"modIds":[]}
 {"mcmodId":2326,"chineseName":"Buzzier Bees","englishName":null,"abbreviation":null,"curseForgeSlugs":["buzzier-bees"],"modrinthSlugs":["buzzier-bees"],"modIds":["buzzier_bees"]}
 {"mcmodId":2327,"chineseName":"原版一键整理","englishName":"Vanilla Mod Neat","abbreviation":"VMN","curseForgeSlugs":[],"modrinthSlugs":[],"modIds":["plne"]}
 {"mcmodId":2328,"chineseName":"棒棒糖","englishName":"Lollipop","abbreviation":null,"curseForgeSlugs":["lollipop"],"modrinthSlugs":[],"modIds":["lollipop"]}
@@ -2378,6 +2380,7 @@
 {"mcmodId":2441,"chineseName":"崩溃优化","englishName":"Not Enough Crashes","abbreviation":"NEC","curseForgeSlugs":["not-enough-crashes"],"modrinthSlugs":["notenoughcrashes"],"modIds":["notenoughcrashes"]}
 {"mcmodId":2442,"chineseName":"崩溃返回主菜单","englishName":"Crash To Main Menu","abbreviation":null,"curseForgeSlugs":["crash-to-main-menu"],"modrinthSlugs":[],"modIds":["crash-to-main-menu"]}
 {"mcmodId":2443,"chineseName":"Tinker's JEI","englishName":null,"abbreviation":null,"curseForgeSlugs":["tinkers-jei"],"modrinthSlugs":[],"modIds":["tinkersjei"]}
+{"mcmodId":2444,"chineseName":"LootTweaker","englishName":null,"abbreviation":null,"curseForgeSlugs":["loottweaker"],"modrinthSlugs":[],"modIds":[]}
 {"mcmodId":2445,"chineseName":"更好的任务-任务书","englishName":"Better Questing - Quest Book","abbreviation":null,"curseForgeSlugs":["better-questing-quest-book"],"modrinthSlugs":["better-questing-quest-book"],"modIds":["questbook"]}
 {"mcmodId":2446,"chineseName":"工程师的门","englishName":"Engineer's Doors","abbreviation":null,"curseForgeSlugs":["engineers-doors"],"modrinthSlugs":[],"modIds":["engineersdoors"]}
 {"mcmodId":2447,"chineseName":"TPS发电机","englishName":"TPS Generator","abbreviation":null,"curseForgeSlugs":["tps-generator"],"modrinthSlugs":[],"modIds":["tpsgenerator"]}
@@ -2390,6 +2393,7 @@
 {"mcmodId":2454,"chineseName":"现代化 UI","englishName":"Modern UI","abbreviation":"MUI","curseForgeSlugs":["modern-ui"],"modrinthSlugs":["modern-ui"],"modIds":["modernui"]}
 {"mcmodId":2455,"chineseName":"Auto Config Updated API","englishName":null,"abbreviation":null,"curseForgeSlugs":["auto-config-updated-api"],"modrinthSlugs":[],"modIds":["autoconfig1u"]}
 {"mcmodId":2456,"chineseName":"中世纪的疯狂","englishName":"Medieval Madness","abbreviation":null,"curseForgeSlugs":["medieval-madness"],"modrinthSlugs":[],"modIds":["the_medieval_times"]}
+{"mcmodId":2457,"chineseName":"UnionLib","englishName":null,"abbreviation":null,"curseForgeSlugs":["unionlib"],"modrinthSlugs":["unionlib"],"modIds":[]}
 {"mcmodId":2458,"chineseName":"Caelus API","englishName":null,"abbreviation":null,"curseForgeSlugs":["caelus","caelus-fabric"],"modrinthSlugs":["caelus"],"modIds":["caelus"]}
 {"mcmodId":2459,"chineseName":"XeoCore","englishName":null,"abbreviation":null,"curseForgeSlugs":["xeocore"],"modrinthSlugs":[],"modIds":["xeocore"]}
 {"mcmodId":2460,"chineseName":"WTBW Lib","englishName":null,"abbreviation":null,"curseForgeSlugs":["wtbw_lib"],"modrinthSlugs":[],"modIds":["wtbw_lib"]}
@@ -2399,6 +2403,7 @@
 {"mcmodId":2464,"chineseName":"Function API","englishName":null,"abbreviation":null,"curseForgeSlugs":["function-api"],"modrinthSlugs":[],"modIds":["functionapi"]}
 {"mcmodId":2465,"chineseName":"TargetingAPI","englishName":null,"abbreviation":null,"curseForgeSlugs":["targetingapi"],"modrinthSlugs":[],"modIds":["targeting_api"]}
 {"mcmodId":2466,"chineseName":"Re-TargetingAPI","englishName":null,"abbreviation":null,"curseForgeSlugs":["re-targetingapi"],"modrinthSlugs":[],"modIds":["re-targeting_api"]}
+{"mcmodId":2467,"chineseName":"LibNine","englishName":null,"abbreviation":null,"curseForgeSlugs":["libnine"],"modrinthSlugs":[],"modIds":[]}
 {"mcmodId":2468,"chineseName":"DominionLib","englishName":null,"abbreviation":null,"curseForgeSlugs":["dominionlib"],"modrinthSlugs":[],"modIds":[]}
 {"mcmodId":2469,"chineseName":"咸鱼工艺","englishName":"Salt Fish Craft","abbreviation":"SFC","curseForgeSlugs":[],"modrinthSlugs":[],"modIds":["salt_fish_craft"]}
 {"mcmodId":2470,"chineseName":"末地拓展","englishName":"The Endergetic Expansion","abbreviation":null,"curseForgeSlugs":["endergetic"],"modrinthSlugs":["endergetic"],"modIds":["endergeticexpansion","endergetic"]}
@@ -2416,6 +2421,7 @@
 {"mcmodId":2482,"chineseName":"GunpowderLib","englishName":null,"abbreviation":null,"curseForgeSlugs":["gunpowderlib"],"modrinthSlugs":[],"modIds":["gunpowderlib"]}
 {"mcmodId":2483,"chineseName":"核电工艺：重制版","englishName":"NuclearCraft: Overhauled","abbreviation":"NCO","curseForgeSlugs":["nuclearcraft-overhauled"],"modrinthSlugs":["nuclearcraft-overhauled"],"modIds":["nuclearcraft"]}
 {"mcmodId":2484,"chineseName":"魔戒NEI插件","englishName":"NEI LotR","abbreviation":null,"curseForgeSlugs":["nei-lotr"],"modrinthSlugs":[],"modIds":["nei-lotr"]}
+{"mcmodId":2485,"chineseName":"时尚玻璃门","englishName":"Modern Glass Doors","abbreviation":null,"curseForgeSlugs":["modern-glass-doors"],"modrinthSlugs":[],"modIds":[]}
 {"mcmodId":2486,"chineseName":"探索者背包","englishName":"Adventure Backpack","abbreviation":null,"curseForgeSlugs":["adventure-backpack"],"modrinthSlugs":[],"modIds":["adventurebackpack"]}
 {"mcmodId":2487,"chineseName":"Speed Illusion","englishName":null,"abbreviation":null,"curseForgeSlugs":["speed-illusion"],"modrinthSlugs":[],"modIds":["speedillusion"]}
 {"mcmodId":2488,"chineseName":"匠魂药水效果","englishName":"SuperTiC","abbreviation":null,"curseForgeSlugs":["supertic"],"modrinthSlugs":[],"modIds":["gk_super_tic"]}
@@ -2470,6 +2476,7 @@
 {"mcmodId":2538,"chineseName":"自定义玩家模型","englishName":"Custom Player Model","abbreviation":"CPM","curseForgeSlugs":["custom-player-model-cpm"],"modrinthSlugs":[],"modIds":["custommodel"]}
 {"mcmodId":2539,"chineseName":"Roughly Enough Resources","englishName":null,"abbreviation":"RER","curseForgeSlugs":["roughly-enough-resources"],"modrinthSlugs":[],"modIds":["roughlyenoughresources"]}
 {"mcmodId":2540,"chineseName":"更多附魔","englishName":"So Many Enchantments","abbreviation":"SME","curseForgeSlugs":["so-many-enchantments"],"modrinthSlugs":["so-many-enchantments"],"modIds":["somanyenchantments"]}
+{"mcmodId":2541,"chineseName":"万象","englishName":"Ensorcellation","abbreviation":null,"curseForgeSlugs":["ensorcellation"],"modrinthSlugs":["ensorcellation"],"modIds":[]}
 {"mcmodId":2542,"chineseName":"Sisser","englishName":null,"abbreviation":null,"curseForgeSlugs":["sisser"],"modrinthSlugs":[],"modIds":["sisser"]}
 {"mcmodId":2543,"chineseName":"多样化附魔","englishName":"HxCEnchants","abbreviation":null,"curseForgeSlugs":["hxcenchants"],"modrinthSlugs":[],"modIds":["HxCEnchants"]}
 {"mcmodId":2544,"chineseName":"更好的掉落物","englishName":"Better Dropped Items","abbreviation":null,"curseForgeSlugs":["better-dropped-items"],"modrinthSlugs":[],"modIds":["betterdroppeditems"]}
@@ -13891,7 +13898,7 @@
 {"mcmodId":14117,"chineseName":"File Director","englishName":null,"abbreviation":null,"curseForgeSlugs":["filedirector"],"modrinthSlugs":["filedirector"],"modIds":["moddirector"]}
 {"mcmodId":14118,"chineseName":"Extra Compat","englishName":null,"abbreviation":null,"curseForgeSlugs":["extra-compat"],"modrinthSlugs":["extracompat"],"modIds":["extra-compat"]}
 {"mcmodId":14119,"chineseName":"EU Converter","englishName":null,"abbreviation":null,"curseForgeSlugs":["eu-converter"],"modrinthSlugs":["eu-converter"],"modIds":["euconverter"]}
-{"mcmodId":14120,"chineseName":"Royal Variations","englishName":null,"abbreviation":null,"curseForgeSlugs":["royal-variations"],"modrinthSlugs":["royalvariations"],"modIds":["royalvariations"]}
+{"mcmodId":14120,"chineseName":"皇家变种","englishName":"Royal Variations","abbreviation":null,"curseForgeSlugs":["royal-variations"],"modrinthSlugs":["royalvariations"],"modIds":["royalvariations"]}
 {"mcmodId":14121,"chineseName":"ProbeZS","englishName":null,"abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":["probezs"]}
 {"mcmodId":14122,"chineseName":"Temporal API","englishName":null,"abbreviation":null,"curseForgeSlugs":["temporal-api"],"modrinthSlugs":["temporal-api"],"modIds":["temporal-api"]}
 {"mcmodId":14123,"chineseName":"幽法工艺","englishName":"Underworld Magic Craftsmanship","abbreviation":"UMC","curseForgeSlugs":[],"modrinthSlugs":["underworld-magic-craftsmanship"],"modIds":["defender","underworld_magic_craftsmanship"]}
@@ -30631,7 +30638,7 @@
 {"mcmodId":31025,"chineseName":"Mystian Apiary","englishName":null,"abbreviation":null,"curseForgeSlugs":["mystian-apiary"],"modrinthSlugs":["mystian-apiary"],"modIds":["mystianapiary"]}
 {"mcmodId":31026,"chineseName":"方块锁状态","englishName":"No touching / Block State Lock","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":["blockstatelock"]}
 {"mcmodId":31027,"chineseName":"铁魔法简单村民兼容","englishName":"Easy Villagers Iron Spells Compat","abbreviation":null,"curseForgeSlugs":["easy-villagers-iron-spells-compat"],"modrinthSlugs":[],"modIds":["easy_villagers_iron_spells_compat"]}
-{"mcmodId":31028,"chineseName":"应用神话回收","englishName":"Applied Apotheosis","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":["applied_apotheosis"]}
+{"mcmodId":31028,"chineseName":"应用神化回收","englishName":"Applied Apotheosis","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":["applied_apotheosis"]}
 {"mcmodId":31029,"chineseName":"MezzConfig GUI","englishName":null,"abbreviation":null,"curseForgeSlugs":["mezzconfiggui"],"modrinthSlugs":["mezzconfiggui"],"modIds":["mezz_config_gui"]}
 {"mcmodId":31030,"chineseName":"MezzConfig","englishName":null,"abbreviation":null,"curseForgeSlugs":["mezzconfig"],"modrinthSlugs":["mezzconfig"],"modIds":["mezz_config"]}
 {"mcmodId":31031,"chineseName":"雪下的誓言·再续","englishName":"Snow Waifu Spell·Resumed","abbreviation":"SWSR","curseForgeSlugs":["snow-waifu-spell-resumed"],"modrinthSlugs":[],"modIds":["snowwaifuspell-Resumed"]}
@@ -32622,3 +32629,151 @@
 {"mcmodId":33029,"chineseName":"The Shooting Star Addition [SS-22 Hyperion]","englishName":null,"abbreviation":null,"curseForgeSlugs":["ss-22-hyperion"],"modrinthSlugs":[],"modIds":[]}
 {"mcmodId":33030,"chineseName":"深境螺旋","englishName":"Spiral Abyss","abbreviation":null,"curseForgeSlugs":["spiral-abyss"],"modrinthSlugs":["spiral-abyss"],"modIds":[]}
 {"mcmodId":33031,"chineseName":"Accessories to Curios","englishName":null,"abbreviation":null,"curseForgeSlugs":["accessories-to-curios"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33032,"chineseName":"Bendable Cuboids","englishName":null,"abbreviation":null,"curseForgeSlugs":["bendable-cuboids"],"modrinthSlugs":["bendable-cuboids"],"modIds":[]}
+{"mcmodId":33033,"chineseName":"FTYUpater","englishName":null,"abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33034,"chineseName":"诡厄巫法：使徒名称修复","englishName":"Goety Apostle Name Fix","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33035,"chineseName":"匠魂魔导书与法杖","englishName":"Tinkers' Spellbooks","abbreviation":null,"curseForgeSlugs":["tinkers-spellbooks"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33036,"chineseName":"LookAtIt!","englishName":null,"abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":["lookatit"],"modIds":[]}
+{"mcmodId":33037,"chineseName":"输入法候选强制显示（GTNH）","englishName":"IME Anchor","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33038,"chineseName":"AE Tetra Plus","englishName":null,"abbreviation":null,"curseForgeSlugs":["ae-tetra-plus"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33039,"chineseName":"无人机：悦飞交互","englishName":"Drones: Joyride Interface","abbreviation":"DJI","curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33040,"chineseName":"百味研习录","englishName":"Meal Mastery","abbreviation":null,"curseForgeSlugs":["mael-mastery-fabric"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33041,"chineseName":"漫威：无限手套","englishName":"Infinity Gauntlet","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33042,"chineseName":"JEI模组分类","englishName":"Just Enough Categories","abbreviation":"JEC","curseForgeSlugs":["just-enough-categories"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33043,"chineseName":"IUIC2Patch","englishName":null,"abbreviation":"IUIC2","curseForgeSlugs":["iu-ic2-compatibility-patch"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33044,"chineseName":"[YWZJ] 真实载具包","englishName":"RealVehiclePack","abbreviation":"RVP","curseForgeSlugs":["limitless-vehicle-rvp"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33045,"chineseName":"天境地牢扩展","englishName":"Aether Dungeon Plus Port","abbreviation":"ADP","curseForgeSlugs":["aether-dungeon-plus-port"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33046,"chineseName":"个性化帧率显示","englishName":"Personalized frame rate display","abbreviation":null,"curseForgeSlugs":["personalized-frame-rate-display"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33047,"chineseName":"奥术动力学","englishName":"Arcane Kinetics","abbreviation":null,"curseForgeSlugs":["arcane-kinetics"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33048,"chineseName":"TON 618","englishName":null,"abbreviation":null,"curseForgeSlugs":["ton618"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33049,"chineseName":"神秘遗物增强","englishName":"Enigmatic Enhance","abbreviation":null,"curseForgeSlugs":["enigmatic-enhance"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33050,"chineseName":"Slate Crafting","englishName":null,"abbreviation":null,"curseForgeSlugs":["slate-crafting"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33051,"chineseName":"敌对神经网络：遗产","englishName":"Hostile Neural Networks Legacy","abbreviation":"HNNL","curseForgeSlugs":["hostile-neural-networks-legacy"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33052,"chineseName":"Unsafe World Random Access Detector","englishName":null,"abbreviation":"UWRAD","curseForgeSlugs":["uwrad","uwrad-forge","uwrad-neoforge"],"modrinthSlugs":["uwrad"],"modIds":[]}
+{"mcmodId":33053,"chineseName":"Craft Without Unpacking","englishName":null,"abbreviation":null,"curseForgeSlugs":["craft-without-unpacking"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33054,"chineseName":"AliensVsPredator: Origin","englishName":null,"abbreviation":null,"curseForgeSlugs":["aliensvspredator-origin"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33055,"chineseName":"UnBound","englishName":null,"abbreviation":null,"curseForgeSlugs":["unbound"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33056,"chineseName":"锻冶纪行","englishName":"Forgeborne Odyssey","abbreviation":null,"curseForgeSlugs":["forgeborne-odyssey"],"modrinthSlugs":["forgeborne-odyssey"],"modIds":[]}
+{"mcmodId":33057,"chineseName":"手柄P","englishName":"HandlePro","abbreviation":"HP","curseForgeSlugs":["handlepro"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33058,"chineseName":"复刻镜","englishName":"EchoMirror","abbreviation":"EM","curseForgeSlugs":["echomirror"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33059,"chineseName":"CelesTech","englishName":null,"abbreviation":null,"curseForgeSlugs":["celestech"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33060,"chineseName":"安全箱","englishName":"Lofty Safe Protection","abbreviation":"LSP","curseForgeSlugs":["lofty-safe-protection"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33061,"chineseName":"IOlnySeeTheSurface","englishName":null,"abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":["ionlyseethesurface"],"modIds":[]}
+{"mcmodId":33062,"chineseName":"Shaolib Munitions","englishName":null,"abbreviation":null,"curseForgeSlugs":["shaolib-munitions"],"modrinthSlugs":["shaolib-munitions"],"modIds":[]}
+{"mcmodId":33063,"chineseName":"精妙背包（非官方 Fabric 移植续）","englishName":"Sophisticated Backpacks (Unofficial Fabric Continuation)","abbreviation":null,"curseForgeSlugs":["sophisticated-backpacks-unofficial-fabric"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33064,"chineseName":"Powah Legacy","englishName":null,"abbreviation":null,"curseForgeSlugs":["powah-legacy"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33065,"chineseName":"Music Maker “中式乐器”","englishName":"Music Maker Zhongshi Yueqi","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33066,"chineseName":"Voxy 地图","englishName":"Voxy Map","abbreviation":null,"curseForgeSlugs":["voxy-map"],"modrinthSlugs":["voxy-map"],"modIds":[]}
+{"mcmodId":33067,"chineseName":"Pig Army","englishName":null,"abbreviation":null,"curseForgeSlugs":["pigarmy"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33068,"chineseName":"摸摸","englishName":"RuaRua","abbreviation":null,"curseForgeSlugs":["ruarua"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33069,"chineseName":"PhotoParticles","englishName":null,"abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":["photoparticles"],"modIds":[]}
+{"mcmodId":33070,"chineseName":"菌械动力","englishName":"Mychanics","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33071,"chineseName":"掠夺者的枪（非官方版）","englishName":"Pillager's Gun 1.21.1 NeoForge Unofficial Port","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33072,"chineseName":"Creature Feature (Unofficial Forge Port)","englishName":null,"abbreviation":null,"curseForgeSlugs":["creature-feature-forge-port"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33073,"chineseName":"Code's Mod Unified","englishName":null,"abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":["codes-mod-unified"],"modIds":[]}
+{"mcmodId":33074,"chineseName":"老虎机","englishName":"Slot Machine","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33075,"chineseName":"全民股市","englishName":null,"abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33076,"chineseName":"赏金商店","englishName":"Bounty Shop","abbreviation":"BS","curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33077,"chineseName":"村民详情","englishName":"VillagerDetails","abbreviation":"EC","curseForgeSlugs":["villagerdetails"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33078,"chineseName":"阿奇的恐龙","englishName":"Archie's Dinosaurs","abbreviation":null,"curseForgeSlugs":["archies-dinosaurs"],"modrinthSlugs":["archies-dinosaurs"],"modIds":[]}
+{"mcmodId":33079,"chineseName":"Gnyfty Gnomes","englishName":null,"abbreviation":null,"curseForgeSlugs":["gnyfty-gnomes"],"modrinthSlugs":["gnyfty-gnomes"],"modIds":[]}
+{"mcmodId":33080,"chineseName":"Aminoquiz","englishName":null,"abbreviation":null,"curseForgeSlugs":["bargain"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33081,"chineseName":"GC额外行星热防护服修复","englishName":"gcsuitfix","abbreviation":"GSF","curseForgeSlugs":["gcsuitfix"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33082,"chineseName":"牧业","englishName":"Pasture Tales","abbreviation":null,"curseForgeSlugs":["pasture-tales"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33083,"chineseName":"超越合成","englishName":"Beyond Crafting","abbreviation":null,"curseForgeSlugs":["beyond-crafting"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33084,"chineseName":"更好的耐力","englishName":"Better Paragliders","abbreviation":null,"curseForgeSlugs":["better-paraglider"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33085,"chineseName":"四季物语","englishName":"Seed Seasons","abbreviation":null,"curseForgeSlugs":["seed-seasons"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33086,"chineseName":"按键切换","englishName":"KeySwitch","abbreviation":null,"curseForgeSlugs":["keyswitch"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33087,"chineseName":"满目皆敌：阿瓦隆","englishName":"Charta: Trust No One","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33088,"chineseName":"随机附魔书","englishName":"Random Enchanted Book","abbreviation":null,"curseForgeSlugs":["random-enchanted-book"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33089,"chineseName":"自由式扑克","englishName":"Charta Free","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33090,"chineseName":"Immersive Aircraft - Steampunked","englishName":null,"abbreviation":null,"curseForgeSlugs":["immersive-aircraft-steampunked-create-styled"],"modrinthSlugs":["ia-steampunked"],"modIds":[]}
+{"mcmodId":33091,"chineseName":"往昔的涟漪","englishName":null,"abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33092,"chineseName":"荷包蛋的视频播放器","englishName":"Atvideo","abbreviation":null,"curseForgeSlugs":["atvideo"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33093,"chineseName":"暮色难度·饰品","englishName":"Twilight Difficulty · Trinkets","abbreviation":"MSsp","curseForgeSlugs":["twilight-difficulty-trinkets"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33094,"chineseName":"更美观的饱和度","englishName":"Colorful Saturation","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33095,"chineseName":"Curse Spells","englishName":null,"abbreviation":"CS","curseForgeSlugs":["cs-curse-spells-irons-spells-addon"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33096,"chineseName":"我的巫法性能开销果然有问题","englishName":"Goety Optimization","abbreviation":"GO","curseForgeSlugs":["goety-optimization"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33097,"chineseName":"食品目录","englishName":"Food Catalog","abbreviation":null,"curseForgeSlugs":["food-catalog"],"modrinthSlugs":["food_catalog"],"modIds":[]}
+{"mcmodId":33098,"chineseName":"Limitless Enchantments","englishName":null,"abbreviation":null,"curseForgeSlugs":["limitlessenchantments"],"modrinthSlugs":["limitlessenchantments"],"modIds":[]}
+{"mcmodId":33099,"chineseName":"Eternal Pools (A Poolrooms Mod)","englishName":null,"abbreviation":null,"curseForgeSlugs":["eternal-pools-a-poolrooms-mod"],"modrinthSlugs":["eternal-pools-a-poolrooms-mod"],"modIds":[]}
+{"mcmodId":33100,"chineseName":"Ordinatio","englishName":null,"abbreviation":null,"curseForgeSlugs":["ordinatio"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33101,"chineseName":"车万女仆：酒狐佳酿","englishName":"Touhou Maid: Kitsune's Vintage","abbreviation":"TMKV","curseForgeSlugs":["touhou-maid-kitsunes-vintage"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33102,"chineseName":"牵手同行","englishName":"handhold","abbreviation":"HH","curseForgeSlugs":["handhold"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33103,"chineseName":"AtomLib","englishName":null,"abbreviation":"AL","curseForgeSlugs":["atomlib"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33104,"chineseName":"Adaptive Skin Weathering","englishName":null,"abbreviation":"ASW","curseForgeSlugs":["asw-adaptive-skin-weathering"],"modrinthSlugs":["adaptive-skin-weathering"],"modIds":[]}
+{"mcmodId":33105,"chineseName":"Thirsty Bottles","englishName":null,"abbreviation":null,"curseForgeSlugs":["thirsty-bottles"],"modrinthSlugs":["thirsty-bottles"],"modIds":[]}
+{"mcmodId":33106,"chineseName":"动画外接桥","englishName":"Animation Bridge","abbreviation":null,"curseForgeSlugs":["animation-bridge"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33107,"chineseName":"车万女仆：Iron射手","englishName":"Iron's Arms 'n Artifice and Maid","abbreviation":"TLM-Iron","curseForgeSlugs":["irons-arms-n-artifice-and-maid"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33108,"chineseName":"超级工厂管理器扩展","englishName":"Super Factory Manager Expand","abbreviation":"SFME","curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33109,"chineseName":"微缩传动","englishName":"Create: Microcreate","abbreviation":null,"curseForgeSlugs":["create-microcreate"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33110,"chineseName":"机械动力：机巧新生","englishName":"Create: Crafted Beginning","abbreviation":"CCB","curseForgeSlugs":["create-crafted-beginning"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33112,"chineseName":"Naturalist Feast","englishName":null,"abbreviation":null,"curseForgeSlugs":["naturalist-feast"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33113,"chineseName":"Creatures of Petrichor","englishName":null,"abbreviation":null,"curseForgeSlugs":["creatures-of-petrichor"],"modrinthSlugs":["creatures-of-petrichor"],"modIds":[]}
+{"mcmodId":33114,"chineseName":"Mundane Redstone Ore","englishName":null,"abbreviation":null,"curseForgeSlugs":["mundane-redstone-ore"],"modrinthSlugs":["mundane-redstone-ore"],"modIds":[]}
+{"mcmodId":33115,"chineseName":"AnimalX: Realistic Dogs","englishName":null,"abbreviation":null,"curseForgeSlugs":["animalx-realistic-dogs"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33116,"chineseName":"Integregted Greg","englishName":null,"abbreviation":null,"curseForgeSlugs":["integregted-greg"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33117,"chineseName":"Sky Void Additions","englishName":null,"abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33118,"chineseName":"更好的方块显示","englishName":"Better Block Display","abbreviation":null,"curseForgeSlugs":["better-block-display"],"modrinthSlugs":["better-block-display"],"modIds":[]}
+{"mcmodId":33119,"chineseName":"ATM: Compat","englishName":null,"abbreviation":null,"curseForgeSlugs":["atmcompat"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33120,"chineseName":"Raiden Shogun Boss","englishName":null,"abbreviation":null,"curseForgeSlugs":["raiden-shogun-boss"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33121,"chineseName":"FPS 性能监视器","englishName":"FPS HUD","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33122,"chineseName":"基岩版世界生成器","englishName":"Bedrock Edition World Generation","abbreviation":"BEWG","curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33123,"chineseName":"蓝石","englishName":"bluestone","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":["bluestone_ajjxf"],"modIds":[]}
+{"mcmodId":33124,"chineseName":"异兽兵录","englishName":"BestiaryBlades","abbreviation":null,"curseForgeSlugs":["bestiaryblades"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33125,"chineseName":"机械动力航空学：文具","englishName":"RedstonePageMemory","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33126,"chineseName":"模拟殖民地：阡陌纵横","englishName":"Minecolonies: Crossroads","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33127,"chineseName":"Annoying Villagers: Creatures and Weapons","englishName":null,"abbreviation":null,"curseForgeSlugs":["annoying-villagers-creatures-and-weapons-mod"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33128,"chineseName":"Sheep的核电站方块","englishName":"Sheep's Nuclear Plant Decor","abbreviation":"HBMBLOCK","curseForgeSlugs":[],"modrinthSlugs":["sheeps-nuclear-plant-decor"],"modIds":[]}
+{"mcmodId":33129,"chineseName":"展示架","englishName":"the Shelf","abbreviation":null,"curseForgeSlugs":["the-shelf"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33130,"chineseName":"容器互联与递归合成","englishName":"Icy Container Interconnection","abbreviation":null,"curseForgeSlugs":["icy-container-interconnection"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33131,"chineseName":"交互变块","englishName":null,"abbreviation":"BS","curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33132,"chineseName":"千年村庄容器拓建棒","englishName":"Millenaire Override Summoning Wand","abbreviation":null,"curseForgeSlugs":["millenaire-override-summoning-wand"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33133,"chineseName":"Herobrine Hunts","englishName":null,"abbreviation":null,"curseForgeSlugs":["herobrine-hunts"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33134,"chineseName":"Primitive Mobs Revived","englishName":null,"abbreviation":null,"curseForgeSlugs":["primitive-mobs-revived"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33135,"chineseName":"creat-id","englishName":null,"abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33136,"chineseName":"AE2-轮椅","englishName":"ae2-lunyi","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33137,"chineseName":"现代信息浮动面板 GUI","englishName":"Modern Information Floating Panels GUI","abbreviation":"MIFP","curseForgeSlugs":["modern-information-floating-panels"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33138,"chineseName":"一键连锁附加","englishName":"OneKeyMiner(Neo)Forge-Addons","abbreviation":null,"curseForgeSlugs":["onekeyminer-forge-addons"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33139,"chineseName":"玩家定位栏","englishName":"Legacy Locator Bar","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":["llb"],"modIds":[]}
+{"mcmodId":33140,"chineseName":"果蝇大脑","englishName":"FruitFly Brain","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":["flyproject-mod"],"modIds":[]}
+{"mcmodId":33141,"chineseName":"定量倒液","englishName":"Portion Fluids","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33142,"chineseName":"Lucky Legacy Addon","englishName":null,"abbreviation":null,"curseForgeSlugs":["lucky-legacy-addon"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33143,"chineseName":"ArchaicLib","englishName":null,"abbreviation":null,"curseForgeSlugs":["archaiclib"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33144,"chineseName":"Alex's Mobs Delight Refoxed","englishName":null,"abbreviation":null,"curseForgeSlugs":["alexs-mobs-delight-refoxed"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33145,"chineseName":"百日破晓","englishName":"Hundred Days to Dawn","abbreviation":null,"curseForgeSlugs":["hundred-days-to-dawn"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33146,"chineseName":"ThaumaturgeIO","englishName":null,"abbreviation":null,"curseForgeSlugs":["thaumaturgeio"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33147,"chineseName":"烙印.支配","englishName":"Brand.Domination","abbreviation":"BrD","curseForgeSlugs":["brand-domination"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33148,"chineseName":"Voxy SeedGen","englishName":null,"abbreviation":null,"curseForgeSlugs":["voxy-seedgen"],"modrinthSlugs":["voxy-seedgen"],"modIds":[]}
+{"mcmodId":33149,"chineseName":"原版生物修复","englishName":"Monster Fix","abbreviation":null,"curseForgeSlugs":["monster-fix"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33150,"chineseName":"Slate UI","englishName":null,"abbreviation":null,"curseForgeSlugs":["slate-ui"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33151,"chineseName":"Cleanroom Turbo","englishName":null,"abbreviation":"CrlT","curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33152,"chineseName":"匠魂连弩","englishName":null,"abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33153,"chineseName":"[TACZ] DeltaForce Melee Pack","englishName":null,"abbreviation":null,"curseForgeSlugs":["deltaforce-melee-pack"],"modrinthSlugs":["deltaforce-melee-pack"],"modIds":[]}
+{"mcmodId":33154,"chineseName":"战术 RPG","englishName":"Tactical RPG","abbreviation":null,"curseForgeSlugs":["tactical-rpg-minecraft-turn-based-tactics-mod"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33155,"chineseName":"Almanac O' Adventures","englishName":null,"abbreviation":null,"curseForgeSlugs":["almanac-o-adventures"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33156,"chineseName":"Better REI","englishName":null,"abbreviation":"BR","curseForgeSlugs":["better-rei"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33157,"chineseName":"Command Block IDE NFO","englishName":null,"abbreviation":null,"curseForgeSlugs":["command-block-ide-nfo"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33158,"chineseName":"蛊之奇境逃逸寄生虫修复","englishName":"MirasiteSRPFix","abbreviation":"MSRPF","curseForgeSlugs":["mirasitesrpfix"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33159,"chineseName":"开拓者核心：自动伤害抗性","englishName":"ZQ Auto Resistance ——DND Style","abbreviation":null,"curseForgeSlugs":["zq-auto-resistance-dnd-style"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33160,"chineseName":"Atomic Impact","englishName":null,"abbreviation":null,"curseForgeSlugs":["atomic-impact"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33161,"chineseName":"超越天空","englishName":"Sorawokoeru","abbreviation":"SWK","curseForgeSlugs":[],"modrinthSlugs":["sorawokoeru"],"modIds":[]}
+{"mcmodId":33162,"chineseName":"ShadowLOD","englishName":null,"abbreviation":null,"curseForgeSlugs":["shadowlod"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33163,"chineseName":"末地乐事：经典版","englishName":"End's Delight: Classic Edition","abbreviation":null,"curseForgeSlugs":["ends-delight-classic-edition"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33164,"chineseName":"海洋乐事：经典版","englishName":"Ocean's Delight: Classic Edition","abbreviation":null,"curseForgeSlugs":["oceans-delight-classic-edition"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33165,"chineseName":"饮酒作乐：经典版","englishName":"Brewin & Chewin: Classic Edition","abbreviation":null,"curseForgeSlugs":["brewin-chewin-classic-edition"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33166,"chineseName":"太古基因扩展","englishName":"Archogenum Addition","abbreviation":null,"curseForgeSlugs":["archogenum-addition"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33167,"chineseName":"匠魂尖塔","englishName":"Tinkers Spire","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33168,"chineseName":"ME 农收机","englishName":"ME Harvest Machine","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33169,"chineseName":"VCE Core","englishName":null,"abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33170,"chineseName":"Astral Ordnance","englishName":null,"abbreviation":null,"curseForgeSlugs":["astral-ordnance"],"modrinthSlugs":["astral-ordnance"],"modIds":[]}
+{"mcmodId":33171,"chineseName":"制图台增强","englishName":"Cartography Plus","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33172,"chineseName":"神化工作台","englishName":"Apotheosis Workbench","abbreviation":null,"curseForgeSlugs":[],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33173,"chineseName":"街垒","englishName":"Barricade","abbreviation":null,"curseForgeSlugs":["barricade"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33174,"chineseName":"Too Many Tinkers","englishName":null,"abbreviation":"TMT","curseForgeSlugs":["too-many-tinker"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33175,"chineseName":"The Slumbering Omen Requiem","englishName":null,"abbreviation":null,"curseForgeSlugs":["the-slumbering-omen-requiem"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33176,"chineseName":"Slate HUD","englishName":null,"abbreviation":null,"curseForgeSlugs":["slate-hud"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33177,"chineseName":"Slate Profile","englishName":null,"abbreviation":null,"curseForgeSlugs":["slate-profile"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33178,"chineseName":"Slate Config","englishName":null,"abbreviation":null,"curseForgeSlugs":["slate-config"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33179,"chineseName":"Slate Quests","englishName":null,"abbreviation":null,"curseForgeSlugs":["slate-quests"],"modrinthSlugs":[],"modIds":[]}
+{"mcmodId":33180,"chineseName":"Hands-On Furniture","englishName":null,"abbreviation":null,"curseForgeSlugs":["hands-on-furniture"],"modrinthSlugs":["handson-furniture"],"modIds":[]}
