@@ -3896,4 +3896,6 @@ The current game folder will be backed up first.</value>
   <data name="GameSettings_CleanupBusy" xml:space="preserve"><value>This instance is launching, running, or being cleaned. Try again later.</value></data>
   <data name="GameSettings_CleanupFailed" xml:space="preserve"><value>Cleanup failed. Check the instance directory and file permissions, then try again.</value></data>
   <data name="GameSettings_CleanupResultFormat" xml:space="preserve"><value>Cleanup complete: {0} files deleted, {1} skipped or failed.</value></data>
+  <data name="DownloadTask_TooltipSingleFormat" xml:space="preserve"><value>{0} ({1}%)</value></data>
+  <data name="DownloadTask_TooltipMultipleFormat" xml:space="preserve"><value>{0} ({1} items · {2}%)</value></data>
 </root>

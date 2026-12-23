@@ -75,6 +75,49 @@ public sealed partial class DownloadTasksPageViewModel : ObservableObject
 
     public int RunningTaskCount => Tasks.Count(task => task.State is DownloadTaskState.Running);
 
+    public double OverallProgressPercent
+    {
+        get
+        {
+            var runningCount = 0;
+            var totalPercent = 0d;
+            foreach (var task in Tasks)
+            {
+                if (task.State is not DownloadTaskState.Running)
+                    continue;
+
+                runningCount++;
+                totalPercent += Math.Clamp(task.ProgressPercent, 0, 100);
+            }
+
+            return runningCount == 0 ? 0 : Math.Clamp(totalPercent / runningCount, 0, 99);
+        }
+    }
+
+    public string NavigationToolTip
+    {
+        get
+        {
+            var runningCount = RunningTaskCount;
+            if (runningCount <= 0)
+                return Strings.Page_Install;
+
+            var roundedPercent = (int)Math.Round(OverallProgressPercent, MidpointRounding.AwayFromZero);
+            return runningCount == 1
+                ? string.Format(
+                    System.Globalization.CultureInfo.CurrentCulture,
+                    Strings.DownloadTask_TooltipSingleFormat,
+                    Strings.Page_Install,
+                    roundedPercent)
+                : string.Format(
+                    System.Globalization.CultureInfo.CurrentCulture,
+                    Strings.DownloadTask_TooltipMultipleFormat,
+                    Strings.Page_Install,
+                    runningCount,
+                    roundedPercent);
+        }
+    }
+
     internal int TrackedBackgroundTaskCount
     {
         get
@@ -190,12 +233,27 @@ public sealed partial class DownloadTasksPageViewModel : ObservableObject
         OnPropertyChanged(nameof(HasTasks));
         OnPropertyChanged(nameof(HasRunningTasks));
         OnPropertyChanged(nameof(RunningTaskCount));
+        OnPropertyChanged(nameof(OverallProgressPercent));
+        OnPropertyChanged(nameof(NavigationToolTip));
         NotifyActivityChanged();
     }
 
     private void Task_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (sender is not DownloadTaskItem task || e.PropertyName != nameof(DownloadTaskItem.State))
+        if (sender is not DownloadTaskItem task)
+            return;
+
+        if (e.PropertyName == nameof(DownloadTaskItem.ProgressPercent))
+        {
+            if (task.State is DownloadTaskState.Running)
+            {
+                OnPropertyChanged(nameof(OverallProgressPercent));
+                OnPropertyChanged(nameof(NavigationToolTip));
+            }
+            return;
+        }
+
+        if (e.PropertyName != nameof(DownloadTaskItem.State))
             return;
 
         if (task.State is DownloadTaskState.Completed)
@@ -205,6 +263,8 @@ public sealed partial class DownloadTasksPageViewModel : ObservableObject
 
         OnPropertyChanged(nameof(HasRunningTasks));
         OnPropertyChanged(nameof(RunningTaskCount));
+        OnPropertyChanged(nameof(OverallProgressPercent));
+        OnPropertyChanged(nameof(NavigationToolTip));
         NotifyActivityChanged();
     }
 

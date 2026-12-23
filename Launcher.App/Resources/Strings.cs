@@ -1032,6 +1032,8 @@ public static class Strings
     public static string DownloadTask_Completed => Get(nameof(DownloadTask_Completed));
     public static string DownloadTask_Failed => Get(nameof(DownloadTask_Failed));
     public static string DownloadTask_Running => Get(nameof(DownloadTask_Running));
+    public static string DownloadTask_TooltipSingleFormat => Get(nameof(DownloadTask_TooltipSingleFormat));
+    public static string DownloadTask_TooltipMultipleFormat => Get(nameof(DownloadTask_TooltipMultipleFormat));
     public static string Status_Ready => Get(nameof(Status_Ready));
     public static string Status_NoLaunchableInstance => Get(nameof(Status_NoLaunchableInstance));
     public static string Status_LaunchPreparing => Get(nameof(Status_LaunchPreparing));

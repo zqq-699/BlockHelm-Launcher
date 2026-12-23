@@ -83,7 +83,7 @@
             <Button DockPanel.Dock="Bottom"
                     DataContext="{Binding DownloadTasksNavigationItem}"
                     Style="{StaticResource NavigationMenuButtonStyle}"
-                    ToolTip="{Binding Page, Converter={StaticResource PageTitleConverter}}"
+                    ToolTip="{Binding DataContext.DownloadTasksPage.NavigationToolTip, ElementName=Root}"
                     Command="{Binding DataContext.NavigateCommand, ElementName=Root}"
                     CommandParameter="{Binding}">
                 <Grid Margin="3,0,0,0">
@@ -114,12 +114,13 @@
                             </Ellipse.RenderTransform>
                         </Ellipse>
 
-                        <controls:SvgIcon Width="24"
-                                          Height="24"
-                                          IconKey="{Binding IconKey}"
-                                          Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
-                                          HorizontalAlignment="Center"
-                                          VerticalAlignment="Center" />
+                        <controls:DownloadTasksIcon Width="24"
+                                                      Height="24"
+                                                      IsAnimating="{Binding DataContext.DownloadTasksPage.HasRunningTasks, ElementName=Root}"
+                                                      Progress="{Binding DataContext.DownloadTasksPage.OverallProgressPercent, ElementName=Root}"
+                                                      Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center" />
                     </Grid>
 
                     <TextBlock Grid.Column="1"

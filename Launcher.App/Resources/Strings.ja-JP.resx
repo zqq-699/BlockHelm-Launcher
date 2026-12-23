@@ -3896,4 +3896,6 @@
   <data name="GameSettings_CleanupBusy" xml:space="preserve"><value>このインスタンスは起動中、実行中、または削除処理中です。後でもう一度お試しください。</value></data>
   <data name="GameSettings_CleanupFailed" xml:space="preserve"><value>削除に失敗しました。インスタンスのフォルダーと権限を確認してください。</value></data>
   <data name="GameSettings_CleanupResultFormat" xml:space="preserve"><value>削除完了: {0} ファイルを削除、{1} ファイルをスキップまたは削除失敗。</value></data>
+  <data name="DownloadTask_TooltipSingleFormat" xml:space="preserve"><value>{0}（{1}%）</value></data>
+  <data name="DownloadTask_TooltipMultipleFormat" xml:space="preserve"><value>{0}（{1} 件 · {2}%）</value></data>
 </root>

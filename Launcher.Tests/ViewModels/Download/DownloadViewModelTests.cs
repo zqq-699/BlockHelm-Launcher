@@ -302,6 +302,39 @@ public sealed class DownloadViewModelTests
         Assert.True(viewModel.CanInstall);
     }
 
+    [Fact]
+    public void OverallProgressPercentAveragesRunningTasksAndIgnoresCompletedTasks()
+    {
+        var tasks = new DownloadTasksPageViewModel(TimeSpan.FromSeconds(1));
+        var notifications = new List<string?>();
+        tasks.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        Assert.Equal(0, tasks.OverallProgressPercent);
+        Assert.Equal(Strings.Page_Install, tasks.NavigationToolTip);
+
+        var first = tasks.BeginTask("A", "sub");
+        var second = tasks.BeginTask("B", "sub");
+        first.Report(new LauncherProgress("download", "downloading", 40));
+        second.Report(new LauncherProgress("download", "downloading", 80));
+
+        Assert.Equal(60, tasks.OverallProgressPercent);
+        Assert.Equal(
+            string.Format(Strings.DownloadTask_TooltipMultipleFormat, Strings.Page_Install, 2, 60),
+            tasks.NavigationToolTip);
+        Assert.Contains(nameof(DownloadTasksPageViewModel.OverallProgressPercent), notifications);
+        Assert.Contains(nameof(DownloadTasksPageViewModel.NavigationToolTip), notifications);
+
+        first.Complete("done");
+        Assert.Equal(80, tasks.OverallProgressPercent);
+        Assert.Equal(
+            string.Format(Strings.DownloadTask_TooltipSingleFormat, Strings.Page_Install, 80),
+            tasks.NavigationToolTip);
+
+        second.Complete("done");
+        Assert.Equal(0, tasks.OverallProgressPercent);
+        Assert.Equal(Strings.Page_Install, tasks.NavigationToolTip);
+    }
+
     private static DownloadInstallViewModel CreateInstallViewModel(
         FakeGameInstanceService service,
         DownloadTasksPageViewModel tasks,

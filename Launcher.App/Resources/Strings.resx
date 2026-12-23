@@ -1461,4 +1461,6 @@
   <data name="GameSettings_CleanupBusy" xml:space="preserve"><value>该实例正在启动、运行或清理，请稍后再试。</value></data>
   <data name="GameSettings_CleanupFailed" xml:space="preserve"><value>清理失败，请检查实例目录及文件权限后重试。</value></data>
   <data name="GameSettings_CleanupResultFormat" xml:space="preserve"><value>清理完成：删除 {0} 个文件，跳过或未能删除 {1} 个文件。</value></data>
+  <data name="DownloadTask_TooltipSingleFormat" xml:space="preserve"><value>{0}（{1}%）</value></data>
+  <data name="DownloadTask_TooltipMultipleFormat" xml:space="preserve"><value>{0}（{1} 项 · {2}%）</value></data>
 </root>

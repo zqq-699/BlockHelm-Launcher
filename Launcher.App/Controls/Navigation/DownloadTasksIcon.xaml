@@ -1,0 +1,84 @@
+<!--
+  BlockHelm Launcher
+  Copyright (C) 2026 Quan Zhou
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, version 3.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+  SPDX-License-Identifier: GPL-3.0-only
+-->
+
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Launcher.App.Controls.DownloadTasksIcon"
+             x:Name="IconRoot"
+             IsHitTestVisible="False">
+    <Viewbox Stretch="Uniform">
+        <!-- 与 main_menu_install.svg 的 viewBox="0 0 48 48" 保持 1:1 坐标 -->
+        <Canvas Width="48" Height="48">
+            <!-- 蒙版区域：箱体描边中心 x=6..42, y=11..43, stroke-width=4，内部净空区为 x=8..40, y=13..41 -->
+            <Canvas Width="48" Height="48">
+                <Canvas.Clip>
+                    <RectangleGeometry Rect="8,13,32,28" RadiusX="1" RadiusY="1" />
+                </Canvas.Clip>
+
+                <Canvas x:Name="ArrowTrack" Width="48" Height="48">
+                    <Canvas.RenderTransform>
+                        <TranslateTransform x:Name="ArrowTranslate" Y="0" />
+                    </Canvas.RenderTransform>
+
+                    <!-- 主箭头：默认正中位置 (y=19..35，含圆头线帽 y=17..37) -->
+                    <Path Data="M32 27L24 35L16 27 M23.9917 19V35"
+                          Stroke="{Binding Foreground, ElementName=IconRoot}"
+                          StrokeThickness="4"
+                          StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round"
+                          StrokeLineJoin="Round" />
+
+                    <!-- 衔接箭头：位于主箭头上方恰好一个箱体净高 (28) 处，移动时与主箭头同时进出 -->
+                    <Canvas Canvas.Top="-28" Width="48" Height="48">
+                        <Path Data="M32 27L24 35L16 27 M23.9917 19V35"
+                              Stroke="{Binding Foreground, ElementName=IconRoot}"
+                              StrokeThickness="4"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"
+                              StrokeLineJoin="Round" />
+                    </Canvas>
+                </Canvas>
+            </Canvas>
+
+            <!-- 静止箱体顶盖：下载中跟随未完成轨道淡化，静止/完成时保持 100% 实色 -->
+            <Path x:Name="LidPath"
+                  Data="M41.4004 11.551L36.3332 5H11.6666L6.58398 11.551"
+                  Stroke="{Binding Foreground, ElementName=IconRoot}"
+                  StrokeThickness="4"
+                  StrokeStartLineCap="Round"
+                  StrokeEndLineCap="Round"
+                  StrokeLineJoin="Round" />
+
+            <!-- 箱体底轨（半透明）与上层进度描边（实色，从顶部正中 (24,11) 顺时针绕一圈） -->
+            <Path Data="M24 11 H40 A2 2 0 0 1 42 13 V40 A3 3 0 0 1 39 43 H9 A3 3 0 0 1 6 40 V13 A2 2 0 0 1 8 11 H24"
+                  Opacity="0.28"
+                  Stroke="{Binding Foreground, ElementName=IconRoot}"
+                  StrokeThickness="4"
+                  StrokeLineJoin="Round" />
+            <Path x:Name="BoxProgressPath"
+                  Data="M24 11 H40 A2 2 0 0 1 42 13 V40 A3 3 0 0 1 39 43 H9 A3 3 0 0 1 6 40 V13 A2 2 0 0 1 8 11 H24"
+                  Stroke="{Binding Foreground, ElementName=IconRoot}"
+                  StrokeThickness="4"
+                  StrokeStartLineCap="Round"
+                  StrokeEndLineCap="Round"
+                  StrokeDashCap="Round"
+                  StrokeLineJoin="Round" />
+        </Canvas>
+    </Viewbox>
+</UserControl>
