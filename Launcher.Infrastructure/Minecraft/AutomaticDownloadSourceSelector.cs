@@ -32,6 +32,9 @@ internal sealed class AutomaticDownloadSourceSelector : IDisposable
     private Task<Selection>? pending;
     private DateTimeOffset expires;
     private long generation;
+    private int disposed;
+
+    internal bool IsDisposed => Volatile.Read(ref disposed) != 0;
 
     internal AutomaticDownloadSourceSelector(HttpClient? client = null, TimeProvider? clock = null,
         Func<string?>? systemRegion = null, TimeSpan? budget = null, bool observeNetwork = false)
@@ -177,6 +180,9 @@ internal sealed class AutomaticDownloadSourceSelector : IDisposable
 
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref disposed, 1) != 0)
+            return;
+
         if (observeNetwork) NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
         if (ownsClient) client.Dispose();
     }

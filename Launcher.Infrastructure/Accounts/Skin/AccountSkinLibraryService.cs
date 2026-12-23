@@ -23,6 +23,7 @@ using Launcher.Application.Accounts;
 using Launcher.Application.Services;
 using Launcher.Domain.Models;
 using Launcher.Infrastructure.FileSystem;
+using Launcher.Infrastructure.Network;
 
 using Microsoft.Extensions.Logging;
 
@@ -30,7 +31,8 @@ namespace Launcher.Infrastructure.Accounts;
 
 public sealed class AccountSkinLibraryService : IAccountSkinLibraryService
 {
-    private static readonly HttpClient HttpClient = LauncherHttpUserAgent.Apply(new HttpClient());
+    private static readonly HttpClient HttpClient = NetworkHttpClientFactory.CreateApiClient(
+        TimeSpan.FromSeconds(30));
     private readonly AccountSkinCacheService skinCacheService;
     private readonly AccountAvatarService avatarService;
     private readonly object sharedLibraryGate = new();

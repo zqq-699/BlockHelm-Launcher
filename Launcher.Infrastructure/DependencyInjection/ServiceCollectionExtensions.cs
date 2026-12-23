@@ -29,6 +29,7 @@ using Launcher.Infrastructure.Minecraft;
 using Launcher.Infrastructure.Modpacks;
 using Launcher.Infrastructure.Modrinth;
 using Launcher.Infrastructure.Multiplayer;
+using Launcher.Infrastructure.Network;
 using Launcher.Infrastructure.Platform;
 using Launcher.Infrastructure.Persistence;
 using Launcher.Infrastructure.Resources;
@@ -52,7 +53,15 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ICurseForgeApiKeyResolver, CurseForgeApiKeyResolver>();
         services.AddSingleton<IMcresBhlApiKeyResolver, McresBhlApiKeyResolver>();
         services.AddSingleton<ISettingsService, JsonSettingsService>();
-        services.AddSingleton(_ => AutomaticDownloadSourceSelector.Shared);
+        services.AddSingleton(AutomaticDownloadSourceSelector.Shared);
+        services.AddSingleton(DynamicSystemWebProxy.Shared);
+        services.AddSingleton<ISystemProxyChangeMonitor>(serviceProvider =>
+            new WindowsInternetSettingsMonitor(
+                serviceProvider.GetService<ILogger<NetworkEnvironmentRefreshService>>()));
+        services.AddSingleton<AuthHttpClientProvider>();
+        services.AddSingleton<NetworkEnvironmentRefreshService>();
+        services.AddSingleton<INetworkEnvironmentRefreshService>(serviceProvider =>
+            serviceProvider.GetRequiredService<NetworkEnvironmentRefreshService>());
         services.AddSingleton<IMinecraftDirectoryFileSystem, MinecraftDirectoryFileSystem>();
         services.AddSingleton<IMinecraftDirectoryDiscoveryService, MinecraftDirectoryDiscoveryService>();
         services.AddSingleton<IAccountStateService, JsonAccountStateService>();
@@ -182,8 +191,20 @@ public static class ServiceCollectionExtensions
             serviceProvider.GetRequiredService<MicrosoftClientIdProvider>(),
             serviceProvider.GetService<IMicrosoftLoginBrowserPageProvider>(),
             logger: serviceProvider.GetService<
-                Microsoft.Extensions.Logging.ILogger<MicrosoftAuthProvider>>()));
+                Microsoft.Extensions.Logging.ILogger<MicrosoftAuthProvider>>(),
+            authHttpClientProvider: serviceProvider.GetRequiredService<AuthHttpClientProvider>(),
+            networkEnvironmentRefreshService: serviceProvider.GetRequiredService<INetworkEnvironmentRefreshService>()));
         services.AddSingleton<ILaunchAccountSessionService, LaunchAccountSessionService>();
         return services;
+    }
+
+    /// <summary>
+    /// 在进程真正退出时释放以实例单例方式注册的进程级共享基础设施资源，
+    /// 避免测试或临时 DI 容器释放时误销毁全局单例。
+    /// </summary>
+    public static void DisposeSharedInfrastructureResources()
+    {
+        DynamicSystemWebProxy.Shared.Dispose();
+        AutomaticDownloadSourceSelector.Shared.Dispose();
     }
 }

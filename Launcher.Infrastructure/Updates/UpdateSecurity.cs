@@ -1,5 +1,6 @@
 using System.IO;
 using Launcher.Application.Services;
+using Launcher.Infrastructure.Network;
 using System.Net;
 using System.Net.Http;
 using System.Diagnostics;
@@ -24,11 +25,7 @@ internal static class OfficialUpdateHttp
     private const int MaxRedirects = 5;
 
     public static HttpClient CreateClient(TimeSpan timeout) =>
-        LauncherHttpUserAgent.Apply(new HttpClient(
-            new HttpClientHandler { AllowAutoRedirect = false })
-        {
-            Timeout = timeout
-        });
+        NetworkHttpClientFactory.CreateApiClient(timeout, allowAutoRedirect: false);
 
     public static async Task<HttpResponseMessage> SendAsync(
         HttpClient client,

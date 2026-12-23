@@ -21,7 +21,9 @@ using CmlLib.Core.Auth.Microsoft;
 using CmlLib.Core.Auth.Microsoft.Sessions;
 using Launcher.Infrastructure.Accounts.Credentials;
 using Launcher.Application.Accounts;
+using Launcher.Application.Services;
 using Launcher.Infrastructure;
+using Launcher.Infrastructure.Network;
 using Microsoft.Identity.Client;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -46,21 +48,18 @@ internal sealed class MicrosoftAuthProvider
     internal static readonly TimeSpan DefaultInteractiveAuthenticationTimeout =
         TimeSpan.FromMinutes(10);
 
-    private static readonly HttpClient EntitlementHttpClient = LauncherHttpUserAgent.Apply(new HttpClient
-    {
-        Timeout = TimeSpan.FromSeconds(30)
-    });
-
     private readonly DpapiMicrosoftJsonStorage credentialStorage;
     private readonly MicrosoftClientIdProvider clientIdProvider;
     private readonly IMicrosoftLoginBrowserPageProvider? browserPageProvider;
+    private readonly AuthHttpClientProvider authHttpClientProvider;
+    private readonly INetworkEnvironmentRefreshService? networkEnvironmentRefreshService;
     private readonly IMinecraftJavaEntitlementVerifier entitlementVerifier;
     private readonly ILogger<MicrosoftAuthProvider> logger;
     private readonly TimeSpan interactiveAuthenticationTimeout;
     private readonly SemaphoreSlim loginHandlerGate = new(1, 1);
     private readonly Lazy<Task<IPublicClientApplication>> msalApplication;
     private JsonXboxGameAccountManager accountManager;
-    private JELoginHandler? loginHandler;
+    private volatile CachedLoginHandler? cachedLoginHandler;
 
     public MicrosoftAuthProvider(LauncherPathProvider pathProvider)
         : this(pathProvider, new MicrosoftClientIdProvider())
@@ -73,13 +72,17 @@ internal sealed class MicrosoftAuthProvider
         IMicrosoftLoginBrowserPageProvider? browserPageProvider = null,
         IMinecraftJavaEntitlementVerifier? entitlementVerifier = null,
         ILogger<MicrosoftAuthProvider>? logger = null,
-        TimeSpan? interactiveAuthenticationTimeout = null)
+        TimeSpan? interactiveAuthenticationTimeout = null,
+        AuthHttpClientProvider? authHttpClientProvider = null,
+        INetworkEnvironmentRefreshService? networkEnvironmentRefreshService = null)
     {
         credentialStorage = new DpapiMicrosoftJsonStorage(pathProvider);
         this.clientIdProvider = clientIdProvider;
         this.browserPageProvider = browserPageProvider;
+        this.authHttpClientProvider = authHttpClientProvider ?? new AuthHttpClientProvider();
+        this.networkEnvironmentRefreshService = networkEnvironmentRefreshService;
         this.entitlementVerifier = entitlementVerifier
-            ?? new MinecraftJavaEntitlementVerifier(EntitlementHttpClient);
+            ?? new MinecraftJavaEntitlementVerifier(this.authHttpClientProvider.GetClient);
         this.logger = logger ?? NullLogger<MicrosoftAuthProvider>.Instance;
         this.interactiveAuthenticationTimeout =
             interactiveAuthenticationTimeout ?? DefaultInteractiveAuthenticationTimeout;
@@ -95,8 +98,12 @@ internal sealed class MicrosoftAuthProvider
                     pathProvider,
                     clientId);
                 accountManager = CreatePersistentAccountManager();
-                loginHandler = null;
-                return await MsalClientHelper.BuildApplicationWithCache(clientId).ConfigureAwait(false);
+                cachedLoginHandler = null;
+                var app = MsalClientHelper.CreateDefaultApplicationBuilder(clientId)
+                    .WithHttpClientFactory(this.authHttpClientProvider)
+                    .Build();
+                await MsalClientHelper.RegisterCache(app, new MsalCacheSettings()).ConfigureAwait(false);
+                return app;
             },
             LazyThreadSafetyMode.ExecutionAndPublication);
     }
@@ -113,6 +120,7 @@ internal sealed class MicrosoftAuthProvider
         var stage = "InteractiveAuthentication";
         try
         {
+            networkEnvironmentRefreshService?.Refresh("MicrosoftInteractiveLogin");
             authentication = await AuthenticateInMemoryAsync(cancellationToken);
             var refreshedAccount = JEGameAccount.FromSessionStorage(
                 authentication.Account.SessionStorage);
@@ -164,6 +172,7 @@ internal sealed class MicrosoftAuthProvider
         var stage = "InteractiveAuthentication";
         try
         {
+            networkEnvironmentRefreshService?.Refresh("MicrosoftInteractiveReauthentication");
             authentication = await AuthenticateInMemoryAsync(cancellationToken);
             var refreshedAccount = JEGameAccount.FromSessionStorage(
                 authentication.Account.SessionStorage);
@@ -254,6 +263,7 @@ internal sealed class MicrosoftAuthProvider
 
         try
         {
+            networkEnvironmentRefreshService?.Refresh("MicrosoftSilentAuth");
             var handler = await GetPersistentLoginHandlerAsync(cancellationToken);
             var savedAccount = FindSavedAccount(account);
             if (savedAccount is null)
@@ -333,18 +343,27 @@ internal sealed class MicrosoftAuthProvider
 
     private async Task<JELoginHandler> GetPersistentLoginHandlerAsync(CancellationToken cancellationToken)
     {
-        if (loginHandler is not null)
-            return loginHandler;
+        var currentGeneration = authHttpClientProvider.Generation;
+        var cached = cachedLoginHandler;
+        if (cached is not null && cached.Generation == currentGeneration)
+            return cached.Handler;
 
         await loginHandlerGate.WaitAsync(cancellationToken);
         try
         {
-            if (loginHandler is not null)
-                return loginHandler;
+            currentGeneration = authHttpClientProvider.Generation;
+            cached = cachedLoginHandler;
+            if (cached is not null && cached.Generation == currentGeneration)
+                return cached.Handler;
 
             var app = await msalApplication.Value.WaitAsync(cancellationToken);
-            loginHandler = CreateLoginHandler(accountManager, app, browserPageProvider);
-            return loginHandler;
+            var created = CreateLoginHandler(
+                accountManager,
+                app,
+                browserPageProvider,
+                authHttpClientProvider.GetClient());
+            cachedLoginHandler = new CachedLoginHandler(created, currentGeneration);
+            return created;
         }
         finally
         {
@@ -368,7 +387,11 @@ internal sealed class MicrosoftAuthProvider
                 .Where(key => !string.IsNullOrWhiteSpace(key))
                 .ToHashSet(StringComparer.Ordinal);
             var accountManager = new InMemoryXboxGameAccountManager(JEGameAccount.FromSessionStorage);
-            var handler = CreateLoginHandler(accountManager, app, browserPageProvider);
+            var handler = CreateLoginHandler(
+                accountManager,
+                app,
+                browserPageProvider,
+                authHttpClientProvider.GetClient());
             var account = (JEGameAccount)accountManager.NewAccount();
             var session = await handler.AuthenticateInteractively(account, authenticationToken);
             return new InteractiveAuthentication(account, session, app, initialAccountKeys);
@@ -533,7 +556,7 @@ internal sealed class MicrosoftAuthProvider
             root[account.Identifier] = sessionStorage.ToJsonObjectForStoring();
             credentialStorage.Write(root, JsonXboxGameAccountManager.DefaultSerializerOption);
             accountManager = CreatePersistentAccountManager();
-            loginHandler = null;
+            cachedLoginHandler = null;
         }
         catch (MicrosoftCredentialStorageException)
         {
@@ -590,7 +613,8 @@ internal sealed class MicrosoftAuthProvider
     internal static JELoginHandler CreateLoginHandler(
         IXboxGameAccountManager accountManager,
         IPublicClientApplication msalApplication,
-        IMicrosoftLoginBrowserPageProvider? browserPageProvider = null)
+        IMicrosoftLoginBrowserPageProvider? browserPageProvider = null,
+        HttpClient? httpClient = null)
     {
         ArgumentNullException.ThrowIfNull(accountManager);
         ArgumentNullException.ThrowIfNull(msalApplication);
@@ -599,10 +623,12 @@ internal sealed class MicrosoftAuthProvider
             ? new MsalCodeFlowProvider(msalApplication)
             : new BrowserCompletionMsalCodeFlowProvider(msalApplication, browserPageProvider);
 
-        return new JELoginHandlerBuilder()
+        var builder = new JELoginHandlerBuilder()
             .WithAccountManager(accountManager)
-            .WithOAuthProvider(oauthProvider)
-            .Build();
+            .WithOAuthProvider(oauthProvider);
+        if (httpClient is not null)
+            builder.WithHttpClient(httpClient);
+        return builder.Build();
     }
 
     internal static MicrosoftAccountAuthenticationException TranslateAuthenticationException(Exception exception)
@@ -686,6 +712,8 @@ internal sealed class MicrosoftAuthProvider
                 exception)
         };
     }
+
+    private sealed record CachedLoginHandler(JELoginHandler Handler, long Generation);
 
     private sealed record InteractiveAuthentication(
         JEGameAccount Account,

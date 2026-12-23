@@ -64,6 +64,9 @@ public sealed partial class LaunchService
                 .ConfigureAwait(false);
         }
 
+        // 启动前刷新系统代理与网络缓存，确保代理开关或网络切换在文件检查与账户验证前即时生效。
+        networkEnvironmentRefreshService?.Refresh("GameLaunch");
+
         if (resolvedSettings.CheckFilesBeforeLaunch)
         {
             logger.LogInformation(
