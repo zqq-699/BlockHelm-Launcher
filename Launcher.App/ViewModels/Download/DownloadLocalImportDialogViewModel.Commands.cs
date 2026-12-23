@@ -40,20 +40,54 @@ public sealed partial class DownloadLocalImportDialogViewModel
             DialogState,
             string.IsNullOrWhiteSpace(SelectedFileName) ? "<none>" : SelectedFileName);
 
+        var completion = TakePendingNameConfirmation();
         Close(resetDialogState: true);
+        completion?.TrySetResult(null);
     }
 
     [RelayCommand(CanExecute = nameof(CanConfirmImport))]
     private async Task ConfirmImportAsync()
     {
-        // 先识别格式再决定是否直接导入；未知格式需要用户显式确认，不能猜测并写入实例目录。
+        // 先识别格式再决定是否进入确认步骤；未知格式需要用户显式确认，不能猜测并写入实例目录。
         if (!CanConfirmImport())
             return;
 
         var importPath = SelectedFilePath;
         var importFileName = SelectedFileName;
+        if (DialogState is DownloadLocalImportDialogState.ConfirmImport)
+        {
+            var trimmedInstanceName = InstanceName.Trim();
+            if (!VersionDirectoryName.IsSafeDirectoryName(trimmedInstanceName))
+            {
+                ExecuteOnUiThread(() => IsInstanceNameInvalid = true);
+                return;
+            }
+
+            if (!await EnsureInstanceNameAvailableAsync(trimmedInstanceName))
+                return;
+
+            var completion = TakePendingNameConfirmation();
+            if (completion is not null)
+            {
+                logger.LogInformation(
+                    "Confirmed online modpack import name. SelectedFileName={SelectedFileName} InstanceName={InstanceName}",
+                    importFileName,
+                    trimmedInstanceName);
+                ExecuteOnUiThread(() => Close(resetDialogState: true));
+                completion.TrySetResult(trimmedInstanceName);
+                return;
+            }
+
+            logger.LogInformation(
+                "Confirmed local modpack import. SelectedFileName={SelectedFileName} InstanceName={InstanceName}",
+                importFileName,
+                trimmedInstanceName);
+            StartImportTask(importPath, importFileName, trimmedInstanceName);
+            return;
+        }
+
         logger.LogInformation(
-            "Confirmed local modpack import. SelectedFileName={SelectedFileName}",
+            "Recognizing selected local modpack for confirmation. SelectedFileName={SelectedFileName}",
             importFileName);
         IsImporting = true;
 
@@ -70,22 +104,7 @@ public sealed partial class DownloadLocalImportDialogViewModel
                 return;
             }
 
-            DownloadTaskItem createdTask = null!;
-            ExecuteOnUiThread(() =>
-            {
-                floatingMessageService.Show(Strings.Status_InstallPreparing);
-                createdTask = downloadTasksPage.BeginTask(Strings.Download_LocalImportTaskTitle, importFileName);
-                createdTask.Report(new LauncherProgress(InstallProgressStages.Preparing, Strings.Status_InstallPreparing, 0));
-                Close(resetDialogState: true);
-            });
-
-            var importTask = RunImportTaskAsync(
-                importPath,
-                importFileName,
-                createdTask,
-                downloadSourcePreference,
-                downloadSpeedLimitMbPerSecond);
-            downloadTasksPage.TrackBackgroundTask(importTask);
+            await ShowConfirmImportStateAsync(importPath, recognitionResult.PackageName, openDialog: false, source: "selection");
         }
         catch (Exception exception)
         {
@@ -102,5 +121,32 @@ public sealed partial class DownloadLocalImportDialogViewModel
                 ConfirmImportCommand.NotifyCanExecuteChanged();
             });
         }
+    }
+
+    private void StartImportTask(string importPath, string importFileName, string? preferredInstanceName)
+    {
+        if (!string.IsNullOrWhiteSpace(preferredInstanceName))
+            instanceNameTracker.AddPending(preferredInstanceName);
+
+        var displayName = string.IsNullOrWhiteSpace(preferredInstanceName)
+            ? importFileName
+            : preferredInstanceName;
+        DownloadTaskItem createdTask = null!;
+        ExecuteOnUiThread(() =>
+        {
+            floatingMessageService.Show(Strings.Status_InstallPreparing);
+            createdTask = downloadTasksPage.BeginTask(Strings.Download_LocalImportTaskTitle, displayName);
+            createdTask.Report(new LauncherProgress(InstallProgressStages.Preparing, Strings.Status_InstallPreparing, 0));
+            Close(resetDialogState: true);
+        });
+
+        var importTask = RunImportTaskAsync(
+            importPath,
+            importFileName,
+            preferredInstanceName,
+            createdTask,
+            downloadSourcePreference,
+            downloadSpeedLimitMbPerSecond);
+        downloadTasksPage.TrackBackgroundTask(importTask);
     }
 }

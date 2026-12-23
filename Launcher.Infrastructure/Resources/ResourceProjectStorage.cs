@@ -198,6 +198,17 @@ internal sealed class ResourceProjectStorage
     {
         ValidateInstanceDirectory(instance);
         var (target, installDirectory) = ValidateInstallDestination(version, instance, destinationPath);
+        if (version.Kind is ResourceProjectKind.World)
+        {
+            return await InstallWorldAsync(
+                    version,
+                    instance,
+                    progress,
+                    cancellationToken,
+                    ResolveWorldPreferredDirectoryName(target))
+                .ConfigureAwait(false);
+        }
+
         return await DownloadCoreAsync(version, target, installDirectory, expectedState, progress, cancellationToken).ConfigureAwait(false);
     }
 
@@ -393,12 +404,6 @@ internal sealed class ResourceProjectStorage
         GameInstance instance,
         string destinationPath)
     {
-        if (version.Kind is ResourceProjectKind.World)
-        {
-            throw new ResourceProjectDestinationConflictException(
-                destinationPath,
-                ResourceProjectDestinationConflictReason.OutsideInstanceContentDirectory);
-        }
         if (string.IsNullOrWhiteSpace(instance.InstanceDirectory)
             || string.IsNullOrWhiteSpace(destinationPath))
         {
@@ -850,7 +855,8 @@ internal sealed class ResourceProjectStorage
         ResourceProjectVersion version,
         GameInstance instance,
         IProgress<LauncherProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? preferredDirectoryName = null)
     {
         var tempDirectory = Path.Combine(Path.GetTempPath(), $"launcher-world-install-{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempDirectory);
@@ -863,7 +869,8 @@ internal sealed class ResourceProjectStorage
                     progress,
                     cancellationToken)
                 .ConfigureAwait(false);
-            var result = await localSaveService.ImportFromArchiveAsync(instance, archivePath, cancellationToken)
+            var result = await localSaveService
+                .ImportFromArchiveAsync(instance, archivePath, preferredDirectoryName, cancellationToken)
                 .ConfigureAwait(false);
             if (!result.IsSuccess || result.ImportedSave is null)
                 throw new InvalidOperationException($"Failed to import world archive. FailureReason={result.FailureReason}");
@@ -884,6 +891,14 @@ internal sealed class ResourceProjectStorage
                     tempDirectory);
             }
         }
+    }
+
+    private static string ResolveWorldPreferredDirectoryName(string targetPath)
+    {
+        var fileName = Path.GetFileName(targetPath);
+        return fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+            ? Path.GetFileNameWithoutExtension(fileName)
+            : fileName;
     }
 
     private static string ResolveFileName(ResourceProjectVersion version)

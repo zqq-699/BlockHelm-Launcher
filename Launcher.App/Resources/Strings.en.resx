@@ -1552,6 +1552,12 @@ Longer content wraps automatically.</value>
   <data name="Download_LocalImportNoFileSelected" xml:space="preserve">
     <value>No file selected</value>
   </data>
+  <data name="Download_LocalImportConfirmTitle" xml:space="preserve">
+    <value>Install Modpack</value>
+  </data>
+  <data name="Download_LocalImportConfirmButton" xml:space="preserve">
+    <value>Start Import</value>
+  </data>
   <data name="Download_LocalImportUnrecognizedMessage" xml:space="preserve">
     <value>The selected file could not be recognized. Choose a supported modpack file.</value>
   </data>

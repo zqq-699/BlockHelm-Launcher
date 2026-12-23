@@ -994,6 +994,8 @@ public static class Strings
     public static string Download_LocalImportDropZoneSubtitle => Get(nameof(Download_LocalImportDropZoneSubtitle));
     public static string Download_LocalImportSelectedFileLabel => Get(nameof(Download_LocalImportSelectedFileLabel));
     public static string Download_LocalImportNoFileSelected => Get(nameof(Download_LocalImportNoFileSelected));
+    public static string Download_LocalImportConfirmTitle => Get(nameof(Download_LocalImportConfirmTitle));
+    public static string Download_LocalImportConfirmButton => Get(nameof(Download_LocalImportConfirmButton));
     public static string Download_LocalImportUnrecognizedMessage => Get(nameof(Download_LocalImportUnrecognizedMessage));
     public static string Download_LocalImportSelectFileButton => Get(nameof(Download_LocalImportSelectFileButton));
     public static string Download_LocalImportTaskTitle => Get(nameof(Download_LocalImportTaskTitle));

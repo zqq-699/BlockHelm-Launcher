@@ -35,6 +35,7 @@ public sealed partial class DownloadLocalImportDialogViewModel
 private async Task RunImportTaskAsync(
         string importPath,
         string importFileName,
+        string? preferredInstanceName,
         DownloadTaskItem importTask,
         DownloadSourcePreference taskDownloadSourcePreference,
         int taskDownloadSpeedLimitMbPerSecond)
@@ -48,10 +49,13 @@ private async Task RunImportTaskAsync(
                 CreateProgressReporter(importTask),
                 importTask.CancellationToken,
                 taskDownloadSourcePreference,
-                taskDownloadSpeedLimitMbPerSecond);
+                taskDownloadSpeedLimitMbPerSecond,
+                preferredInstanceName: preferredInstanceName);
 
             if (result.IsSuccess && result.ImportedInstance is not null)
             {
+                instanceNameTracker.AddExisting(result.ImportedInstance.Name);
+                instanceNameTracker.AddExisting(result.ImportedInstance.VersionName);
                 if (result.HasManualDownloads)
                 {
                     importTask.Complete(string.Format(Strings.Status_ModpackImportedWithManualDownloadsFormat, result.ImportedInstance.Name));
@@ -79,6 +83,14 @@ private async Task RunImportTaskAsync(
                 "Unexpected local modpack import failure. SelectedFileName={SelectedFileName}",
                 importFileName);
             importTask.Fail(Strings.Status_ModpackImportFailed);
+        }
+        finally
+        {
+            if (!string.IsNullOrWhiteSpace(preferredInstanceName))
+            {
+                instanceNameTracker.RemovePending(preferredInstanceName);
+                NotifyNameAvailabilityChanged();
+            }
         }
     }
 

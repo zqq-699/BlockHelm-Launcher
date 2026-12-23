@@ -32,13 +32,17 @@ internal static class CurseForgeModpackFormatReader
         return FindManifest(archive) is not null;
     }
 
-    public static async Task ValidateAsync(ZipArchive archive, CancellationToken cancellationToken)
+    public static async Task<string> ValidateAsync(
+        ZipArchive archive,
+        string sourceArchivePath,
+        CancellationToken cancellationToken)
     {
-        _ = await ReadCoreAsync(
+        var prepared = await ReadCoreAsync(
             archive,
-            string.Empty,
+            sourceArchivePath,
             validateOverrides: false,
             cancellationToken).ConfigureAwait(false);
+        return prepared.PackageName;
     }
 
     public static Task<PreparedModpack> ReadAsync(

@@ -33,6 +33,7 @@ namespace Launcher.App.ViewModels.Download;
 public enum DownloadLocalImportDialogState
 {
     Selection,
+    ConfirmImport,
     Unrecognized
 }
 
@@ -49,7 +50,15 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
     private readonly IFloatingMessageService floatingMessageService;
     private readonly DownloadModpackManualDownloadsDialogViewModel modpackManualDownloadsDialog;
     private readonly IExistingFilePathValidator existingFilePathValidator;
+    private readonly IGameInstanceService? instanceService;
+    private readonly DownloadInstanceNameTracker instanceNameTracker;
+    private readonly IInstanceInstallNameAvailabilityService? instanceInstallNameAvailabilityService;
     private readonly ILogger<DownloadLocalImportDialogViewModel> logger;
+    private readonly SemaphoreSlim nameConfirmationGate = new(1, 1);
+    private TaskCompletionSource<string?>? pendingNameConfirmation;
+    private CancellationTokenSource? nameAvailabilityCancellation;
+    private string minecraftDirectory = string.Empty;
+    private string externallyUnavailableInstanceName = string.Empty;
     private DownloadSourcePreference downloadSourcePreference = LauncherDefaults.DefaultDownloadSourcePreference;
     private int downloadSpeedLimitMbPerSecond;
 
@@ -61,6 +70,18 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
 
     [ObservableProperty]
     private string selectedFileName = string.Empty;
+
+    [ObservableProperty]
+    private string instanceName = string.Empty;
+
+    [ObservableProperty]
+    private bool isInstanceNameInvalid;
+
+    [ObservableProperty]
+    private string instanceNameDuplicateMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool isCheckingInstanceNameAvailability;
 
     [ObservableProperty]
     private bool isDragOver;
@@ -80,6 +101,33 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
         DownloadModpackManualDownloadsDialogViewModel modpackManualDownloadsDialog,
         IExistingFilePathValidator existingFilePathValidator,
         ILogger<DownloadLocalImportDialogViewModel>? logger = null)
+        : this(
+            filePickerService,
+            modpackImportService,
+            downloadTasksPage,
+            uiDispatcher,
+            floatingMessageService,
+            modpackManualDownloadsDialog,
+            existingFilePathValidator,
+            logger,
+            instanceService: null,
+            instanceNameTracker: null,
+            instanceInstallNameAvailabilityService: null)
+    {
+    }
+
+    internal DownloadLocalImportDialogViewModel(
+        IFilePickerService filePickerService,
+        ILocalModpackImportService modpackImportService,
+        DownloadTasksPageViewModel downloadTasksPage,
+        IUiDispatcher uiDispatcher,
+        IFloatingMessageService floatingMessageService,
+        DownloadModpackManualDownloadsDialogViewModel modpackManualDownloadsDialog,
+        IExistingFilePathValidator existingFilePathValidator,
+        ILogger<DownloadLocalImportDialogViewModel>? logger,
+        IGameInstanceService? instanceService,
+        DownloadInstanceNameTracker? instanceNameTracker,
+        IInstanceInstallNameAvailabilityService? instanceInstallNameAvailabilityService)
     {
         this.filePickerService = filePickerService;
         this.modpackImportService = modpackImportService;
@@ -88,6 +136,9 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
         this.floatingMessageService = floatingMessageService;
         this.modpackManualDownloadsDialog = modpackManualDownloadsDialog;
         this.existingFilePathValidator = existingFilePathValidator;
+        this.instanceService = instanceService;
+        this.instanceNameTracker = instanceNameTracker ?? new DownloadInstanceNameTracker();
+        this.instanceInstallNameAvailabilityService = instanceInstallNameAvailabilityService;
         this.logger = logger ?? NullLogger<DownloadLocalImportDialogViewModel>.Instance;
     }
 
@@ -95,7 +146,11 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
 
     public bool HasSelectedFile => !string.IsNullOrWhiteSpace(SelectedFilePath);
 
+    public bool HasInstanceNameDuplicateMessage => !string.IsNullOrWhiteSpace(InstanceNameDuplicateMessage);
+
     public bool IsSelectionState => DialogState is DownloadLocalImportDialogState.Selection;
+
+    public bool IsConfirmImportState => DialogState is DownloadLocalImportDialogState.ConfirmImport;
 
     public bool IsUnrecognizedState => DialogState is DownloadLocalImportDialogState.Unrecognized;
 
@@ -111,11 +166,103 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
 
         Reset();
         SetSelectedFile(resolvedPath, "page-dragdrop");
-        await ConfirmImportCommand.ExecuteAsync(null);
-        if (DialogState is DownloadLocalImportDialogState.Unrecognized)
-            IsOpen = true;
+        var importFileName = SelectedFileName;
+        IsImporting = true;
 
-        return true;
+        try
+        {
+            var recognitionResult = await modpackImportService.RecognizeArchiveAsync(resolvedPath);
+            if (!recognitionResult.IsSuccess)
+            {
+                logger.LogInformation(
+                    "Dropped local import file was not recognized. SelectedFileName={SelectedFileName} FailureReason={FailureReason}",
+                    importFileName,
+                    recognitionResult.FailureReason);
+                ExecuteOnUiThread(() =>
+                {
+                    DialogState = DownloadLocalImportDialogState.Unrecognized;
+                    IsOpen = true;
+                });
+                return true;
+            }
+
+            await ShowConfirmImportStateAsync(resolvedPath, recognitionResult.PackageName, openDialog: true, source: "page-dragdrop");
+            return true;
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(
+                exception,
+                "Unexpected dropped local modpack recognition failure. SelectedFileName={SelectedFileName}",
+                importFileName);
+            ExecuteOnUiThread(() =>
+            {
+                DialogState = DownloadLocalImportDialogState.Unrecognized;
+                IsOpen = true;
+            });
+            return true;
+        }
+        finally
+        {
+            ExecuteOnUiThread(() =>
+            {
+                IsImporting = false;
+                ConfirmImportCommand.NotifyCanExecuteChanged();
+            });
+        }
+    }
+
+    public async Task<string?> RequestNameConfirmationAsync(
+        string sourceDisplayName,
+        string defaultPackageName,
+        CancellationToken cancellationToken = default)
+    {
+        // 资源中心安装新整合包前复用同一确认弹窗，让三条入口共享完全一致的命名与校验路径。
+        await nameConfirmationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var completion = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            var canOpen = false;
+            var sanitizedDefaultName = SanitizeDefaultInstanceName(defaultPackageName, sourceDisplayName);
+            await RefreshExistingInstanceNamesAsync(sanitizedDefaultName, cancellationToken).ConfigureAwait(false);
+            ExecuteOnUiThread(() =>
+            {
+                if (IsOpen && pendingNameConfirmation is null)
+                    return;
+
+                pendingNameConfirmation = completion;
+                ApplyConfirmImportState(sourceDisplayName, sanitizedDefaultName, openDialog: true);
+                canOpen = true;
+            });
+
+            if (!canOpen)
+            {
+                logger.LogInformation(
+                    "Skipped modpack name confirmation because local import dialog is already open. SourceDisplayName={SourceDisplayName}",
+                    sourceDisplayName);
+                return null;
+            }
+
+            logger.LogInformation(
+                "Opened modpack import name confirmation dialog. Source={Source} SourceDisplayName={SourceDisplayName} DefaultInstanceName={DefaultInstanceName}",
+                "resource-center",
+                sourceDisplayName,
+                sanitizedDefaultName);
+
+            return await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            ExecuteOnUiThread(() =>
+            {
+                if (!ReferenceEquals(pendingNameConfirmation, completion))
+                    return;
+
+                pendingNameConfirmation = null;
+                Close(resetDialogState: true);
+            });
+            nameConfirmationGate.Release();
+        }
     }
 
     public void Open()
@@ -127,8 +274,13 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
 
     public void Reset()
     {
+        CancelNameAvailabilityRequest();
         SelectedFilePath = string.Empty;
         SelectedFileName = string.Empty;
+        InstanceName = string.Empty;
+        IsInstanceNameInvalid = false;
+        externallyUnavailableInstanceName = string.Empty;
+        InstanceNameDuplicateMessage = string.Empty;
         IsDragOver = false;
         DialogState = DownloadLocalImportDialogState.Selection;
     }
@@ -180,5 +332,28 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
     public void ApplyDownloadSpeedLimit(int value)
     {
         downloadSpeedLimitMbPerSecond = Math.Max(value, 0);
+    }
+
+    public void ApplyMinecraftDirectory(string? directory)
+    {
+        var normalized = directory?.Trim() ?? string.Empty;
+        if (string.Equals(minecraftDirectory, normalized, StringComparison.Ordinal))
+            return;
+
+        minecraftDirectory = normalized;
+        if (DialogState is DownloadLocalImportDialogState.ConfirmImport)
+            RequestInstanceNameAvailabilityCheck();
+    }
+
+    public void NotifyNameAvailabilityChanged()
+    {
+        if (DialogState is DownloadLocalImportDialogState.ConfirmImport)
+        {
+            RefreshInstanceNameDuplicateMessage();
+            RequestInstanceNameAvailabilityCheck();
+            return;
+        }
+
+        RefreshConfirmImportCanExecute();
     }
 }

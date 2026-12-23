@@ -132,10 +132,13 @@ public partial class ResourcesModPageViewModel : ResourcesSectionViewModelBase, 
         Versions.TargetSelected += _ => CurrentStep = ResourcesModPageStep.ProjectVersions;
         Versions.InstallRequested += item => ObserveInstall(item);
         Install.ModpackImported += (_, instance) => ModpackImported?.Invoke(this, instance);
+        Install.ModpackNameConfirmationRequested += (_, args) => ModpackNameConfirmationRequested?.Invoke(this, args);
         Install.ModpackManualDownloadsRequested += (_, args) => ModpackManualDownloadsRequested?.Invoke(this, args);
     }
 
     public event EventHandler<GameInstance>? ModpackImported;
+
+    public event EventHandler<ResourcesModpackNameConfirmationRequestedEventArgs>? ModpackNameConfirmationRequested;
 
     public event EventHandler<ResourcesModpackManualDownloadsRequestedEventArgs>? ModpackManualDownloadsRequested;
 

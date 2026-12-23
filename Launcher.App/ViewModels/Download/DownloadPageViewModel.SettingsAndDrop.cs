@@ -43,6 +43,7 @@ public void PrimeFromSettings(LauncherSettings settings)
     public void ApplyMinecraftDirectory(string? minecraftDirectory)
     {
         InstanceOptions.ApplyMinecraftDirectory(minecraftDirectory);
+        LocalImportDialog.ApplyMinecraftDirectory(minecraftDirectory);
     }
 
     public void ApplyDownloadSourcePreference(DownloadSourcePreference preference)

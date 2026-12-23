@@ -1552,6 +1552,12 @@
   <data name="Download_LocalImportNoFileSelected" xml:space="preserve">
     <value>尚未選擇檔案</value>
   </data>
+  <data name="Download_LocalImportConfirmTitle" xml:space="preserve">
+    <value>安裝整合包</value>
+  </data>
+  <data name="Download_LocalImportConfirmButton" xml:space="preserve">
+    <value>開始匯入</value>
+  </data>
   <data name="Download_LocalImportUnrecognizedMessage" xml:space="preserve">
     <value>無法識別所選檔案，請選擇受支援的整合包檔案</value>
   </data>

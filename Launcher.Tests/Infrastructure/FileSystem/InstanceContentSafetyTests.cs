@@ -65,6 +65,28 @@ public sealed class InstanceContentSafetyTests : TestTempDirectory
     }
 
     [Fact]
+    public async Task SaveImportUsesPreferredDirectoryNameOverArchiveRootFolder()
+    {
+        var directory = Directory.CreateDirectory(Path.Combine(TempRoot, "instance")).FullName;
+        var archive = Path.Combine(TempRoot, "source.zip");
+        using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create))
+        {
+            using var writer = new StreamWriter(zip.CreateEntry("original-world/level.dat").Open());
+            writer.Write("world");
+        }
+
+        var result = await CreateServices().Saves.ImportFromArchiveAsync(
+            new GameInstance { InstanceDirectory = directory },
+            archive,
+            "RenamedWorld");
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.ImportedSave);
+        Assert.Equal("RenamedWorld", Path.GetFileName(result.ImportedSave!.FullPath));
+        Assert.True(File.Exists(Path.Combine(directory, "saves", "RenamedWorld", "level.dat")));
+    }
+
+    [Fact]
     public async Task ExportReturnsFileSystemErrorForReparsePointInstanceDirectory()
     {
         var externalTarget = Directory.CreateDirectory(Path.Combine(TempRoot, "external")).FullName;

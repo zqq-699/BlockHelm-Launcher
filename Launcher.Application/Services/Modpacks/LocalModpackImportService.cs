@@ -82,10 +82,11 @@ public sealed class LocalModpackImportService : ILocalModpackImportService
                 .RecognizeAsync(archivePath, cancellationToken)
                 .ConfigureAwait(false);
             logger.LogDebug(
-                "Modpack archive recognition completed. ArchivePath={ArchivePath} IsSuccess={IsSuccess} FailureReason={FailureReason}",
+                "Modpack archive recognition completed. ArchivePath={ArchivePath} IsSuccess={IsSuccess} FailureReason={FailureReason} PackageName={PackageName}",
                 archivePath,
                 result.IsSuccess,
-                result.FailureReason);
+                result.FailureReason,
+                result.PackageName ?? "<none>");
             return result;
         }
         catch (Exception exception)
@@ -107,7 +108,8 @@ public sealed class LocalModpackImportService : ILocalModpackImportService
         CancellationToken cancellationToken = default,
         DownloadSourcePreference downloadSourcePreference = LauncherDefaults.DefaultDownloadSourcePreference,
         int downloadSpeedLimitMbPerSecond = 0,
-        Func<StagedModpackInstance, Task>? prepareInstanceAsync = null)
+        Func<StagedModpackInstance, Task>? prepareInstanceAsync = null,
+        string? preferredInstanceName = null)
     {
         using var diagnosticOperation = DownloadDiagnostics.BeginOperation(logger, "ModpackImport");
         // 会话记录每个阶段已经取得的资源，使成功与任意失败点都能按实际进度执行对应清理。
@@ -117,7 +119,7 @@ public sealed class LocalModpackImportService : ILocalModpackImportService
 
         try
         {
-            await PrepareAndStageAsync(session, archivePath, cancellationToken).ConfigureAwait(false);
+            await PrepareAndStageAsync(session, archivePath, preferredInstanceName, cancellationToken).ConfigureAwait(false);
             var manualDownloads = await InstallGameAndContentAsync(
                     session,
                     downloadSourcePreference,
@@ -190,6 +192,7 @@ public sealed class LocalModpackImportService : ILocalModpackImportService
     private async Task PrepareAndStageAsync(
         ModpackImportSession session,
         string archivePath,
+        string? preferredInstanceNameOverride,
         CancellationToken cancellationToken)
     {
         var prepareStopwatch = Stopwatch.StartNew();
@@ -198,7 +201,10 @@ public sealed class LocalModpackImportService : ILocalModpackImportService
         session.PreparedModpack = await modpackPackageService
             .PrepareAsync(archivePath, cancellationToken, session.Progress)
             .ConfigureAwait(false);
-        var preferredInstanceName = NormalizePreferredInstanceName(session.PreparedModpack.PackageName);
+        var requestedInstanceName = string.IsNullOrWhiteSpace(preferredInstanceNameOverride)
+            ? session.PreparedModpack.PackageName
+            : preferredInstanceNameOverride;
+        var preferredInstanceName = NormalizePreferredInstanceName(requestedInstanceName);
 
         logger.LogInformation(
             "Modpack archive prepared. ArchivePath={ArchivePath} ModpackName={ModpackName} MinecraftVersion={MinecraftVersion} Loader={Loader} LoaderVersion={LoaderVersion} DeclaredFileCount={DeclaredFileCount} HasOverrides={HasOverrides} PreferredInstanceName={PreferredInstanceName} DurationMs={DurationMs}",

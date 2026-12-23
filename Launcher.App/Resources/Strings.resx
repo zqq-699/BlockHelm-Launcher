@@ -538,6 +538,8 @@
   <data name="Download_LocalImportDropZoneSubtitle" xml:space="preserve"><value>也可以使用左下角的“选择文件”按钮。</value></data>
   <data name="Download_LocalImportSelectedFileLabel" xml:space="preserve"><value>已选文件</value></data>
   <data name="Download_LocalImportNoFileSelected" xml:space="preserve"><value>尚未选择文件</value></data>
+  <data name="Download_LocalImportConfirmTitle" xml:space="preserve"><value>安装整合包</value></data>
+  <data name="Download_LocalImportConfirmButton" xml:space="preserve"><value>开始导入</value></data>
   <data name="Download_LocalImportUnrecognizedMessage" xml:space="preserve"><value>无法识别所选文件，请选择受支持的整合包文件</value></data>
   <data name="Download_LocalImportSelectFileButton" xml:space="preserve"><value>选择文件</value></data>
   <data name="Download_LocalImportTaskTitle" xml:space="preserve"><value>整合包导入</value></data>

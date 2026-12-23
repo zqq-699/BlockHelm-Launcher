@@ -102,6 +102,7 @@ public sealed class LauncherSessionCoordinator : IDisposable
         this.homePage = homePage;
         downloadPage.InstanceInstalled += DownloadPage_InstanceInstalled;
         resourcesPage.ModpackImported += DownloadPage_InstanceInstalled;
+        resourcesPage.ModpackNameConfirmationRequested += ResourcesPage_ModpackNameConfirmationRequested;
         resourcesPage.ModpackManualDownloadsRequested += ResourcesPage_ModpackManualDownloadsRequested;
         gameManagement.PropertyChanged += GameManagement_PropertyChanged;
         gameSettingsPage.LaunchInstanceRequested += GameSettingsPage_LaunchInstanceRequested;
@@ -238,6 +239,7 @@ public sealed class LauncherSessionCoordinator : IDisposable
         // 协调器通常与主窗口同寿命，但仍显式退订，防止窗口重建后旧实例继续响应页面事件。
         downloadPage.InstanceInstalled -= DownloadPage_InstanceInstalled;
         resourcesPage.ModpackImported -= DownloadPage_InstanceInstalled;
+        resourcesPage.ModpackNameConfirmationRequested -= ResourcesPage_ModpackNameConfirmationRequested;
         resourcesPage.ModpackManualDownloadsRequested -= ResourcesPage_ModpackManualDownloadsRequested;
         gameManagement.PropertyChanged -= GameManagement_PropertyChanged;
         gameSettingsPage.LaunchInstanceRequested -= GameSettingsPage_LaunchInstanceRequested;
@@ -316,6 +318,16 @@ public sealed class LauncherSessionCoordinator : IDisposable
 
         stateSyncService.AcknowledgeLocalStateChange();
         SynchronizeVisibleInstanceProjection();
+    }
+
+    private void ResourcesPage_ModpackNameConfirmationRequested(
+        object? sender,
+        ResourcesModpackNameConfirmationRequestedEventArgs args)
+    {
+        args.ConfirmationTask = downloadPage.LocalImportDialog.RequestNameConfirmationAsync(
+            args.SourceDisplayName,
+            args.DefaultInstanceName,
+            args.CancellationToken);
     }
 
     private void ResourcesPage_ModpackManualDownloadsRequested(

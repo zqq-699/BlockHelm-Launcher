@@ -87,6 +87,8 @@ public sealed partial class ResourcesProjectInstallViewModel : ObservableObject
 
     public event EventHandler<GameInstance>? ModpackImported;
 
+    public event EventHandler<ResourcesModpackNameConfirmationRequestedEventArgs>? ModpackNameConfirmationRequested;
+
     public event EventHandler<ResourcesModpackManualDownloadsRequestedEventArgs>? ModpackManualDownloadsRequested;
 
     public ObservableCollection<ResourcesModDependencyRequirementItemViewModel> RequiredDependencyDialogItems { get; } = [];

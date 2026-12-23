@@ -177,6 +177,7 @@ public sealed partial class ResourcesPageViewModel : ObservableObject
         ModpacksPage.PropertyChanged += OnlineProjectPage_PropertyChanged;
         SubscribeOnlinePageChildren(ModpacksPage);
         ModpacksPage.ModpackImported += (_, instance) => ModpackImported?.Invoke(this, instance);
+        ModpacksPage.ModpackNameConfirmationRequested += (_, args) => ModpackNameConfirmationRequested?.Invoke(this, args);
         ModpacksPage.ModpackManualDownloadsRequested += (_, args) => ModpackManualDownloadsRequested?.Invoke(this, args);
 
         SelectSection(Sections[0], logSelection: false);
@@ -268,6 +269,8 @@ public sealed partial class ResourcesPageViewModel : ObservableObject
     public ResourcesModpacksPageViewModel ModpacksPage { get; }
 
     public event EventHandler<GameInstance>? ModpackImported;
+
+    public event EventHandler<ResourcesModpackNameConfirmationRequestedEventArgs>? ModpackNameConfirmationRequested;
 
     public event EventHandler<ResourcesModpackManualDownloadsRequestedEventArgs>? ModpackManualDownloadsRequested;
 

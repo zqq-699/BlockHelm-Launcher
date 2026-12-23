@@ -36,7 +36,8 @@ public sealed record ResourceProjectInstallationRequest(
     GameInstance? Instance = null,
     ResourceProject? Project = null,
     string? DestinationPath = null,
-    ResourceProjectDestinationState? ExpectedDestinationState = null);
+    ResourceProjectDestinationState? ExpectedDestinationState = null,
+    string? PreferredInstanceName = null);
 
 public sealed record ResourceProjectInstallationPreparationResult(
     bool TargetExists,

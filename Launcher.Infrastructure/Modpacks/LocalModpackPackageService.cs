@@ -231,8 +231,10 @@ public sealed class LocalModpackPackageService : IModpackPackageService
     {
         using var stream = File.OpenRead(archivePath);
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: false);
-        await ModrinthModpackFormatReader.ValidateAsync(archive, cancellationToken).ConfigureAwait(false);
-        return ModpackRecognitionResult.Success();
+        var packageName = await ModrinthModpackFormatReader
+            .ValidateAsync(archive, archivePath, cancellationToken)
+            .ConfigureAwait(false);
+        return ModpackRecognitionResult.Success(packageName);
     }
 
     private async Task<ModpackRecognitionResult> RecognizeZipAsync(
@@ -243,19 +245,24 @@ public sealed class LocalModpackPackageService : IModpackPackageService
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: false);
         if (CurseForgeModpackFormatReader.HasManifest(archive))
         {
-            await CurseForgeModpackFormatReader.ValidateAsync(archive, cancellationToken).ConfigureAwait(false);
-            return ModpackRecognitionResult.Success();
+            var packageName = await CurseForgeModpackFormatReader
+                .ValidateAsync(archive, archivePath, cancellationToken)
+                .ConfigureAwait(false);
+            return ModpackRecognitionResult.Success(packageName);
         }
         if (ModrinthModpackFormatReader.HasManifest(archive))
         {
-            await ModrinthModpackFormatReader.ValidateAsync(archive, cancellationToken).ConfigureAwait(false);
-            return ModpackRecognitionResult.Success();
+            var packageName = await ModrinthModpackFormatReader
+                .ValidateAsync(archive, archivePath, cancellationToken)
+                .ConfigureAwait(false);
+            return ModpackRecognitionResult.Success(packageName);
         }
         var embedded = FindEmbeddedModrinthEntries(archive);
         if (embedded.Count == 1)
         {
-            await ValidateEmbeddedModrinthAsync(embedded[0], cancellationToken).ConfigureAwait(false);
-            return ModpackRecognitionResult.Success();
+            var packageName = await ValidateEmbeddedModrinthAsync(embedded[0], archivePath, cancellationToken)
+                .ConfigureAwait(false);
+            return ModpackRecognitionResult.Success(packageName);
         }
         if (embedded.Count > 1)
             throw MultipleEmbeddedModrinthArchives();
@@ -346,8 +353,9 @@ public sealed class LocalModpackPackageService : IModpackPackageService
             cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task ValidateEmbeddedModrinthAsync(
+    private static async Task<string> ValidateEmbeddedModrinthAsync(
         ZipArchiveEntry entry,
+        string sourceArchivePath,
         CancellationToken cancellationToken)
     {
         await using var stream = await ModpackArchiveUtility.CopyZipEntryToMemoryAsync(
@@ -355,7 +363,9 @@ public sealed class LocalModpackPackageService : IModpackPackageService
             ModpackArchiveUtility.MaxEmbeddedModpackBytes,
             cancellationToken).ConfigureAwait(false);
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: false);
-        await ModrinthModpackFormatReader.ValidateAsync(archive, cancellationToken).ConfigureAwait(false);
+        return await ModrinthModpackFormatReader
+            .ValidateAsync(archive, sourceArchivePath, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private string WriteManualDownloadsFile(

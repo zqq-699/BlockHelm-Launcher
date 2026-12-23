@@ -439,7 +439,8 @@ public sealed class ResourceProjectInstallationServiceTests
             CancellationToken cancellationToken = default,
             DownloadSourcePreference downloadSourcePreference = LauncherDefaults.DefaultDownloadSourcePreference,
             int downloadSpeedLimitMbPerSecond = 0,
-            Func<StagedModpackInstance, Task>? prepareInstanceAsync = null)
+            Func<StagedModpackInstance, Task>? prepareInstanceAsync = null,
+            string? preferredInstanceName = null)
         {
             if (exception is not null)
                 throw exception;
@@ -462,7 +463,8 @@ public sealed class ResourceProjectInstallationServiceTests
             CancellationToken cancellationToken = default,
             DownloadSourcePreference downloadSourcePreference = LauncherDefaults.DefaultDownloadSourcePreference,
             int downloadSpeedLimitMbPerSecond = 0,
-            Func<StagedModpackInstance, Task>? prepareInstanceAsync = null)
+            Func<StagedModpackInstance, Task>? prepareInstanceAsync = null,
+            string? preferredInstanceName = null)
         {
             var id = await File.ReadAllTextAsync(archivePath, cancellationToken);
             var instanceDirectory = Path.Combine(root, $"instance-{id}");
@@ -488,7 +490,8 @@ public sealed class ResourceProjectInstallationServiceTests
         public async Task<ModpackImportResult> ImportFromArchiveAsync(string archivePath, IProgress<LauncherProgress>? progress,
             CancellationToken cancellationToken = default,
             DownloadSourcePreference downloadSourcePreference = LauncherDefaults.DefaultDownloadSourcePreference,
-            int downloadSpeedLimitMbPerSecond = 0, Func<StagedModpackInstance, Task>? prepareInstanceAsync = null)
+            int downloadSpeedLimitMbPerSecond = 0, Func<StagedModpackInstance, Task>? prepareInstanceAsync = null,
+            string? preferredInstanceName = null)
         {
             var pending = Path.Combine(root, "pending");
             var final = Path.Combine(root, "final");

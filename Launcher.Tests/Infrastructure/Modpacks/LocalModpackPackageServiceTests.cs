@@ -43,6 +43,30 @@ public sealed class LocalModpackPackageServiceTests : TestTempDirectory
         Assert.Equal("Demo", prepared.PackageName);
     }
 
+    [Theory]
+    [InlineData("pack.mrpack", "modrinth.index.json", true, "My Modpack")]
+    [InlineData("fallback-pack.mrpack", "modrinth.index.json", true, "fallback-pack")]
+    [InlineData("pack.zip", "manifest.json", false, "My CF Pack")]
+    [InlineData("fallback-cf.zip", "manifest.json", false, "fallback-cf")]
+    public async Task RecognizeReturnsManifestPackageNameOrArchiveStem(
+        string archiveFileName,
+        string manifestName,
+        bool isModrinth,
+        string expectedName)
+    {
+        var usesFallback = expectedName.StartsWith("fallback-", StringComparison.Ordinal);
+        var manifestNameJson = usesFallback ? "\"\"" : $"\"{expectedName}\"";
+        var path = Path.Combine(TempRoot, archiveFileName);
+        CreateArchive(path, archive => AddEntry(archive, manifestName, isModrinth
+            ? $$"""{"name":{{manifestNameJson}},"dependencies":{"minecraft":"1.20.1","fabric-loader":"0.16.10"},"files":[]}"""
+            : $$"""{"name":{{manifestNameJson}},"minecraft":{"version":"1.20.4","modLoaders":[{"id":"neoforge-20.4.237","primary":true}]},"files":[]}"""));
+
+        var result = await CreateService().RecognizeAsync(path);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(expectedName, result.PackageName);
+    }
+
     [Fact]
     public async Task PrepareRejectsPathTraversal()
     {

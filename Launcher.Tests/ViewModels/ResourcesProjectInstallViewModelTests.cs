@@ -80,6 +80,41 @@ public sealed class ResourcesProjectInstallViewModelTests
         Assert.Equal(DownloadTaskState.Failed, tasks.Tasks.Single(task => task.Title == "Version second").State);
     }
 
+    [Fact]
+    public async Task NewModpackInstallRequestsNameConfirmationAndForwardsConfirmedNameOrCancels()
+    {
+        var installation = new RecordingInstallationService();
+        var tasks = new DownloadTasksPageViewModel(TimeSpan.FromMinutes(1));
+        var viewModel = CreateViewModel(installation, tasks, _ => { });
+        var target = ResourcesModInstallTargetItemViewModel.CreateNewInstanceInstall("new instance");
+        var project = new ResourcesModProjectItemViewModel(new ResourceProject
+        {
+            Kind = ResourceProjectKind.Modpack,
+            Source = ResourceProjectSource.Modrinth,
+            ProjectId = "pack-id",
+            Title = "Original Online Pack",
+            LocalizedTitle = "中文整合包"
+        });
+        string? capturedDefaultName = null;
+        string? nextResult = null;
+        viewModel.ModpackNameConfirmationRequested += (_, args) =>
+        {
+            capturedDefaultName = args.DefaultInstanceName;
+            args.ConfirmationTask = Task.FromResult(nextResult);
+        };
+
+        await viewModel.InstallAsync(CreateVersionItem(ResourceProjectKind.Modpack, "v1"), target, project);
+        Assert.Equal("Original Online Pack", capturedDefaultName);
+        Assert.Empty(installation.ExecutedRequests);
+        Assert.Empty(tasks.Tasks);
+
+        nextResult = "Edited Online Pack";
+        await viewModel.InstallAsync(CreateVersionItem(ResourceProjectKind.Modpack, "v1"), target, project);
+        var request = Assert.Single(installation.ExecutedRequests);
+        Assert.Equal("Edited Online Pack", request.PreferredInstanceName);
+        Assert.Equal("Edited Online Pack", Assert.Single(tasks.Tasks).Subtitle);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -331,10 +366,7 @@ public sealed class ResourcesProjectInstallViewModelTests
 
         Assert.Equal(kind, installation.EnsuredKind);
         Assert.Same(instance, installation.EnsuredInstance);
-        if (kind is ResourceProjectKind.World)
-            Assert.Null(picker.LastInitialDirectory);
-        else
-            Assert.Equal(ensuredDirectory, picker.LastInitialDirectory);
+        Assert.Equal(ensuredDirectory, picker.LastInitialDirectory);
         Assert.Single(installation.ExecutedRequests);
     }
 

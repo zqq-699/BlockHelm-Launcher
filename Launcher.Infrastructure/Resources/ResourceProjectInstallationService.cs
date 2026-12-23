@@ -264,7 +264,8 @@ public sealed class ResourceProjectInstallationService : IResourceProjectInstall
                 {
                     TryApplyResourceProjectIcon(preparedIconPath, staged);
                     return Task.CompletedTask;
-                }).ConfigureAwait(false);
+                },
+                preferredInstanceName: request.PreferredInstanceName).ConfigureAwait(false);
             return new ResourceProjectInstallationResult(archivePath, result);
         }
         finally

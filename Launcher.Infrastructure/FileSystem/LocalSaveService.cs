@@ -70,6 +70,13 @@ public sealed class LocalSaveService : ILocalSaveService
     public Task<LocalSaveImportResult> ImportFromArchiveAsync(
         GameInstance instance,
         string archivePath,
+        CancellationToken cancellationToken = default) =>
+        ImportFromArchiveAsync(instance, archivePath, preferredDirectoryName: null, cancellationToken);
+
+    public Task<LocalSaveImportResult> ImportFromArchiveAsync(
+        GameInstance instance,
+        string archivePath,
+        string? preferredDirectoryName,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(instance);
@@ -88,7 +95,8 @@ public sealed class LocalSaveService : ILocalSaveService
                     savesDirectory,
                     archivePath,
                     ToLocalSave,
-                    cancellationToken);
+                    cancellationToken,
+                    preferredDirectoryName);
             },
             cancellationToken);
     }

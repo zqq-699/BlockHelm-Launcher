@@ -115,6 +115,7 @@ private void VersionList_VersionSelected(DownloadMinecraftVersionItem version)
     private void InstallState_NameAvailabilityChanged()
     {
         InstanceOptions.NotifyNameAvailabilityChanged();
+        LocalImportDialog.NotifyNameAvailabilityChanged();
     }
 
     private void InstallState_InstanceInstalled(object? sender, GameInstance instance)

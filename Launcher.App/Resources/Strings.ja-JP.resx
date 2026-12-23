@@ -1552,6 +1552,12 @@
   <data name="Download_LocalImportNoFileSelected" xml:space="preserve">
     <value>ファイルがまだ選択されていません</value>
   </data>
+  <data name="Download_LocalImportConfirmTitle" xml:space="preserve">
+    <value>Modパックをインストール</value>
+  </data>
+  <data name="Download_LocalImportConfirmButton" xml:space="preserve">
+    <value>インポート開始</value>
+  </data>
   <data name="Download_LocalImportUnrecognizedMessage" xml:space="preserve">
     <value>選択したファイルを識別できません。対応している Modパックファイルを選択してください</value>
   </data>

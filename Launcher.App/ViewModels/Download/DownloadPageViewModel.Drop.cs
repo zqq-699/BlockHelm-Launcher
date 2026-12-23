@@ -102,7 +102,8 @@ private bool CanHandleLocalImportDropCore(IReadOnlyList<string> paths)
             CancellationToken cancellationToken = default,
             DownloadSourcePreference downloadSourcePreference = LauncherDefaults.DefaultDownloadSourcePreference,
             int downloadSpeedLimitMbPerSecond = 0,
-            Func<StagedModpackInstance, Task>? prepareInstanceAsync = null)
+            Func<StagedModpackInstance, Task>? prepareInstanceAsync = null,
+            string? preferredInstanceName = null)
         {
             return Task.FromResult(ModpackImportResult.Failure(ModpackImportFailureReason.UnsupportedArchive));
         }

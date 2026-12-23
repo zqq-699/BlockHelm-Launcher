@@ -133,7 +133,10 @@ public sealed partial class DownloadPageViewModel : ObservableObject, IDisposabl
             floatingMessageService,
             ModpackManualDownloadsDialog,
             existingFilePathValidator,
-            localImportLogger);
+            localImportLogger,
+            instanceService,
+            instanceNameTracker,
+            instanceInstallNameAvailabilityService);
 
         VersionList.VersionSelected += VersionList_VersionSelected;
         VersionList.LocalImportRequested += VersionList_LocalImportRequested;

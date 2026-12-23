@@ -28,6 +28,12 @@ public interface ILocalSaveService
         GameInstance instance,
         string archivePath,
         CancellationToken cancellationToken = default);
+    Task<LocalSaveImportResult> ImportFromArchiveAsync(
+        GameInstance instance,
+        string archivePath,
+        string? preferredDirectoryName,
+        CancellationToken cancellationToken = default) =>
+        ImportFromArchiveAsync(instance, archivePath, cancellationToken);
     Task DeleteAsync(LocalSave save, CancellationToken cancellationToken = default);
     Task DeleteAsync(IEnumerable<LocalSave> saves, CancellationToken cancellationToken = default);
 }

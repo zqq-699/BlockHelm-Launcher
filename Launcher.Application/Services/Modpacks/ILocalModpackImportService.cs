@@ -33,5 +33,6 @@ public interface ILocalModpackImportService
         CancellationToken cancellationToken = default,
         DownloadSourcePreference downloadSourcePreference = LauncherDefaults.DefaultDownloadSourcePreference,
         int downloadSpeedLimitMbPerSecond = 0,
-        Func<StagedModpackInstance, Task>? prepareInstanceAsync = null);
+        Func<StagedModpackInstance, Task>? prepareInstanceAsync = null,
+        string? preferredInstanceName = null);
 }

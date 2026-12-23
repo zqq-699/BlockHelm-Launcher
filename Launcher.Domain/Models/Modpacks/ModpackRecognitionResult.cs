@@ -33,23 +33,27 @@ public sealed class ModpackRecognitionResult
 {
     private ModpackRecognitionResult(
         bool isSuccess,
-        ModpackRecognitionFailureReason failureReason)
+        ModpackRecognitionFailureReason failureReason,
+        string? packageName)
     {
         IsSuccess = isSuccess;
         FailureReason = failureReason;
+        PackageName = packageName;
     }
 
     public bool IsSuccess { get; }
 
     public ModpackRecognitionFailureReason FailureReason { get; }
 
-    public static ModpackRecognitionResult Success()
+    public string? PackageName { get; }
+
+    public static ModpackRecognitionResult Success(string? packageName = null)
     {
-        return new ModpackRecognitionResult(true, ModpackRecognitionFailureReason.None);
+        return new ModpackRecognitionResult(true, ModpackRecognitionFailureReason.None, packageName);
     }
 
     public static ModpackRecognitionResult Failure(ModpackRecognitionFailureReason failureReason)
     {
-        return new ModpackRecognitionResult(false, failureReason);
+        return new ModpackRecognitionResult(false, failureReason, null);
     }
 }

@@ -245,6 +245,18 @@ internal async Task InstallAsync(
 
     private async Task InstallModpackAsNewInstanceAsync(InstallOperationContext context)
     {
+        var confirmationArgs = new ResourcesModpackNameConfirmationRequestedEventArgs(
+            ResolveFileName(context.Item),
+            ResolveDefaultModpackInstanceName(context));
+        ModpackNameConfirmationRequested?.Invoke(this, confirmationArgs);
+        string? confirmedInstanceName = null;
+        if (confirmationArgs.ConfirmationTask is not null)
+        {
+            confirmedInstanceName = await confirmationArgs.ConfirmationTask.ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(confirmedInstanceName))
+                return;
+        }
+
         // 整合包导入拥有独立的安装、清理和手动下载结果，本层只映射页面事件与反馈。
         if (!TryBeginInstall(
                 context,
@@ -254,7 +266,7 @@ internal async Task InstallAsync(
             ReportDuplicateInstall(context);
             return;
         }
-        BeginSession(context, context.Target.Title);
+        BeginSession(context, confirmedInstanceName ?? context.Target.Title);
         floatingMessageService?.Show(Strings.Status_InstallStartingDownload);
         reportStatus(Strings.Status_InstallPreparing);
         context.Session!.BeginModpackImport(installAsGame: true);
@@ -262,7 +274,8 @@ internal async Task InstallAsync(
             new ResourceProjectInstallationRequest(
                 context.Item.Version,
                 ResourceProjectInstallationTargetKind.NewModpackInstance,
-                Project: context.Project?.Project),
+                Project: context.Project?.Project,
+                PreferredInstanceName: confirmedInstanceName),
             context.Session!.Progress,
             context.Session.CancellationToken).ConfigureAwait(false)).ModpackImportResult
             ?? ModpackImportResult.Failure(ModpackImportFailureReason.UnexpectedError);
@@ -274,6 +287,17 @@ internal async Task InstallAsync(
             return;
         }
         PresentFailure(context, MapModpackImportFailureMessage(result.FailureReason));
+    }
+
+    private static string ResolveDefaultModpackInstanceName(InstallOperationContext context)
+    {
+        if (!string.IsNullOrWhiteSpace(context.Project?.Project.Title))
+            return context.Project.Project.Title;
+
+        if (!string.IsNullOrWhiteSpace(context.Item.Title))
+            return context.Item.Title;
+
+        return Path.GetFileNameWithoutExtension(ResolveFileName(context.Item));
     }
 
     private async Task InstallModpackAsServerAsync(InstallOperationContext context)
@@ -338,22 +362,18 @@ internal async Task InstallAsync(
         }
         var installDirectory = await installationService!
             .EnsureInstanceContentDirectoryAsync(options.Kind, instance);
-        string? destinationPath = null;
-        if (options.Kind is not ResourceProjectKind.World)
+        var destinationPath = filePickerService?.PickResourceProjectDestination(
+            options.DownloadDirectoryPickerTitle,
+            ResolveFileName(context.Item),
+            installDirectory);
+        if (string.IsNullOrWhiteSpace(destinationPath))
+            return;
+        destinationPath = NormalizeTargetPath(destinationPath);
+        if (!IsDirectChildPath(destinationPath, installDirectory))
         {
-            destinationPath = filePickerService?.PickResourceProjectDestination(
-                options.DownloadDirectoryPickerTitle,
-                ResolveFileName(context.Item),
-                installDirectory);
-            if (string.IsNullOrWhiteSpace(destinationPath))
-                return;
-            destinationPath = NormalizeTargetPath(destinationPath);
-            if (!IsDirectChildPath(destinationPath, installDirectory))
-            {
-                floatingMessageService?.Show(Strings.Status_ResourceProjectInstanceDestinationInvalid);
-                reportStatus(Strings.Status_ResourceProjectInstanceDestinationInvalid);
-                return;
-            }
+            floatingMessageService?.Show(Strings.Status_ResourceProjectInstanceDestinationInvalid);
+            reportStatus(Strings.Status_ResourceProjectInstanceDestinationInvalid);
+            return;
         }
         var instanceIdentity = string.IsNullOrWhiteSpace(instance.InstanceDirectory)
             ? NormalizeTargetPath(instance.InstanceDirectory)

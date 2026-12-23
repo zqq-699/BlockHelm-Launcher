@@ -62,7 +62,8 @@ internal sealed class LocalSaveArchiveImporter
         string savesDirectory,
         string archivePath,
         Func<string, LocalSave> createSave,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? preferredDirectoryName = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var normalizedArchivePath = Path.GetFullPath(archivePath);
@@ -96,7 +97,8 @@ internal sealed class LocalSaveArchiveImporter
                 savesDirectory,
                 normalizedArchivePath,
                 createSave,
-                cancellationToken);
+                cancellationToken,
+                preferredDirectoryName);
         }
         catch (OperationCanceledException)
         {
@@ -142,7 +144,8 @@ internal sealed class LocalSaveArchiveImporter
         string savesDirectory,
         string archivePath,
         Func<string, LocalSave> createSave,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? preferredDirectoryNameOverride)
     {
         var entries = ReadArchiveEntries(archivePath);
         if (entries.Length == 0)
@@ -166,7 +169,9 @@ internal sealed class LocalSaveArchiveImporter
         }
 
         Directory.CreateDirectory(savesDirectory);
-        var preferredDirectoryName = archiveRoot.Length == 0 ? RemoveAllExtensions(archivePath) : archiveRoot;
+        var preferredDirectoryName = !string.IsNullOrWhiteSpace(preferredDirectoryNameOverride)
+            ? preferredDirectoryNameOverride
+            : archiveRoot.Length == 0 ? RemoveAllExtensions(archivePath) : archiveRoot;
         var resolvedDirectoryName = ResolveUniqueDirectoryName(
             savesDirectory,
             SanitizeDirectoryName(preferredDirectoryName));
