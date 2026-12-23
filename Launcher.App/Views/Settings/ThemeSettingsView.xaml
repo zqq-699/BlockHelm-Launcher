@@ -217,8 +217,8 @@
                           animation:AnimatedCollapse.Duration="0:0:0.18">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="162" />
-                            <ColumnDefinition Width="56" />
+                            <ColumnDefinition Width="172" />
+                            <ColumnDefinition Width="48" />
                         </Grid.ColumnDefinitions>
 
                         <TextBlock Text="{x:Static res:Strings.Settings_BackgroundOpacityLabel}"
@@ -234,8 +234,10 @@
                                 Value="{Binding LauncherBackgroundOpacityPercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                 Style="{StaticResource LauncherSliderStyle}" />
                         <TextBlock Grid.Column="2"
-                                   Margin="12,0,0,0"
+                                   Margin="10,0,0,0"
+                                   HorizontalAlignment="Right"
                                    Text="{Binding LauncherBackgroundOpacityText}"
+                                   TextAlignment="Right"
                                    Style="{StaticResource ReadOnlyFieldTextStyle}"
                                    TextWrapping="NoWrap"
                                    VerticalAlignment="Center" />

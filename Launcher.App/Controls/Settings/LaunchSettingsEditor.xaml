@@ -128,7 +128,7 @@
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="180" />
+                    <ColumnDefinition Width="220" />
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Text="{x:Static res:Strings.GameSettings_LaunchSettingsModeLabel}"
@@ -237,7 +237,7 @@
                     <Grid Style="{StaticResource SettingsOptionRowStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="180" />
+                            <ColumnDefinition Width="220" />
                         </Grid.ColumnDefinitions>
 
                         <TextBlock Text="{x:Static res:Strings.Settings_MemoryModeLabel}"
@@ -252,33 +252,42 @@
                                                    Style="{StaticResource LauncherComboBoxStyle}" />
                     </Grid>
 
-                    <StackPanel Margin="0,0,0,14"
-                                animation:AnimatedCollapse.IsExpanded="{Binding IsMemorySliderVisible, ElementName=Root}">
-                        <TextBlock Text="{x:Static res:Strings.Settings_MaxMemoryLabel}"
-                                   Style="{StaticResource SettingsOptionTextStyle}"
-                                   Margin="0,0,0,10" />
+                    <Grid Margin="0,0,0,14"
+                          animation:AnimatedCollapse.IsExpanded="{Binding IsMemorySliderVisible, ElementName=Root}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                        </Grid.ColumnDefinitions>
 
-                        <Grid>
+                        <TextBlock Text="{x:Static res:Strings.Settings_MaxMemoryLabel}"
+                                   Style="{StaticResource SettingsOptionTextStyle}" />
+
+                        <Grid Grid.Column="1"
+                              Width="220"
+                              HorizontalAlignment="Left">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="72" />
+                                <ColumnDefinition Width="68" />
                             </Grid.ColumnDefinitions>
 
-                            <Slider Minimum="{Binding MemoryMinimumMb, ElementName=Root}"
+                            <Slider Grid.Column="0"
+                                    Minimum="{Binding MemoryMinimumMb, ElementName=Root}"
                                     Maximum="{Binding MemoryMaximumMb, ElementName=Root}"
                                     Value="{Binding MemoryMb, ElementName=Root, Mode=TwoWay}"
                                     IsEnabled="{Binding IsMemorySliderEnabled, ElementName=Root}"
                                     Style="{StaticResource LauncherSliderStyle}" />
 
                             <TextBlock Grid.Column="1"
-                                       Margin="12,0,0,0"
+                                       Margin="10,0,0,0"
+                                       HorizontalAlignment="Right"
                                        Text="{Binding MemoryValueText, ElementName=Root}"
                                        Foreground="{DynamicResource Brush.CFFFFFFF}"
                                        FontSize="13"
                                        VerticalAlignment="Center"
-                                       TextAlignment="Right" />
+                                       TextAlignment="Right"
+                                       TextWrapping="NoWrap" />
                         </Grid>
-                    </StackPanel>
+                    </Grid>
 
                     <Grid>
                         <Grid.ColumnDefinitions>

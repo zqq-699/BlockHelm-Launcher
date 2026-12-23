@@ -895,7 +895,7 @@
     <value>Java</value>
   </data>
   <data name="Settings_JavaSelectionLabel" xml:space="preserve">
-    <value>Java 選擇</value>
+    <value>Java 選擇模式</value>
   </data>
   <data name="Settings_JavaSelectionAuto" xml:space="preserve">
     <value>自動選擇</value>

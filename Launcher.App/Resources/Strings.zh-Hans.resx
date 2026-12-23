@@ -306,7 +306,7 @@
   <data name="Settings_MemorySizeGbFormat" xml:space="preserve"><value>{0:F1} GB</value></data>
   <data name="Settings_MemoryUnavailable" xml:space="preserve"><value>--</value></data>
   <data name="Settings_JavaSection" xml:space="preserve"><value>Java</value></data>
-  <data name="Settings_JavaSelectionLabel" xml:space="preserve"><value>Java 选择</value></data>
+  <data name="Settings_JavaSelectionLabel" xml:space="preserve"><value>Java 选择模式</value></data>
   <data name="Settings_JavaSelectionAuto" xml:space="preserve"><value>自动选择</value></data>
   <data name="Settings_JavaSelectionManual" xml:space="preserve"><value>手动选择</value></data>
   <data name="Settings_JavaListLabel" xml:space="preserve"><value>Java 列表</value></data>

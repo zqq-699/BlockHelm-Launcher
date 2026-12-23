@@ -55,17 +55,25 @@
                                                    Style="{StaticResource LauncherComboBoxStyle}" />
                     </Grid>
 
-                    <StackPanel Margin="0,18,0,0">
+                    <Grid Margin="0,18,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                        </Grid.ColumnDefinitions>
+
                         <TextBlock Text="{x:Static res:Strings.Settings_MaximumDownloadThreadsLabel}"
                                    Style="{StaticResource SettingsOptionTextStyle}" />
 
-                        <Grid Margin="0,10,0,0">
+                        <Grid Grid.Column="1"
+                              Width="220"
+                              HorizontalAlignment="Left">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="48" />
                             </Grid.ColumnDefinitions>
 
-                            <Slider Minimum="{Binding MinimumDownloadConcurrency}"
+                            <Slider Grid.Column="0"
+                                    Minimum="{Binding MinimumDownloadConcurrency}"
                                     Maximum="{Binding MaximumAllowedDownloadConcurrency}"
                                     TickFrequency="1"
                                     SmallChange="1"
@@ -75,14 +83,15 @@
                                     Style="{StaticResource LauncherSliderStyle}" />
 
                             <TextBlock Grid.Column="1"
-                                       MinWidth="32"
-                                       Margin="12,0,0,0"
+                                       Margin="10,0,0,0"
                                        HorizontalAlignment="Right"
                                        VerticalAlignment="Center"
                                        Text="{Binding MaximumDownloadConcurrency}"
+                                       TextAlignment="Right"
+                                       TextWrapping="NoWrap"
                                        Style="{StaticResource ReadOnlyFieldTextStyle}" />
                         </Grid>
-                    </StackPanel>
+                    </Grid>
 
                     <Grid Margin="0,18,0,0">
                         <Grid.ColumnDefinitions>
@@ -98,18 +107,20 @@
                               HorizontalAlignment="Left">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="48" />
                             </Grid.ColumnDefinitions>
 
                             <TextBox Grid.Column="0"
-                                     Margin="0,0,8,0"
                                      Text="{Binding DownloadSpeedLimitMbPerSecondText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                      Style="{StaticResource LauncherDialogTextBoxStyle}" />
 
                             <TextBlock Grid.Column="1"
-                                       Margin="0"
+                                       Margin="10,0,0,0"
+                                       HorizontalAlignment="Right"
                                        VerticalAlignment="Center"
                                        Text="{x:Static res:Strings.Settings_DownloadSpeedLimitUnit}"
+                                       TextAlignment="Right"
+                                       TextWrapping="NoWrap"
                                        Style="{StaticResource SettingsDescriptionTextStyle}" />
                         </Grid>
                     </Grid>

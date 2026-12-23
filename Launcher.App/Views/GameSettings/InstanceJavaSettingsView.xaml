@@ -66,7 +66,7 @@
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="180" />
+                                                    <ColumnDefinition Width="220" />
                                                 </Grid.ColumnDefinitions>
 
                                                 <TextBlock Text="{x:Static res:Strings.GameSettings_LaunchSettingsModeLabel}"
@@ -88,7 +88,7 @@
                                                     <Grid>
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="180" />
+                                                            <ColumnDefinition Width="220" />
                                                         </Grid.ColumnDefinitions>
 
                                                         <TextBlock Text="{x:Static res:Strings.Settings_JavaSelectionLabel}"
