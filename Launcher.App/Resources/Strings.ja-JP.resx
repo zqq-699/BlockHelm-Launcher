@@ -2550,8 +2550,23 @@
   <data name="GameSettings_LaunchAutoRepairOption" xml:space="preserve">
     <value>不足ファイルを自動補完</value>
   </data>
-  <data name="GameSettings_LaunchMinimizeLauncherOption" xml:space="preserve">
-    <value>起動後にランチャーを最小化</value>
+  <data name="GameSettings_AfterLaunchLauncherActionOption" xml:space="preserve">
+    <value>起動後のランチャーの動作</value>
+  </data>
+  <data name="GameSettings_AfterLaunchKeepOpenOption" xml:space="preserve">
+    <value>開いたままにする</value>
+  </data>
+  <data name="GameSettings_AfterLaunchMinimizeOption" xml:space="preserve">
+    <value>最小化</value>
+  </data>
+  <data name="GameSettings_AfterLaunchExitOption" xml:space="preserve">
+    <value>終了</value>
+  </data>
+  <data name="Dialog_AfterLaunchExitConfirmTitle" xml:space="preserve">
+    <value>確認</value>
+  </data>
+  <data name="Dialog_AfterLaunchExitConfirmMessage" xml:space="preserve">
+    <value>ゲームの起動後にランチャーを終了すると、実行中のクラッシュ検出と終了後コマンドは機能しません。変更してもよろしいですか？</value>
   </data>
   <data name="GameSettings_LaunchFullScreenOption" xml:space="preserve">
     <value>フルスクリーンで起動</value>

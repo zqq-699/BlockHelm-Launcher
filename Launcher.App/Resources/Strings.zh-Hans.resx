@@ -872,7 +872,12 @@
   <data name="GameSettings_LaunchSettingsModePerInstance" xml:space="preserve"><value>游戏单独设置</value></data>
   <data name="GameSettings_LaunchCheckFilesOption" xml:space="preserve"><value>启动前检查文件完整性</value></data>
   <data name="GameSettings_LaunchAutoRepairOption" xml:space="preserve"><value>缺失文件自动补全</value></data>
-  <data name="GameSettings_LaunchMinimizeLauncherOption" xml:space="preserve"><value>启动后最小化启动器</value></data>
+  <data name="GameSettings_AfterLaunchLauncherActionOption" xml:space="preserve"><value>启动后启动器行为</value></data>
+  <data name="GameSettings_AfterLaunchKeepOpenOption" xml:space="preserve"><value>保持开启</value></data>
+  <data name="GameSettings_AfterLaunchMinimizeOption" xml:space="preserve"><value>最小化</value></data>
+  <data name="GameSettings_AfterLaunchExitOption" xml:space="preserve"><value>退出</value></data>
+  <data name="Dialog_AfterLaunchExitConfirmTitle" xml:space="preserve"><value>提示</value></data>
+  <data name="Dialog_AfterLaunchExitConfirmMessage" xml:space="preserve"><value>选择在游戏启动后退出启动器，运行期崩溃检测和“退出后执行命令”将失效。确定要更改吗？</value></data>
   <data name="GameSettings_LaunchFullScreenOption" xml:space="preserve"><value>全屏启动</value></data>
   <data name="GameSettings_LaunchAutoJoinServerOption" xml:space="preserve"><value>启动后自动加入服务器</value></data>
   <data name="GameSettings_AdvancedLaunchSettingsSection" xml:space="preserve"><value>高级启动设置</value></data>

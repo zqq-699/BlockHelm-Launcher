@@ -268,7 +268,7 @@ internal sealed class FakeGameInstanceService : IGameInstanceService
             SelectedJavaExecutablePath = instance.SelectedJavaExecutablePath,
             CheckFilesBeforeLaunch = instance.CheckFilesBeforeLaunch,
             AutoRepairMissingFiles = instance.AutoRepairMissingFiles,
-            MinimizeLauncherAfterLaunch = instance.MinimizeLauncherAfterLaunch,
+            AfterLaunchLauncherAction = instance.AfterLaunchLauncherAction,
             LaunchFullScreen = instance.LaunchFullScreen,
             AutoJoinServerAddress = instance.AutoJoinServerAddress,
             CreatedAt = instance.CreatedAt,

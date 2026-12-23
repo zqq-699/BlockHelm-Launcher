@@ -67,8 +67,7 @@ public sealed partial class HomePageViewModel
             ObserveGameExit(session);
             ReportLaunchWarnings(session);
 
-            if (ShouldMinimizeLauncherAfterLaunch(launchInstance))
-                windowService.Minimize();
+            ApplyAfterLaunchLauncherAction(launchInstance);
         }
         catch (OperationCanceledException exception) when (launchCancellationTokenSource?.IsCancellationRequested == true)
         {

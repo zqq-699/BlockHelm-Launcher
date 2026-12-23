@@ -748,7 +748,12 @@ public static class Strings
     public static string GameSettings_LaunchSettingsModePerInstance => Get(nameof(GameSettings_LaunchSettingsModePerInstance));
     public static string GameSettings_LaunchCheckFilesOption => Get(nameof(GameSettings_LaunchCheckFilesOption));
     public static string GameSettings_LaunchAutoRepairOption => Get(nameof(GameSettings_LaunchAutoRepairOption));
-    public static string GameSettings_LaunchMinimizeLauncherOption => Get(nameof(GameSettings_LaunchMinimizeLauncherOption));
+    public static string GameSettings_AfterLaunchLauncherActionOption => Get(nameof(GameSettings_AfterLaunchLauncherActionOption));
+    public static string GameSettings_AfterLaunchKeepOpenOption => Get(nameof(GameSettings_AfterLaunchKeepOpenOption));
+    public static string GameSettings_AfterLaunchMinimizeOption => Get(nameof(GameSettings_AfterLaunchMinimizeOption));
+    public static string GameSettings_AfterLaunchExitOption => Get(nameof(GameSettings_AfterLaunchExitOption));
+    public static string Dialog_AfterLaunchExitConfirmTitle => Get(nameof(Dialog_AfterLaunchExitConfirmTitle));
+    public static string Dialog_AfterLaunchExitConfirmMessage => Get(nameof(Dialog_AfterLaunchExitConfirmMessage));
     public static string GameSettings_LaunchFullScreenOption => Get(nameof(GameSettings_LaunchFullScreenOption));
     public static string GameSettings_LaunchAutoJoinServerOption => Get(nameof(GameSettings_LaunchAutoJoinServerOption));
     public static string GameSettings_AdvancedLaunchSettingsSection => Get(nameof(GameSettings_AdvancedLaunchSettingsSection));

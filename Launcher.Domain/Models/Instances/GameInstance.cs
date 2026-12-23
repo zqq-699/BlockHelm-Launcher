@@ -46,7 +46,7 @@ public sealed class GameInstance
     public string? SelectedJavaExecutablePath { get; set; }
     public bool CheckFilesBeforeLaunch { get; set; } = true;
     public bool AutoRepairMissingFiles { get; set; } = true;
-    public bool MinimizeLauncherAfterLaunch { get; set; }
+    public AfterLaunchLauncherAction AfterLaunchLauncherAction { get; set; } = AfterLaunchLauncherAction.KeepOpen;
     public bool LaunchFullScreen { get; set; }
     public string AutoJoinServerAddress { get; set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

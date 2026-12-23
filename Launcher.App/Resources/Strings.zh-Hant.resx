@@ -2550,8 +2550,23 @@
   <data name="GameSettings_LaunchAutoRepairOption" xml:space="preserve">
     <value>缺少檔案自動補齊</value>
   </data>
-  <data name="GameSettings_LaunchMinimizeLauncherOption" xml:space="preserve">
-    <value>啟動後最小化啟動器</value>
+  <data name="GameSettings_AfterLaunchLauncherActionOption" xml:space="preserve">
+    <value>啟動後啟動器行為</value>
+  </data>
+  <data name="GameSettings_AfterLaunchKeepOpenOption" xml:space="preserve">
+    <value>保持開啟</value>
+  </data>
+  <data name="GameSettings_AfterLaunchMinimizeOption" xml:space="preserve">
+    <value>最小化</value>
+  </data>
+  <data name="GameSettings_AfterLaunchExitOption" xml:space="preserve">
+    <value>退出</value>
+  </data>
+  <data name="Dialog_AfterLaunchExitConfirmTitle" xml:space="preserve">
+    <value>提示</value>
+  </data>
+  <data name="Dialog_AfterLaunchExitConfirmMessage" xml:space="preserve">
+    <value>選擇在遊戲啟動後退出啟動器，執行期間崩潰偵測與「退出後執行命令」將失效。確定要更改嗎？</value>
   </data>
   <data name="GameSettings_LaunchFullScreenOption" xml:space="preserve">
     <value>全螢啟動</value>

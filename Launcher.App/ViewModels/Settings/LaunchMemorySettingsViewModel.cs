@@ -19,6 +19,7 @@
 
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Launcher.App.Resources;
 using Launcher.App.Utilities;
 using Launcher.Application.Services;
@@ -31,6 +32,8 @@ public sealed partial class LaunchMemorySettingsViewModel : SettingsSectionViewM
     private readonly ISystemMemoryService systemMemoryService;
     private bool synchronizingLaunchCheck;
     private int systemTotalMemoryMb;
+    private AfterLaunchLauncherActionOption? acceptedAfterLaunchActionOption;
+    private AfterLaunchLauncherActionOption? pendingAfterLaunchExitOption;
 
     internal LaunchMemorySettingsViewModel(
         SettingsPersistenceCoordinator persistence,
@@ -44,13 +47,25 @@ public sealed partial class LaunchMemorySettingsViewModel : SettingsSectionViewM
             new(MemorySettingsMode.Manual, Strings.Settings_MemoryModeManual)
         ];
         selectedMemoryModeOption = MemoryModeOptions[0];
+        AfterLaunchLauncherActionOptions =
+        [
+            new(AfterLaunchLauncherAction.KeepOpen, Strings.GameSettings_AfterLaunchKeepOpenOption),
+            new(AfterLaunchLauncherAction.Minimize, Strings.GameSettings_AfterLaunchMinimizeOption),
+            new(AfterLaunchLauncherAction.Exit, Strings.GameSettings_AfterLaunchExitOption)
+        ];
+        selectedAfterLaunchLauncherActionOption = AfterLaunchLauncherActionOptions[0];
+        acceptedAfterLaunchActionOption = selectedAfterLaunchLauncherActionOption;
     }
 
     public event EventHandler? LaunchDefaultsChanged;
 
     public ObservableCollection<SettingsMemoryModeOption> MemoryModeOptions { get; }
 
+    public ObservableCollection<AfterLaunchLauncherActionOption> AfterLaunchLauncherActionOptions { get; }
+
     [ObservableProperty] private SettingsMemoryModeOption? selectedMemoryModeOption;
+    [ObservableProperty] private AfterLaunchLauncherActionOption? selectedAfterLaunchLauncherActionOption;
+    [ObservableProperty] private bool isAfterLaunchExitConfirmationDialogOpen;
     [ObservableProperty] private double defaultMemoryMb = LauncherDefaults.DefaultMemoryMb;
     [ObservableProperty] private int memorySliderMinimumMb = MemoryAllocationCalculator.MinimumMemoryMb;
     [ObservableProperty] private int memorySliderMaximumMb = MemoryAllocationCalculator.FallbackMaximumMemoryMb;
@@ -61,7 +76,6 @@ public sealed partial class LaunchMemorySettingsViewModel : SettingsSectionViewM
     [ObservableProperty] private int automaticMemoryMb = LauncherDefaults.DefaultMemoryMb;
     [ObservableProperty] private bool defaultCheckFilesBeforeLaunch = true;
     [ObservableProperty] private bool defaultAutoRepairMissingFiles = true;
-    [ObservableProperty] private bool defaultMinimizeLauncherAfterLaunch;
     [ObservableProperty] private bool defaultLaunchFullScreen;
     [ObservableProperty] private string defaultAutoJoinServerAddress = string.Empty;
     [ObservableProperty] private string defaultPreLaunchCommand = string.Empty;
@@ -105,7 +119,11 @@ public sealed partial class LaunchMemorySettingsViewModel : SettingsSectionViewM
             DefaultMemoryMb = NormalizeMemoryValue(settings.DefaultMemoryMb);
             DefaultCheckFilesBeforeLaunch = settings.DefaultCheckFilesBeforeLaunch;
             DefaultAutoRepairMissingFiles = settings.DefaultAutoRepairMissingFiles;
-            DefaultMinimizeLauncherAfterLaunch = settings.DefaultMinimizeLauncherAfterLaunch;
+            SelectedAfterLaunchLauncherActionOption = AfterLaunchLauncherActionOptions.FirstOrDefault(option =>
+                option.Action == settings.DefaultAfterLaunchLauncherAction) ?? AfterLaunchLauncherActionOptions[0];
+            acceptedAfterLaunchActionOption = SelectedAfterLaunchLauncherActionOption;
+            pendingAfterLaunchExitOption = null;
+            IsAfterLaunchExitConfirmationDialogOpen = false;
             DefaultLaunchFullScreen = settings.DefaultLaunchFullScreen;
             DefaultAutoJoinServerAddress = settings.DefaultAutoJoinServerAddress;
             DefaultPreLaunchCommand = settings.DefaultPreLaunchCommand;
@@ -200,8 +218,53 @@ public sealed partial class LaunchMemorySettingsViewModel : SettingsSectionViewM
         PersistAndNotify();
     }
 
+    partial void OnSelectedAfterLaunchLauncherActionOptionChanged(
+        AfterLaunchLauncherActionOption? oldValue,
+        AfterLaunchLauncherActionOption? newValue)
+    {
+        if (newValue is null)
+        {
+            LoadState(() => SelectedAfterLaunchLauncherActionOption = oldValue ?? acceptedAfterLaunchActionOption ?? AfterLaunchLauncherActionOptions[0]);
+            return;
+        }
+
+        if (CanPersist
+            && newValue.Action is AfterLaunchLauncherAction.Exit
+            && acceptedAfterLaunchActionOption?.Action is not AfterLaunchLauncherAction.Exit)
+        {
+            pendingAfterLaunchExitOption = newValue;
+            IsAfterLaunchExitConfirmationDialogOpen = true;
+            return;
+        }
+
+        acceptedAfterLaunchActionOption = newValue;
+        PersistAndNotify();
+    }
+
+    [RelayCommand]
+    private void CancelAfterLaunchExitAction()
+    {
+        pendingAfterLaunchExitOption = null;
+        IsAfterLaunchExitConfirmationDialogOpen = false;
+        LoadState(() => SelectedAfterLaunchLauncherActionOption = acceptedAfterLaunchActionOption ?? AfterLaunchLauncherActionOptions[0]);
+    }
+
+    [RelayCommand]
+    private void ConfirmAfterLaunchExitAction()
+    {
+        if (!IsAfterLaunchExitConfirmationDialogOpen || pendingAfterLaunchExitOption is null)
+        {
+            CancelAfterLaunchExitAction();
+            return;
+        }
+
+        acceptedAfterLaunchActionOption = pendingAfterLaunchExitOption;
+        pendingAfterLaunchExitOption = null;
+        IsAfterLaunchExitConfirmationDialogOpen = false;
+        PersistAndNotify();
+    }
+
     partial void OnDefaultAutoRepairMissingFilesChanged(bool value) => PersistAndNotify();
-    partial void OnDefaultMinimizeLauncherAfterLaunchChanged(bool value) => PersistAndNotify();
     partial void OnDefaultLaunchFullScreenChanged(bool value) => PersistAndNotify();
     partial void OnDefaultAutoJoinServerAddressChanged(string value) => PersistAndNotify();
     partial void OnDefaultPreLaunchCommandChanged(string value) => PersistAndNotify();
@@ -212,7 +275,7 @@ public sealed partial class LaunchMemorySettingsViewModel : SettingsSectionViewM
 
     private void PersistAndNotify()
     {
-        if (!CanPersist || synchronizingLaunchCheck || SelectedMemoryModeOption is null)
+        if (!CanPersist || synchronizingLaunchCheck || SelectedMemoryModeOption is null || acceptedAfterLaunchActionOption is null)
             return;
 
         Persist(settings =>
@@ -221,7 +284,7 @@ public sealed partial class LaunchMemorySettingsViewModel : SettingsSectionViewM
             settings.DefaultMemoryMb = NormalizeMemoryValue(DefaultMemoryMb);
             settings.DefaultCheckFilesBeforeLaunch = DefaultCheckFilesBeforeLaunch;
             settings.DefaultAutoRepairMissingFiles = DefaultAutoRepairMissingFiles;
-            settings.DefaultMinimizeLauncherAfterLaunch = DefaultMinimizeLauncherAfterLaunch;
+            settings.DefaultAfterLaunchLauncherAction = acceptedAfterLaunchActionOption.Action;
             settings.DefaultLaunchFullScreen = DefaultLaunchFullScreen;
             settings.DefaultAutoJoinServerAddress = NormalizeText(DefaultAutoJoinServerAddress);
             settings.DefaultPreLaunchCommand = NormalizeText(DefaultPreLaunchCommand);

@@ -94,6 +94,14 @@
                        VerticalAlignment="Center" />
         </DataTemplate>
 
+        <DataTemplate x:Key="AfterLaunchLauncherActionOptionTemplate">
+            <TextBlock Text="{Binding Title}"
+                       Foreground="{DynamicResource Brush.F4F4F4}"
+                       FontSize="13"
+                       FontWeight="Normal"
+                       VerticalAlignment="Center" />
+        </DataTemplate>
+
         <Style x:Key="MemorySegmentProgressBarStyle"
                TargetType="ProgressBar"
                BasedOn="{StaticResource LauncherProgressBarStyle}">
@@ -182,21 +190,6 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <TextBlock Text="{x:Static res:Strings.GameSettings_LaunchMinimizeLauncherOption}"
-                                   Style="{StaticResource SettingsOptionTextStyle}" />
-
-                        <CheckBox Grid.Column="1"
-                                  IsChecked="{Binding LaunchMinimizeLauncherAfterLaunchEnabled, ElementName=Root, Mode=TwoWay}"
-                                  IsEnabled="{Binding AreLaunchSettingsOverridesEnabled, ElementName=Root}"
-                                  Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
-                    </Grid>
-
-                    <Grid Style="{StaticResource SettingsOptionRowStyle}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
                         <TextBlock Text="{x:Static res:Strings.GameSettings_LaunchFullScreenOption}"
                                    Style="{StaticResource SettingsOptionTextStyle}" />
 
@@ -204,6 +197,24 @@
                                   IsChecked="{Binding LaunchFullScreenEnabled, ElementName=Root, Mode=TwoWay}"
                                   IsEnabled="{Binding AreLaunchSettingsOverridesEnabled, ElementName=Root}"
                                   Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
+                    </Grid>
+
+                    <Grid Style="{StaticResource SettingsOptionRowStyle}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Text="{x:Static res:Strings.GameSettings_AfterLaunchLauncherActionOption}"
+                                   Style="{StaticResource SettingsOptionTextStyle}" />
+
+                        <controls:AnimatedComboBox Grid.Column="1"
+                                                   ItemsSource="{Binding AfterLaunchLauncherActionOptions, ElementName=Root}"
+                                                   SelectedItem="{Binding SelectedAfterLaunchLauncherActionOption, ElementName=Root, Mode=TwoWay}"
+                                                   ItemTemplate="{StaticResource AfterLaunchLauncherActionOptionTemplate}"
+                                                   SelectionItemTemplate="{StaticResource AfterLaunchLauncherActionOptionTemplate}"
+                                                   IsEnabled="{Binding AreLaunchSettingsOverridesEnabled, ElementName=Root}"
+                                                   Style="{StaticResource LauncherComboBoxStyle}" />
                     </Grid>
 
                     <Grid Margin="0">

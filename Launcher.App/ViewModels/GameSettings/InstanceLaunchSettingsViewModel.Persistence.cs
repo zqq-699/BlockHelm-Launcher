@@ -44,11 +44,14 @@ private void ScheduleSaveUnlessSuppressed()
 
         // 在调度前捕获完整快照，延迟执行时不读取可能已经切换到另一实例的 UI 属性。
         var mode = selectedMode.Mode;
-        if (mode is LaunchSettingsMode.PerInstance && SelectedMemoryModeOption is null)
+        if (mode is LaunchSettingsMode.PerInstance
+            && (SelectedMemoryModeOption is null || acceptedAfterLaunchActionOption is null))
             return;
         var checkFilesBeforeLaunch = LaunchCheckFilesBeforeLaunchEnabled;
         var autoRepairMissingFiles = LaunchAutoRepairMissingFilesEnabled;
-        var minimizeLauncherAfterLaunch = LaunchMinimizeLauncherAfterLaunchEnabled;
+        var afterLaunchLauncherAction = mode is LaunchSettingsMode.UseGlobal
+            ? globalSettings.DefaultAfterLaunchLauncherAction
+            : acceptedAfterLaunchActionOption!.Action;
         var launchFullScreen = LaunchFullScreenEnabled;
         var autoJoinServerAddress = NormalizeSettingText(LaunchAutoJoinServerAddress);
         var preLaunchCommand = NormalizeSettingText(LaunchPreLaunchCommand);
@@ -72,7 +75,7 @@ private void ScheduleSaveUnlessSuppressed()
                 mode,
                 checkFilesBeforeLaunch,
                 autoRepairMissingFiles,
-                minimizeLauncherAfterLaunch,
+                afterLaunchLauncherAction,
                 launchFullScreen,
                 autoJoinServerAddress,
                 preLaunchCommand,
@@ -91,7 +94,7 @@ private void ScheduleSaveUnlessSuppressed()
         LaunchSettingsMode mode,
         bool checkFilesBeforeLaunch,
         bool autoRepairMissingFiles,
-        bool minimizeLauncherAfterLaunch,
+        AfterLaunchLauncherAction afterLaunchLauncherAction,
         bool launchFullScreen,
         string autoJoinServerAddress,
         string preLaunchCommand,
@@ -108,7 +111,7 @@ private void ScheduleSaveUnlessSuppressed()
                 mode,
                 checkFilesBeforeLaunch,
                 autoRepairMissingFiles,
-                minimizeLauncherAfterLaunch,
+                afterLaunchLauncherAction,
                 launchFullScreen,
                 autoJoinServerAddress,
                 preLaunchCommand,
@@ -125,7 +128,7 @@ private void ScheduleSaveUnlessSuppressed()
         instance.LaunchSettingsMode = mode;
         instance.CheckFilesBeforeLaunch = checkFilesBeforeLaunch;
         instance.AutoRepairMissingFiles = autoRepairMissingFiles;
-        instance.MinimizeLauncherAfterLaunch = minimizeLauncherAfterLaunch;
+        instance.AfterLaunchLauncherAction = afterLaunchLauncherAction;
         instance.LaunchFullScreen = launchFullScreen;
         instance.AutoJoinServerAddress = autoJoinServerAddress;
         instance.PreLaunchCommand = preLaunchCommand;

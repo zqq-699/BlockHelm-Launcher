@@ -241,6 +241,12 @@ public sealed partial class JsonSettingsService : ISettingsService
         {
             using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
             loaded = document.RootElement.Deserialize<LauncherSettings>(JsonOptions) ?? new LauncherSettings();
+            if (!document.RootElement.TryGetProperty(nameof(LauncherSettings.DefaultAfterLaunchLauncherAction), out _)
+                && document.RootElement.TryGetProperty("DefaultMinimizeLauncherAfterLaunch", out var legacyMinimize)
+                && legacyMinimize.ValueKind == JsonValueKind.True)
+            {
+                loaded.DefaultAfterLaunchLauncherAction = AfterLaunchLauncherAction.Minimize;
+            }
             migrateSource = !document.RootElement.TryGetProperty(nameof(LauncherSettings.DownloadSourceSelectionVersion), out var version)
                 || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var number) || number < 1;
         }
@@ -469,10 +475,14 @@ public sealed partial class JsonSettingsService : ISettingsService
             settings.UpdateChannel = LauncherDefaults.DefaultUpdateChannel;
         }
 
-        if (settings.JavaSelectionMode is not JavaSelectionMode.Auto
-            && settings.JavaSelectionMode is not JavaSelectionMode.Manual)
+        if (!Enum.IsDefined(settings.JavaSelectionMode))
         {
             settings.JavaSelectionMode = JavaSelectionMode.Auto;
+        }
+
+        if (!Enum.IsDefined(settings.DefaultAfterLaunchLauncherAction))
+        {
+            settings.DefaultAfterLaunchLauncherAction = AfterLaunchLauncherAction.KeepOpen;
         }
 
         if (string.IsNullOrWhiteSpace(settings.SelectedJavaExecutablePath))

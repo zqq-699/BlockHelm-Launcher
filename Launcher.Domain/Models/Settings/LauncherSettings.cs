@@ -54,7 +54,7 @@ public sealed class LauncherSettings
     public string? SelectedJavaExecutablePath { get; set; }
     public bool DefaultCheckFilesBeforeLaunch { get; set; } = true;
     public bool DefaultAutoRepairMissingFiles { get; set; } = true;
-    public bool DefaultMinimizeLauncherAfterLaunch { get; set; }
+    public AfterLaunchLauncherAction DefaultAfterLaunchLauncherAction { get; set; } = AfterLaunchLauncherAction.KeepOpen;
     public bool DefaultLaunchFullScreen { get; set; }
     public string DefaultAutoJoinServerAddress { get; set; } = string.Empty;
     public string DefaultPreLaunchCommand { get; set; } = string.Empty;

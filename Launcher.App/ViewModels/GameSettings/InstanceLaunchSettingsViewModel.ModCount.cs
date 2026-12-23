@@ -96,6 +96,12 @@ private async Task RefreshEnabledModCountAsync(GameInstance? instance)
         return MemoryAllocationCalculator.NormalizeRecordedMemoryMb(value, MemorySliderMaximumMb);
     }
 
+    private AfterLaunchLauncherActionOption ResolveAfterLaunchLauncherActionOption(AfterLaunchLauncherAction action)
+    {
+        return AfterLaunchLauncherActionOptions.FirstOrDefault(option => option.Action == action)
+            ?? AfterLaunchLauncherActionOptions[0];
+    }
+
     private static string NormalizeSettingText(string? value)
     {
         return value?.Trim() ?? string.Empty;
@@ -106,7 +112,7 @@ private async Task RefreshEnabledModCountAsync(GameInstance? instance)
         LaunchSettingsMode Mode,
         bool CheckFilesBeforeLaunch,
         bool AutoRepairMissingFiles,
-        bool MinimizeLauncherAfterLaunch,
+        AfterLaunchLauncherAction AfterLaunchLauncherAction,
         bool LaunchFullScreen,
         string AutoJoinServerAddress,
         string PreLaunchCommand,
@@ -123,7 +129,7 @@ private async Task RefreshEnabledModCountAsync(GameInstance? instance)
                 instance.LaunchSettingsMode,
                 instance.CheckFilesBeforeLaunch,
                 instance.AutoRepairMissingFiles,
-                instance.MinimizeLauncherAfterLaunch,
+                instance.AfterLaunchLauncherAction,
                 instance.LaunchFullScreen,
                 instance.AutoJoinServerAddress,
                 instance.PreLaunchCommand,
@@ -139,7 +145,7 @@ private async Task RefreshEnabledModCountAsync(GameInstance? instance)
             LaunchSettingsMode mode,
             bool checkFilesBeforeLaunch,
             bool autoRepairMissingFiles,
-            bool minimizeLauncherAfterLaunch,
+            AfterLaunchLauncherAction afterLaunchLauncherAction,
             bool launchFullScreen,
             string autoJoinServerAddress,
             string preLaunchCommand,
@@ -153,7 +159,7 @@ private async Task RefreshEnabledModCountAsync(GameInstance? instance)
             return Mode == mode
                 && CheckFilesBeforeLaunch == checkFilesBeforeLaunch
                 && AutoRepairMissingFiles == autoRepairMissingFiles
-                && MinimizeLauncherAfterLaunch == minimizeLauncherAfterLaunch
+                && AfterLaunchLauncherAction == afterLaunchLauncherAction
                 && LaunchFullScreen == launchFullScreen
                 && string.Equals(AutoJoinServerAddress, autoJoinServerAddress, StringComparison.Ordinal)
                 && string.Equals(PreLaunchCommand, preLaunchCommand, StringComparison.Ordinal)
@@ -170,7 +176,7 @@ private async Task RefreshEnabledModCountAsync(GameInstance? instance)
             instance.LaunchSettingsMode = Mode;
             instance.CheckFilesBeforeLaunch = CheckFilesBeforeLaunch;
             instance.AutoRepairMissingFiles = AutoRepairMissingFiles;
-            instance.MinimizeLauncherAfterLaunch = MinimizeLauncherAfterLaunch;
+            instance.AfterLaunchLauncherAction = AfterLaunchLauncherAction;
             instance.LaunchFullScreen = LaunchFullScreen;
             instance.AutoJoinServerAddress = AutoJoinServerAddress;
             instance.PreLaunchCommand = PreLaunchCommand;

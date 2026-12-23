@@ -235,10 +235,20 @@ internal sealed class GameInstanceSettingsStore(ILogger logger)
         try
         {
             await using var stream = File.OpenRead(settingsPath);
-            var instance = await JsonSerializer.DeserializeAsync<GameInstance>(stream, JsonOptions, cancellationToken)
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
+            var instance = document.RootElement.Deserialize<GameInstance>(JsonOptions);
             if (instance is not null)
+            {
+                if (!HasJsonProperty(document.RootElement, nameof(GameInstance.AfterLaunchLauncherAction))
+                    && TryGetJsonProperty(document.RootElement, "MinimizeLauncherAfterLaunch", out var legacyMinimize)
+                    && legacyMinimize.ValueKind == JsonValueKind.True)
+                {
+                    instance.AfterLaunchLauncherAction = AfterLaunchLauncherAction.Minimize;
+                }
+
                 Normalize(instance);
+            }
             return instance;
         }
         catch (JsonException exception)
@@ -252,8 +262,31 @@ internal sealed class GameInstanceSettingsStore(ILogger logger)
     {
         if (!Enum.IsDefined(instance.MemorySettingsMode))
             instance.MemorySettingsMode = MemorySettingsMode.Manual;
+        if (!Enum.IsDefined(instance.AfterLaunchLauncherAction))
+            instance.AfterLaunchLauncherAction = AfterLaunchLauncherAction.KeepOpen;
         if (instance.MemoryMb <= 0)
             instance.MemoryMb = LauncherDefaults.DefaultMemoryMb;
+    }
+
+    private static bool HasJsonProperty(JsonElement element, string propertyName)
+        => TryGetJsonProperty(element, propertyName, out _);
+
+    private static bool TryGetJsonProperty(JsonElement element, string propertyName, out JsonElement value)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in element.EnumerateObject())
+            {
+                if (string.Equals(property.Name, propertyName, StringComparison.OrdinalIgnoreCase))
+                {
+                    value = property.Value;
+                    return true;
+                }
+            }
+        }
+
+        value = default;
+        return false;
     }
 
     private static GameInstance CreateStorageSnapshot(GameInstance instance, string versionDirectory, string versionName)
@@ -285,7 +318,7 @@ internal sealed class GameInstanceSettingsStore(ILogger logger)
             SelectedJavaExecutablePath = instance.SelectedJavaExecutablePath,
             CheckFilesBeforeLaunch = instance.CheckFilesBeforeLaunch,
             AutoRepairMissingFiles = instance.AutoRepairMissingFiles,
-            MinimizeLauncherAfterLaunch = instance.MinimizeLauncherAfterLaunch,
+            AfterLaunchLauncherAction = instance.AfterLaunchLauncherAction,
             LaunchFullScreen = instance.LaunchFullScreen,
             AutoJoinServerAddress = instance.AutoJoinServerAddress,
             CreatedAt = instance.CreatedAt,

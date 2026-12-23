@@ -19,6 +19,7 @@
 
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Launcher.App.Resources;
 using Launcher.App.Utilities;
 using Launcher.App.ViewModels.Settings;
@@ -44,6 +45,12 @@ public sealed partial class InstanceLaunchSettingsViewModel : GameSettingsDetail
     // 从模型回填编辑器也会触发生成的属性回调。抑制标记用于区分“加载值”和“用户修改”。
     private bool suppressAutoSave;
     private int enabledModCount;
+    private AfterLaunchLauncherActionOption? acceptedAfterLaunchActionOption;
+    private AfterLaunchLauncherActionOption? pendingAfterLaunchExitOption;
+    private GameInstance? pendingAfterLaunchExitInstance;
+
+    [ObservableProperty]
+    private bool isAfterLaunchExitConfirmationDialogOpen;
 
     [ObservableProperty]
     private bool launchCheckFilesBeforeLaunchEnabled;
@@ -52,7 +59,7 @@ public sealed partial class InstanceLaunchSettingsViewModel : GameSettingsDetail
     private bool launchAutoRepairMissingFilesEnabled;
 
     [ObservableProperty]
-    private bool launchMinimizeLauncherAfterLaunchEnabled;
+    private AfterLaunchLauncherActionOption? selectedAfterLaunchLauncherActionOption;
 
     [ObservableProperty]
     private bool launchFullScreenEnabled;
@@ -122,6 +129,8 @@ public sealed partial class InstanceLaunchSettingsViewModel : GameSettingsDetail
             MemorySettingsMode.Manual,
             Strings.Settings_MemoryModeManual));
         SelectedMemoryModeOption = MemoryModeOptions[0];
+        SelectedAfterLaunchLauncherActionOption = AfterLaunchLauncherActionOptions[0];
+        acceptedAfterLaunchActionOption = SelectedAfterLaunchLauncherActionOption;
         SelectedLaunchSettingsModeOption = LaunchSettingsModeOptions[0];
     }
 
@@ -132,6 +141,13 @@ public sealed partial class InstanceLaunchSettingsViewModel : GameSettingsDetail
     ];
 
     public ObservableCollection<SettingsMemoryModeOption> MemoryModeOptions { get; } = [];
+
+    public IReadOnlyList<AfterLaunchLauncherActionOption> AfterLaunchLauncherActionOptions { get; } =
+    [
+        new(AfterLaunchLauncherAction.KeepOpen, Strings.GameSettings_AfterLaunchKeepOpenOption),
+        new(AfterLaunchLauncherAction.Minimize, Strings.GameSettings_AfterLaunchMinimizeOption),
+        new(AfterLaunchLauncherAction.Exit, Strings.GameSettings_AfterLaunchExitOption)
+    ];
 
     public bool AreLaunchSettingsOverridesEnabled => SelectedLaunchSettingsModeOption?.Mode is LaunchSettingsMode.PerInstance;
 
@@ -282,7 +298,70 @@ public sealed partial class InstanceLaunchSettingsViewModel : GameSettingsDetail
 
     partial void OnLaunchAutoRepairMissingFilesEnabledChanged(bool value) => ScheduleSaveUnlessSuppressed();
 
-    partial void OnLaunchMinimizeLauncherAfterLaunchEnabledChanged(bool value) => ScheduleSaveUnlessSuppressed();
+    partial void OnSelectedAfterLaunchLauncherActionOptionChanged(
+        AfterLaunchLauncherActionOption? oldValue,
+        AfterLaunchLauncherActionOption? newValue)
+    {
+        if (newValue is null)
+        {
+            if (selectedInstance is not null)
+            {
+                RestoreRequiredSelection(() =>
+                    SelectedAfterLaunchLauncherActionOption = oldValue ?? acceptedAfterLaunchActionOption ?? ResolveAfterLaunchLauncherActionOption(
+                        SelectedLaunchSettingsModeOption?.Mode is LaunchSettingsMode.UseGlobal
+                            ? globalSettings.DefaultAfterLaunchLauncherAction
+                            : selectedInstance.AfterLaunchLauncherAction));
+            }
+            return;
+        }
+
+        if (!suppressAutoSave
+            && AreLaunchSettingsOverridesEnabled
+            && selectedInstance is not null
+            && newValue.Action is AfterLaunchLauncherAction.Exit
+            && acceptedAfterLaunchActionOption?.Action is not AfterLaunchLauncherAction.Exit)
+        {
+            pendingAfterLaunchExitOption = newValue;
+            pendingAfterLaunchExitInstance = selectedInstance;
+            IsAfterLaunchExitConfirmationDialogOpen = true;
+            return;
+        }
+
+        acceptedAfterLaunchActionOption = newValue;
+        ScheduleSaveUnlessSuppressed();
+    }
+
+    [RelayCommand]
+    private void CancelAfterLaunchExitAction()
+    {
+        pendingAfterLaunchExitOption = null;
+        pendingAfterLaunchExitInstance = null;
+        IsAfterLaunchExitConfirmationDialogOpen = false;
+        RestoreRequiredSelection(() =>
+            SelectedAfterLaunchLauncherActionOption = acceptedAfterLaunchActionOption ?? ResolveAfterLaunchLauncherActionOption(
+                SelectedLaunchSettingsModeOption?.Mode is LaunchSettingsMode.UseGlobal
+                    ? globalSettings.DefaultAfterLaunchLauncherAction
+                    : selectedInstance?.AfterLaunchLauncherAction ?? AfterLaunchLauncherAction.KeepOpen));
+    }
+
+    [RelayCommand]
+    private void ConfirmAfterLaunchExitAction()
+    {
+        if (!IsAfterLaunchExitConfirmationDialogOpen
+            || pendingAfterLaunchExitOption is null
+            || pendingAfterLaunchExitInstance is null
+            || !ReferenceEquals(selectedInstance, pendingAfterLaunchExitInstance))
+        {
+            CancelAfterLaunchExitAction();
+            return;
+        }
+
+        acceptedAfterLaunchActionOption = pendingAfterLaunchExitOption;
+        pendingAfterLaunchExitOption = null;
+        pendingAfterLaunchExitInstance = null;
+        IsAfterLaunchExitConfirmationDialogOpen = false;
+        ScheduleSaveUnlessSuppressed();
+    }
 
     partial void OnLaunchFullScreenEnabledChanged(bool value) => ScheduleSaveUnlessSuppressed();
 

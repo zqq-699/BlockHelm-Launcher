@@ -47,7 +47,12 @@ private void LoadEditorFromInstance()
             MemoryMb = NormalizeMemoryValue(selectedInstance?.MemoryMb ?? LauncherDefaults.DefaultMemoryMb);
             LaunchCheckFilesBeforeLaunchEnabled = selectedInstance?.CheckFilesBeforeLaunch ?? true;
             LaunchAutoRepairMissingFilesEnabled = selectedInstance?.AutoRepairMissingFiles ?? true;
-            LaunchMinimizeLauncherAfterLaunchEnabled = selectedInstance?.MinimizeLauncherAfterLaunch ?? false;
+            SelectedAfterLaunchLauncherActionOption = ResolveAfterLaunchLauncherActionOption(
+                selectedInstance?.AfterLaunchLauncherAction ?? AfterLaunchLauncherAction.KeepOpen);
+            acceptedAfterLaunchActionOption = SelectedAfterLaunchLauncherActionOption;
+            pendingAfterLaunchExitOption = null;
+            pendingAfterLaunchExitInstance = null;
+            IsAfterLaunchExitConfirmationDialogOpen = false;
             LaunchFullScreenEnabled = selectedInstance?.LaunchFullScreen ?? false;
             LaunchAutoJoinServerAddress = selectedInstance?.AutoJoinServerAddress ?? string.Empty;
             LaunchPreLaunchCommand = selectedInstance?.PreLaunchCommand ?? string.Empty;
@@ -79,7 +84,12 @@ private void LoadEditorFromInstance()
     {
         LaunchCheckFilesBeforeLaunchEnabled = globalSettings.DefaultCheckFilesBeforeLaunch;
         LaunchAutoRepairMissingFilesEnabled = globalSettings.DefaultAutoRepairMissingFiles;
-        LaunchMinimizeLauncherAfterLaunchEnabled = globalSettings.DefaultMinimizeLauncherAfterLaunch;
+        SelectedAfterLaunchLauncherActionOption = ResolveAfterLaunchLauncherActionOption(
+            globalSettings.DefaultAfterLaunchLauncherAction);
+        acceptedAfterLaunchActionOption = SelectedAfterLaunchLauncherActionOption;
+        pendingAfterLaunchExitOption = null;
+        pendingAfterLaunchExitInstance = null;
+        IsAfterLaunchExitConfirmationDialogOpen = false;
         LaunchFullScreenEnabled = globalSettings.DefaultLaunchFullScreen;
         LaunchAutoJoinServerAddress = globalSettings.DefaultAutoJoinServerAddress;
         LaunchPreLaunchCommand = globalSettings.DefaultPreLaunchCommand;

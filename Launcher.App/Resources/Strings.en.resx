@@ -2550,8 +2550,23 @@ Longer content wraps automatically.</value>
   <data name="GameSettings_LaunchAutoRepairOption" xml:space="preserve">
     <value>Automatically repair missing files</value>
   </data>
-  <data name="GameSettings_LaunchMinimizeLauncherOption" xml:space="preserve">
-    <value>Minimize launcher after launch</value>
+  <data name="GameSettings_AfterLaunchLauncherActionOption" xml:space="preserve">
+    <value>Launcher behavior after launch</value>
+  </data>
+  <data name="GameSettings_AfterLaunchKeepOpenOption" xml:space="preserve">
+    <value>Keep open</value>
+  </data>
+  <data name="GameSettings_AfterLaunchMinimizeOption" xml:space="preserve">
+    <value>Minimize</value>
+  </data>
+  <data name="GameSettings_AfterLaunchExitOption" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="Dialog_AfterLaunchExitConfirmTitle" xml:space="preserve">
+    <value>Notice</value>
+  </data>
+  <data name="Dialog_AfterLaunchExitConfirmMessage" xml:space="preserve">
+    <value>If the launcher exits after the game starts, runtime crash detection and the post-exit command will not run. Are you sure you want to change this setting?</value>
   </data>
   <data name="GameSettings_LaunchFullScreenOption" xml:space="preserve">
     <value>Start in fullscreen</value>

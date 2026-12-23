@@ -114,11 +114,30 @@ private void LaunchGames_PropertyChanged(object? sender, PropertyChangedEventArg
         IsLaunching = false;
     }
 
-    private bool ShouldMinimizeLauncherAfterLaunch(GameInstance instance)
+    private void ApplyAfterLaunchLauncherAction(GameInstance instance)
     {
-        return instance.LaunchSettingsMode is LaunchSettingsMode.UseGlobal
-            ? settings.DefaultMinimizeLauncherAfterLaunch
-            : instance.MinimizeLauncherAfterLaunch;
+        var action = ResolveAfterLaunchLauncherAction(instance);
+        switch (action)
+        {
+            case AfterLaunchLauncherAction.Minimize:
+                windowService.Minimize();
+                break;
+            case AfterLaunchLauncherAction.Exit:
+                logger.LogInformation(
+                    "Closing launcher after game startup readiness was confirmed. InstanceDirectory={InstanceDirectory} InstanceName={InstanceName}",
+                    instance.InstanceDirectory,
+                    instance.Name);
+                windowService.Close();
+                break;
+        }
+    }
+
+    private AfterLaunchLauncherAction ResolveAfterLaunchLauncherAction(GameInstance instance)
+    {
+        var action = instance.LaunchSettingsMode is LaunchSettingsMode.UseGlobal
+            ? settings.DefaultAfterLaunchLauncherAction
+            : instance.AfterLaunchLauncherAction;
+        return Enum.IsDefined(action) ? action : AfterLaunchLauncherAction.KeepOpen;
     }
 
     internal static string FormatLaunchProgress(LauncherProgress progress)

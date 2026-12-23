@@ -102,8 +102,11 @@ public partial class LaunchSettingsEditor : UserControl
     public static readonly DependencyProperty LaunchAutoRepairMissingFilesEnabledProperty =
         DependencyProperty.Register(nameof(LaunchAutoRepairMissingFilesEnabled), typeof(bool), typeof(LaunchSettingsEditor), new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
-    public static readonly DependencyProperty LaunchMinimizeLauncherAfterLaunchEnabledProperty =
-        DependencyProperty.Register(nameof(LaunchMinimizeLauncherAfterLaunchEnabled), typeof(bool), typeof(LaunchSettingsEditor), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
+    public static readonly DependencyProperty AfterLaunchLauncherActionOptionsProperty =
+        DependencyProperty.Register(nameof(AfterLaunchLauncherActionOptions), typeof(IEnumerable), typeof(LaunchSettingsEditor), new PropertyMetadata(null));
+
+    public static readonly DependencyProperty SelectedAfterLaunchLauncherActionOptionProperty =
+        DependencyProperty.Register(nameof(SelectedAfterLaunchLauncherActionOption), typeof(object), typeof(LaunchSettingsEditor), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
     public static readonly DependencyProperty LaunchFullScreenEnabledProperty =
         DependencyProperty.Register(nameof(LaunchFullScreenEnabled), typeof(bool), typeof(LaunchSettingsEditor), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
@@ -317,10 +320,16 @@ public partial class LaunchSettingsEditor : UserControl
         set => SetValue(LaunchAutoRepairMissingFilesEnabledProperty, value);
     }
 
-    public bool LaunchMinimizeLauncherAfterLaunchEnabled
+    public IEnumerable? AfterLaunchLauncherActionOptions
     {
-        get => (bool)GetValue(LaunchMinimizeLauncherAfterLaunchEnabledProperty);
-        set => SetValue(LaunchMinimizeLauncherAfterLaunchEnabledProperty, value);
+        get => (IEnumerable?)GetValue(AfterLaunchLauncherActionOptionsProperty);
+        set => SetValue(AfterLaunchLauncherActionOptionsProperty, value);
+    }
+
+    public object? SelectedAfterLaunchLauncherActionOption
+    {
+        get => GetValue(SelectedAfterLaunchLauncherActionOptionProperty);
+        set => SetValue(SelectedAfterLaunchLauncherActionOptionProperty, value);
     }
 
     public bool LaunchFullScreenEnabled
