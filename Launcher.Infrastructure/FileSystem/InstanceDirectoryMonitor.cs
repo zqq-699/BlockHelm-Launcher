@@ -31,9 +31,7 @@ public sealed class InstanceDirectoryMonitor(
 {
     public bool IsSameWatchTarget(GameInstance previous, GameInstance current) =>
         ReferenceEquals(previous, current)
-        || InstanceDirectoryOwnership.IsSameDirectorySnapshot(previous, current)
-        || (!InstanceDirectoryOwnership.IsObserved(previous) && !InstanceDirectoryOwnership.IsObserved(current)
-            && string.Equals(previous.InstanceDirectory, current.InstanceDirectory, StringComparison.OrdinalIgnoreCase));
+        || MinecraftDirectoryPath.Equals(previous.InstanceDirectory, current.InstanceDirectory);
     private readonly ILogger<InstanceDirectoryMonitor> logger = logger ?? NullLogger<InstanceDirectoryMonitor>.Instance;
 
     public IInstanceDirectoryWatch Watch(GameInstance instance, InstanceDirectoryKind directoryKind)

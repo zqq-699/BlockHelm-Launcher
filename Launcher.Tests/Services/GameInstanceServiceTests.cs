@@ -157,10 +157,8 @@ public sealed class GameInstanceServiceTests : TestTempDirectory
         Assert.Equal(6144, Assert.Single(instances.Where(instance => instance.VersionName == "selected")).MemoryMb);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task DirectoryChangeDuringDiscoveryExcludesTheMixedInstance(bool replace)
+    [Fact]
+    public async Task DirectoryDisappearingDuringDiscoveryExcludesMissingInstance()
     {
         var settings = CreateSettings("selected");
         var settingsService = new TestSettingsService(settings);
@@ -173,12 +171,6 @@ public sealed class GameInstanceServiceTests : TestTempDirectory
             if (changed) return;
             changed = true;
             Directory.Move(directory, Path.Combine(TempRoot, "moved"));
-            if (replace)
-            {
-                Directory.CreateDirectory(directory);
-                File.Copy(Path.Combine(TempRoot, "moved", "selected.json"), Path.Combine(directory, "selected.json"));
-                File.WriteAllText(Path.Combine(directory, "keep.txt"), "replacement");
-            }
         });
         var service = new GameInstanceService(settingsService, new JsonGameInstanceRepository(settingsService, logger), []);
 
@@ -187,8 +179,7 @@ public sealed class GameInstanceServiceTests : TestTempDirectory
         Assert.True(changed);
         Assert.Equal("other", Assert.Single(instances).VersionName);
         Assert.Equal(directory, settings.DefaultInstanceDirectory);
-        Assert.Equal(replace, Directory.Exists(directory));
-        if (replace) Assert.Equal("replacement", await File.ReadAllTextAsync(Path.Combine(directory, "keep.txt")));
+        Assert.False(Directory.Exists(directory));
     }
 
     private sealed class DiscoveryCallbackLogger(Action callback) : ILogger<JsonGameInstanceRepository>

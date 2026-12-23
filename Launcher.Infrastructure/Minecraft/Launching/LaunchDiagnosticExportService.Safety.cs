@@ -6,10 +6,8 @@
 
 using System.IO;
 using System.IO.Compression;
-using System.Runtime.InteropServices;
 using System.Text;
 using Launcher.Application.Services;
-using Microsoft.Win32.SafeHandles;
 using Microsoft.Extensions.Logging;
 
 namespace Launcher.Infrastructure.Minecraft;
@@ -84,9 +82,6 @@ private static bool TryValidateSafePath(string path, out string reason)
             value.Split(['\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         return normalized.Length <= 512 ? normalized : normalized[..512] + "…";
     }
-
-    private static bool TryGetFileIdentity(SafeFileHandle handle, out WindowsFileIdentity identity) =>
-        WindowsFileSnapshot.TryGetIdentity(handle, out identity);
 
     private static void TryDelete(string path)
     {

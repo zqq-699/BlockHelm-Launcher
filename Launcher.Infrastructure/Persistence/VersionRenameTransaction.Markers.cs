@@ -18,15 +18,13 @@ namespace Launcher.Infrastructure.Persistence;
 
 internal sealed partial class VersionRenameTransaction
 {
-    private async Task WriteOwnedMarkerAsync(string directory, PendingInstanceRenameMarker marker, CancellationToken cancellationToken)
+    private async Task WriteMarkerAsync(string directory, PendingInstanceRenameMarker marker, CancellationToken cancellationToken)
     {
-        using var directoryLease = WindowsDirectoryHandleMover.AcquireReadLease(directory);
-        await AtomicJsonFileWriter.WriteAsync(PendingInstanceRenameDirectory.GetMarkerPath(directory), marker, JsonOptions,
-            cancellationToken, validateDestination: () =>
-            {
-                if (!GameInstanceSettingsStore.HasIdentity(directory, marker.OwnerProof))
-                    throw new GameInstanceMutationConflictException(directory, marker.OldName);
-            }).ConfigureAwait(false);
+        await AtomicJsonFileWriter.WriteAsync(
+            PendingInstanceRenameDirectory.GetMarkerPath(directory),
+            marker,
+            JsonOptions,
+            cancellationToken).ConfigureAwait(false);
     }
 
     private async Task DeleteOrQuarantineMarkerAsync(string directory, CancellationToken cancellationToken)
@@ -58,58 +56,23 @@ internal sealed partial class VersionRenameTransaction
         }
     }
 
-    private async Task EnsureOwnedOrQuarantineAsync(
+    private async Task EnsureMarkerMatchesAsync(
         string directory,
         PendingInstanceRenameMarker marker,
         CancellationToken cancellationToken)
     {
-        try
+        var markerResult = await PendingInstanceRenameMarkerFile.ReadAsync(directory, cancellationToken)
+            .ConfigureAwait(false);
+        if (markerResult.Status != PendingInstanceRenameMarkerStatus.Valid
+            || markerResult.Marker is null
+            || !string.Equals(
+                markerResult.Marker.TransactionId,
+                marker.TransactionId,
+                StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(markerResult.Marker.OldName, marker.OldName, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(markerResult.Marker.NewName, marker.NewName, StringComparison.OrdinalIgnoreCase))
         {
-            var markerResult = await PendingInstanceRenameMarkerFile.ReadAsync(directory, cancellationToken)
-                .ConfigureAwait(false);
-            if (markerResult.Status != PendingInstanceRenameMarkerStatus.Valid
-                || markerResult.Marker is null
-                || !string.Equals(
-                    markerResult.Marker.TransactionId,
-                    marker.TransactionId,
-                    StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(markerResult.Marker.OwnerProof, marker.OwnerProof, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(markerResult.Marker.OldName, marker.OldName, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(markerResult.Marker.NewName, marker.NewName, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new GameInstanceMutationConflictException(marker.OwnerProof, marker.OldName);
-            }
-
-            await instanceSettingsStore.EnsureIdentityAsync(directory, marker.OwnerProof, cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (GameInstanceMutationConflictException)
-        {
-            QuarantineUnsafeMarker(directory, marker);
-            throw;
-        }
-    }
-
-    private void QuarantineUnsafeMarker(string directory, PendingInstanceRenameMarker marker)
-    {
-        var markerPath = PendingInstanceRenameDirectory.GetMarkerPath(directory);
-        var abortedMarkerPath = Path.Combine(directory, PendingInstanceRenameDirectory.AbortedMarkerFileName);
-        try
-        {
-            if (File.Exists(markerPath))
-                quarantineMarker(markerPath, abortedMarkerPath);
-            logger.LogError(
-                "Pending rename marker was quarantined because the directory belongs to another instance. ExpectedOwnerProof={ExpectedOwnerProof} Directory={Directory}",
-                marker.OwnerProof,
-                directory);
-        }
-        catch (Exception exception)
-        {
-            logger.LogError(
-                exception,
-                "Unsafe pending rename marker could not be quarantined. ExpectedOwnerProof={ExpectedOwnerProof} Directory={Directory}",
-                marker.OwnerProof,
-                directory);
+            throw new GameInstanceMutationConflictException(directory, marker.OldName);
         }
     }
 

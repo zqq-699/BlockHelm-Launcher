@@ -27,7 +27,7 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         var iconPath = Path.Combine(original, "BHL", "icon.png");
         Directory.CreateDirectory(Path.GetDirectoryName(iconPath)!);
         await File.WriteAllBytesAsync(iconPath, [1, 2, 3]);
-        var metadata = InstanceDirectoryOwnership.SettingsPath(original);
+        var metadata = InstanceSettingsFingerprint.SettingsPath(original);
         if (legacyAbsolute)
             await File.WriteAllTextAsync(metadata, JsonSerializer.Serialize(new
                 { InstanceDirectory = original, IconSource = new Uri(iconPath).AbsoluteUri }));
@@ -46,10 +46,10 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
             File.Copy(Path.Combine(original, "A.json"), Path.Combine(destination, "A.json"));
             File.Copy(Path.Combine(original, "A.jar"), Path.Combine(destination, "A.jar"));
             File.Copy(iconPath, Path.Combine(destination, "BHL", "icon.png"));
-            File.Copy(metadata, InstanceDirectoryOwnership.SettingsPath(destination));
+            File.Copy(metadata, InstanceSettingsFingerprint.SettingsPath(destination));
         }
         else Directory.Move(original, destination);
-        var targetSettings = InstanceDirectoryOwnership.SettingsPath(destination);
+        var targetSettings = InstanceSettingsFingerprint.SettingsPath(destination);
         var before = await File.ReadAllBytesAsync(targetSettings);
         var selected = Assert.Single((await service.GetInstancesAsync()).Where(item => item.Name == "B"));
         Assert.Equal(Path.Combine(destination, "BHL", "icon.png"), new Uri(selected.IconSource!).LocalPath);
@@ -80,7 +80,7 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         var icon = Path.Combine(original, "BHL", "icon.png");
         Directory.CreateDirectory(Path.GetDirectoryName(icon)!);
         await File.WriteAllBytesAsync(icon, [8]);
-        await File.WriteAllTextAsync(InstanceDirectoryOwnership.SettingsPath(original), JsonSerializer.Serialize(new
+        await File.WriteAllTextAsync(InstanceSettingsFingerprint.SettingsPath(original), JsonSerializer.Serialize(new
             { Id = "legacy", InstanceDirectory = original, IconSource = new Uri(icon).AbsoluteUri }));
         var target = Path.Combine(root, "versions", "B");
         Directory.Move(original, target);
@@ -90,7 +90,7 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         var repository = new JsonGameInstanceRepository(settings);
         var instance = Assert.Single(await repository.GetAllAsync(root));
         Assert.Equal(Path.Combine(target, "BHL", "icon.png"), new Uri(instance.IconSource!).LocalPath);
-        using var stored = JsonDocument.Parse(await File.ReadAllTextAsync(InstanceDirectoryOwnership.SettingsPath(target)));
+        using var stored = JsonDocument.Parse(await File.ReadAllTextAsync(InstanceSettingsFingerprint.SettingsPath(target)));
         Assert.Equal("instance:BHL/icon.png", stored.RootElement.GetProperty("IconSource").GetString());
     }
     [Theory]
@@ -103,7 +103,7 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         var directory = WriteVersion(settings.MinecraftDirectory, "Pack");
         if (corruptSettings)
         {
-            var path = InstanceDirectoryOwnership.SettingsPath(directory);
+            var path = InstanceSettingsFingerprint.SettingsPath(directory);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await File.WriteAllTextAsync(path, "invalid json");
         }
@@ -165,100 +165,6 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         Assert.Equal("test jar", await File.ReadAllTextAsync(Path.Combine(restored.InstanceDirectory, "pack.jar")));
     }
 
-    [Fact]
-    public async Task WatchTargetChangesWhenDirectoryIsReplacedAtTheSamePath()
-    {
-        var (settings, _, service) = CreateService();
-        var directory = WriteVersion(settings.MinecraftDirectory, "A");
-        var original = Assert.Single(await service.GetInstancesAsync());
-        var unchanged = Assert.Single(await service.GetInstancesAsync());
-        var monitor = new Launcher.Infrastructure.FileSystem.InstanceDirectoryMonitor();
-        Assert.True(monitor.IsSameWatchTarget(original, unchanged));
-        var settingsPath = InstanceDirectoryOwnership.SettingsPath(directory);
-        Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
-        await File.WriteAllTextAsync(settingsPath, """{"Description":"edited"}""");
-        var changedSettings = Assert.Single(await service.GetInstancesAsync());
-        Assert.True(monitor.IsSameWatchTarget(unchanged, changedSettings));
-        Directory.Move(directory, Path.Combine(TempRoot, "old"));
-        WriteVersion(settings.MinecraftDirectory, "A");
-        var replacement = Assert.Single(await service.GetInstancesAsync());
-        Assert.False(monitor.IsSameWatchTarget(original, replacement));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task PreparationWriteCannotRecreateOrOverwriteAnObsoleteSource(bool replace)
-    {
-        var (settings, _, service) = CreateService();
-        var directory = WriteVersion(settings.MinecraftDirectory, "A");
-        var instance = Assert.Single(await service.GetInstancesAsync());
-        var ownerProof = InstanceDirectoryOwnership.EnsureCurrent(instance);
-        Directory.Move(directory, Path.Combine(TempRoot, "moved"));
-        if (replace)
-        {
-            WriteVersion(settings.MinecraftDirectory, "A");
-            var metadata = InstanceDirectoryOwnership.SettingsPath(directory);
-            Directory.CreateDirectory(Path.GetDirectoryName(metadata)!);
-            await File.WriteAllTextAsync(metadata, """{"Description":"replacement"}""");
-        }
-        var store = new GameInstanceSettingsStore(Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
-        var failure = await Record.ExceptionAsync(() => store.PrepareInstallAsync(
-            directory, directory, "A", instance, ownerProof, CancellationToken.None));
-
-        Assert.True(failure is IOException or GameInstanceMutationConflictException);
-        Assert.Equal(replace, Directory.Exists(directory));
-        if (replace)
-            Assert.Equal("""{"Description":"replacement"}""", await File.ReadAllTextAsync(InstanceDirectoryOwnership.SettingsPath(directory)));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task DeleteSourceChangeBeforePreparationNeverCreatesAMarker(bool replace)
-    {
-        var (settings, _, service) = CreateService();
-        var directory = WriteVersion(settings.MinecraftDirectory, "A");
-        var instance = Assert.Single(await service.GetInstancesAsync());
-        var repository = new JsonGameInstanceRepository(new TestSettingsService(settings),
-            logger: null, moveDirectoryAsync: null, stageDeletionMove: null, deleteStagedDirectory: null, deletionGuidFactory: () =>
-        {
-            Directory.Move(directory, Path.Combine(TempRoot, "moved"));
-            if (replace) WriteVersion(settings.MinecraftDirectory, "A");
-            return Guid.NewGuid();
-        });
-
-        var failure = await Record.ExceptionAsync(() => repository.StageVersionForDeletionAsync(settings.MinecraftDirectory, instance));
-
-        Assert.True(failure is IOException or GameInstanceMutationConflictException);
-        Assert.Equal(replace, Directory.Exists(directory));
-        Assert.False(File.Exists(PendingInstanceDeletionDirectory.GetMarkerPath(directory)));
-        Assert.True(File.Exists(Path.Combine(TempRoot, "moved", "A.json")));
-    }
-
-    [Fact]
-    public async Task RenamePreparationHoldsSourceUntilItsWritesAreComplete()
-    {
-        var (settings, _, service) = CreateService();
-        var directory = WriteVersion(settings.MinecraftDirectory, "A");
-        var instance = Assert.Single(await service.GetInstancesAsync());
-        var blocked = false;
-        var repository = new JsonGameInstanceRepository(new TestSettingsService(settings),
-            logger: null, moveDirectoryAsync: null, deletionGuidFactory: null, stageDeletionMove: null, deleteStagedDirectory: null, renameGuidFactory: () =>
-        {
-            try { Directory.Move(directory, Path.Combine(TempRoot, "moved")); }
-            catch (IOException) { blocked = true; }
-            return Guid.NewGuid();
-        });
-
-        var failure = await Record.ExceptionAsync(() => repository.RenameVersionAsync(
-            settings.MinecraftDirectory, instance, "B", null, DateTimeOffset.UtcNow));
-
-        Assert.True(blocked);
-        Assert.Null(failure);
-        Assert.True(File.Exists(Path.Combine(settings.MinecraftDirectory, "versions", "B", "B.json")));
-    }
-
     [Theory]
     [InlineData(".launcher-restore-orphan", "extract/Pack", false)]
     [InlineData(".launcher-restore-orphan", "restored", true)]
@@ -274,7 +180,7 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         File.Copy(Path.Combine(current, "Pack.json"), Path.Combine(nested, "Pack.json"));
         if (hasSettings)
         {
-            var metadata = InstanceDirectoryOwnership.SettingsPath(staging);
+            var metadata = InstanceSettingsFingerprint.SettingsPath(staging);
             Directory.CreateDirectory(Path.GetDirectoryName(metadata)!);
             await File.WriteAllTextAsync(metadata, """{"Name":"Pack"}""");
         }
@@ -287,20 +193,18 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         Assert.True(File.Exists(Path.Combine(nested, "Pack.json")));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task OrphanDeletionPreparationIsPreservedWithoutBlockingMigration(bool matchesOwner)
+    [Fact]
+    public async Task OrphanDeletionPreparationIsPreservedWithoutBlockingMigration()
     {
         var root = Path.Combine(TempRoot, "game");
         var directory = WriteVersion(root, "A");
-        var settingsPath = InstanceDirectoryOwnership.SettingsPath(directory);
+        var settingsPath = InstanceSettingsFingerprint.SettingsPath(directory);
         Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
         await File.WriteAllTextAsync(settingsPath, """{"Id":"selected","MemoryMb":6144}""");
         await File.WriteAllTextAsync(Path.Combine(directory, "keep.txt"), "keep");
         var markerPath = PendingInstanceDeletionDirectory.GetMarkerPath(directory);
         var markerBytes = JsonSerializer.SerializeToUtf8Bytes(new PendingInstanceDeletionMarker(
-            3, Guid.NewGuid().ToString("N"), "A", matchesOwner ? InstanceDirectoryOwnership.Capture(directory) : "directory-v2:missing", DateTimeOffset.UtcNow));
+            4, Guid.NewGuid().ToString("N"), "A", DateTimeOffset.UtcNow));
         await File.WriteAllBytesAsync(markerPath, markerBytes);
         var data = Path.Combine(TempRoot, "data");
         Directory.CreateDirectory(data);
@@ -318,6 +222,180 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         var preserved = Assert.Single(Directory.EnumerateFiles(directory, PendingInstanceDeletionDirectory.MarkerFileName + ".*.orphaned"));
         Assert.Equal(markerBytes, await File.ReadAllBytesAsync(preserved));
         Assert.DoesNotContain("DefaultInstanceId", await File.ReadAllTextAsync(Path.Combine(data, "settings.json")));
+    }
+
+    [Fact]
+    public async Task LegacyPendingTransactionsWithStaleOwnerProofAreCleanedUpOrRecovered()
+    {
+        var (settings, _, _) = CreateService();
+        var root = settings.MinecraftDirectory;
+        var versions = Path.Combine(root, "versions");
+        var healthy = WriteVersion(root, "Healthy");
+        const string staleProof = "directory-v2:DEADBEEF:0000000000001234";
+
+        // 1. Legacy 0.11.x pending install directory with stale ownerProof (e.g. exFAT/FAT32 move)
+        var installTxId = "11111111000000000000000000000000";
+        var pendingInstall = Path.Combine(versions, ".bhl-install-pending-OldInstall-11111111");
+        Directory.CreateDirectory(pendingInstall);
+        await File.WriteAllTextAsync(
+            Path.Combine(pendingInstall, PendingInstanceInstallDirectory.MarkerFileName),
+            JsonSerializer.Serialize(new
+            {
+                schemaVersion = 2,
+                transactionId = installTxId,
+                ownerProof = staleProof,
+                logicalVersionName = "OldInstall",
+                installKind = "modpack",
+                initializeDefaultIfEmpty = false,
+                createdAtUtc = DateTimeOffset.UtcNow
+            }));
+
+        // 2. Legacy 0.11.x pending deletion directory (active + aborted) with stale ownerProof
+        var deleteTxId = "22222222000000000000000000000000";
+        var pendingDelete = Path.Combine(versions, ".bhl-delete-pending-OldDelete-22222222");
+        Directory.CreateDirectory(pendingDelete);
+        await File.WriteAllTextAsync(
+            Path.Combine(pendingDelete, PendingInstanceDeletionDirectory.AbortedMarkerFileName),
+            JsonSerializer.Serialize(new
+            {
+                schemaVersion = 3,
+                transactionId = deleteTxId,
+                versionName = "OldDelete",
+                ownerProof = staleProof,
+                createdAtUtc = DateTimeOffset.UtcNow
+            }));
+
+        // 3. Legacy 0.11.x pending rename staging directory with stale ownerProof
+        var renameTxId = "33333333000000000000000000000000";
+        var pendingRename = Path.Combine(versions, ".bhl-rename-pending-OldRename-33333333");
+        Directory.CreateDirectory(Path.Combine(pendingRename, "BHL"));
+        await File.WriteAllTextAsync(
+            Path.Combine(pendingRename, "OldRename.json"),
+            """{"id":"OldRename","jar":"OldRename","type":"release"}""");
+        await File.WriteAllTextAsync(Path.Combine(pendingRename, "OldRename.jar"), "client-jar");
+        await File.WriteAllTextAsync(
+            InstanceSettingsFingerprint.SettingsPath(pendingRename),
+            JsonSerializer.Serialize(new { Name = "OldRename", VersionName = "OldRename", InstanceDirectory = Path.Combine(versions, "OldRename") }));
+        await File.WriteAllTextAsync(
+            Path.Combine(pendingRename, PendingInstanceRenameDirectory.MarkerFileName),
+            JsonSerializer.Serialize(new
+            {
+                schemaVersion = 2,
+                transactionId = renameTxId,
+                ownerProof = staleProof,
+                oldName = "OldRename",
+                newName = "RecoveredRename",
+                updatedAtUtc = DateTimeOffset.UtcNow
+            }));
+
+        // 4. Legacy 0.11.x restore staging directory with stale ownerProof + legacy owner marker inside target
+        var restoreTxId = "44444444000000000000000000000000";
+        var pendingRestore = Path.Combine(versions, $".launcher-restore-{restoreTxId}");
+        Directory.CreateDirectory(Path.Combine(pendingRestore, "previous"));
+        await File.WriteAllTextAsync(Path.Combine(pendingRestore, "previous", "old.txt"), "old");
+        Directory.CreateDirectory(Path.Combine(healthy, "BHL"));
+        await File.WriteAllTextAsync(
+            Path.Combine(healthy, "BHL", ".launcher-restore-owner.json"),
+            JsonSerializer.Serialize(new { schemaVersion = 2, transactionId = restoreTxId, ownerProof = staleProof }));
+        await File.WriteAllTextAsync(
+            Path.Combine(pendingRestore, ".launcher-restore-transaction.json"),
+            JsonSerializer.Serialize(new
+            {
+                schemaVersion = 2,
+                transactionId = restoreTxId,
+                ownerProof = staleProof,
+                previousOwnerProof = staleProof,
+                versionName = "Healthy",
+                state = "committed",
+                createdAtUtc = DateTimeOffset.UtcNow
+            }));
+
+        var settingsService = new TestSettingsService(settings);
+        var repository = new JsonGameInstanceRepository(
+            settingsService,
+            logger: null,
+            moveDirectoryAsync: null,
+            deletionGuidFactory: null,
+            stageDeletionMove: null,
+            deleteStagedDirectory: null,
+            recycleStagedDirectory: path => Directory.Delete(path, recursive: true));
+
+        await new InstanceInstallCleanupService(settingsService).CleanupPendingAsync();
+        await repository.CleanupStagedVersionDirectoriesAsync(root);
+        await repository.RecoverPendingVersionRenamesAsync(root);
+        await new Launcher.Infrastructure.FileSystem.InstanceBackupService().RecoverPendingRestoresAsync(root);
+
+        Assert.False(Directory.Exists(pendingInstall));
+        Assert.False(Directory.Exists(pendingDelete));
+        Assert.False(Directory.Exists(pendingRename));
+        Assert.False(Directory.Exists(pendingRestore));
+        Assert.True(Directory.Exists(healthy));
+        Assert.False(File.Exists(Path.Combine(healthy, "BHL", ".launcher-restore-owner.json")));
+        var recoveredRename = Path.Combine(versions, "RecoveredRename");
+        Assert.True(File.Exists(Path.Combine(recoveredRename, "RecoveredRename.json")));
+        Assert.True(File.Exists(Path.Combine(recoveredRename, "RecoveredRename.jar")));
+        Assert.False(File.Exists(Path.Combine(recoveredRename, PendingInstanceRenameDirectory.MarkerFileName)));
+    }
+
+    [Fact]
+    public async Task LegacyAbortedRenameInStagingRecoversAndSkipsReparsePointDirectories()
+    {
+        var (settings, repository, _) = CreateService();
+        var root = settings.MinecraftDirectory;
+        var versions = Path.Combine(root, "versions");
+        Directory.CreateDirectory(versions);
+
+        // 1. Legacy 0.11.x staging directory with only .bhl-rename-aborted.json (stale ownerProof)
+        const string txId = "55555555000000000000000000000000";
+        var abortedStaging = Path.Combine(versions, ".bhl-rename-pending-AbortedOld-55555555");
+        Directory.CreateDirectory(Path.Combine(abortedStaging, "BHL"));
+        await File.WriteAllTextAsync(
+            Path.Combine(abortedStaging, "AbortedOld.json"),
+            """{"id":"AbortedOld","jar":"AbortedOld","type":"release"}""");
+        await File.WriteAllTextAsync(Path.Combine(abortedStaging, "AbortedOld.jar"), "client-jar");
+        await File.WriteAllTextAsync(
+            InstanceSettingsFingerprint.SettingsPath(abortedStaging),
+            JsonSerializer.Serialize(new { Name = "AbortedOld", VersionName = "AbortedOld", InstanceDirectory = Path.Combine(versions, "AbortedOld") }));
+        await File.WriteAllTextAsync(
+            Path.Combine(abortedStaging, PendingInstanceRenameDirectory.AbortedMarkerFileName),
+            JsonSerializer.Serialize(new
+            {
+                schemaVersion = 2,
+                transactionId = txId,
+                ownerProof = "directory-v2:DEADBEEF:0000000000009999",
+                oldName = "AbortedOld",
+                newName = "RecoveredAborted",
+                updatedAtUtc = DateTimeOffset.UtcNow
+            }));
+
+        // 2. Directory junction inside versions/ pointing to an external directory with an aborted marker
+        var externalTarget = Path.Combine(TempRoot, "external-target");
+        Directory.CreateDirectory(externalTarget);
+        var externalMarker = Path.Combine(externalTarget, PendingInstanceRenameDirectory.AbortedMarkerFileName);
+        await File.WriteAllTextAsync(externalMarker, """{"keep":true}""");
+        var junctionPath = Path.Combine(versions, "LinkedExternal");
+        using (var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            ArgumentList = { "/c", "mklink", "/J", junctionPath, externalTarget }
+        })!)
+        {
+            process.WaitForExit();
+            Assert.Equal(0, process.ExitCode);
+        }
+
+        await repository.RecoverPendingVersionRenamesAsync(root);
+
+        Assert.False(Directory.Exists(abortedStaging));
+        var recovered = Path.Combine(versions, "RecoveredAborted");
+        Assert.True(File.Exists(Path.Combine(recovered, "RecoveredAborted.json")));
+        Assert.True(File.Exists(Path.Combine(recovered, "RecoveredAborted.jar")));
+        Assert.False(File.Exists(Path.Combine(recovered, PendingInstanceRenameDirectory.MarkerFileName)));
+        Assert.False(File.Exists(Path.Combine(recovered, PendingInstanceRenameDirectory.AbortedMarkerFileName)));
+        Assert.True(File.Exists(externalMarker));
+        Assert.Equal("""{"keep":true}""", await File.ReadAllTextAsync(externalMarker));
     }
 
     [Theory]
@@ -407,7 +485,7 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         var other = Assert.Single(instances.Where(instance => instance.VersionName == "B"));
         other.Description = "keep";
         await service.SaveInstanceAsync(other);
-        var path = InstanceDirectoryOwnership.SettingsPath(otherDirectory);
+        var path = InstanceSettingsFingerprint.SettingsPath(otherDirectory);
         var bytes = await File.ReadAllBytesAsync(path);
         var original = Assert.Single(instances.Where(instance => instance.VersionName == "A"));
         original.VersionName = "B";
@@ -458,7 +536,7 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         var root = Path.Combine(TempRoot, "game");
         var selected = WriteVersion(root, "B");
         WriteVersion(root, "A");
-        var metadata = InstanceDirectoryOwnership.SettingsPath(selected);
+        var metadata = InstanceSettingsFingerprint.SettingsPath(selected);
         Directory.CreateDirectory(Path.GetDirectoryName(metadata)!);
         await File.WriteAllTextAsync(metadata, """{"Id":"selected","MemoryMb":6144}""");
         var data = Path.Combine(TempRoot, "data");
@@ -499,7 +577,7 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         Directory.CreateDirectory(data);
         WriteVersion(root, "A");
         var selected = WriteVersion(root, "B");
-        var metadata = InstanceDirectoryOwnership.SettingsPath(selected);
+        var metadata = InstanceSettingsFingerprint.SettingsPath(selected);
         Directory.CreateDirectory(Path.GetDirectoryName(metadata)!);
         await File.WriteAllTextAsync(metadata, """{"Id":"selected","MemoryMb":6144}""");
         var settingsPath = Path.Combine(data, "settings.json");
@@ -539,7 +617,7 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         foreach (var name in new[] { "A", "B" })
         {
             var directory = WriteVersion(root, name);
-            var path = InstanceDirectoryOwnership.SettingsPath(directory);
+            var path = InstanceSettingsFingerprint.SettingsPath(directory);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await File.WriteAllTextAsync(path, JsonSerializer.Serialize(new { Id = matches == 2 ? "selected" : "other" }));
         }
@@ -600,21 +678,6 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         Assert.Equal(recovered.InstanceDirectory, (await settingsService.LoadAsync()).DefaultInstanceDirectory);
         Assert.False(Directory.Exists(directory));
         Assert.False(File.Exists(Path.Combine(recovered.InstanceDirectory, ".bhl-rename-pending.json")));
-    }
-
-    [Fact]
-    public async Task InstallRecoveryPreservesSamePathReplacementWithCopiedMarker()
-    {
-        var (settings, _, _) = CreateService();
-        await using var transaction = await new InstanceInstallTransactionService().BeginAsync(settings.MinecraftDirectory, "Pack", "game", false);
-        var marker = await File.ReadAllTextAsync(Path.Combine(transaction.PendingDirectory, PendingInstanceInstallDirectory.MarkerFileName));
-        await transaction.AbortAsync();
-        Directory.CreateDirectory(transaction.PendingDirectory);
-        await File.WriteAllTextAsync(Path.Combine(transaction.PendingDirectory, PendingInstanceInstallDirectory.MarkerFileName), marker);
-        var keep = Path.Combine(transaction.PendingDirectory, "keep.txt");
-        await File.WriteAllTextAsync(keep, "replacement");
-        await new InstanceInstallCleanupService(new TestSettingsService(settings)).CleanupPendingAsync();
-        Assert.Equal("replacement", await File.ReadAllTextAsync(keep));
     }
 
     [Fact]
@@ -687,45 +750,6 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         using var process = await launcher.BuildProcessAsync("B", new CmlLib.Core.ProcessBuilder.MLaunchOption { JavaPath = "java.exe" });
         Assert.Contains(Path.Combine(destination, "A.jar"), process.StartInfo.Arguments);
         Assert.Equal(originalJson, await File.ReadAllBytesAsync(Path.Combine(destination, "A.json")));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ConfirmedOldSnapshotCannotRenameOrDeleteAReplacement(bool delete)
-    {
-        var (settings, _, service) = CreateService();
-        var directory = WriteVersion(settings.MinecraftDirectory, "A");
-        settings.DefaultInstanceDirectory = directory;
-        var old = Assert.Single(await service.GetInstancesAsync());
-        Directory.Move(directory, Path.Combine(settings.MinecraftDirectory, "versions", "Moved"));
-        WriteVersion(settings.MinecraftDirectory, "A");
-        if (delete) Assert.False(await service.DeleteInstanceAsync(old));
-        else await Assert.ThrowsAsync<GameInstanceMutationConflictException>(() => service.RenameInstanceAsync(old, "B", null));
-        Assert.True(File.Exists(Path.Combine(directory, "A.jar")));
-        Assert.False(Directory.Exists(Path.Combine(settings.MinecraftDirectory, "versions", "B")));
-        var current = Assert.Single((await service.GetInstancesAsync()).Where(instance => instance.InstanceDirectory == directory));
-        if (delete)
-        {
-            Assert.True(await service.DeleteInstanceAsync(current));
-            Assert.False(Directory.Exists(directory));
-            Assert.Equal(Path.Combine(settings.MinecraftDirectory, "versions", "Moved"), settings.DefaultInstanceDirectory);
-        }
-    }
-
-    [Fact]
-    public async Task FailedModpackImportCleanupPreservesAReplacementDirectory()
-    {
-        var (settings, _, service) = CreateService();
-        var directory = WriteVersion(settings.MinecraftDirectory, "A");
-        var imported = Assert.Single(await service.GetInstancesAsync());
-        Directory.Move(directory, Path.Combine(settings.MinecraftDirectory, "versions", "Moved"));
-        WriteVersion(settings.MinecraftDirectory, "A");
-        var cleanup = new ModpackImportCleanupCoordinator(service, null!, null!, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
-        await cleanup.CleanupFailedImportAsync(new ModpackImportSession(null) { ImportedInstance = imported });
-        Assert.True(File.Exists(Path.Combine(directory, "A.jar")));
-        Assert.True(Directory.Exists(Path.Combine(settings.MinecraftDirectory, "versions", "Moved")));
-        Assert.False(File.Exists(PendingInstanceDeletionDirectory.GetMarkerPath(directory)));
     }
 
     [Theory]
@@ -833,7 +857,7 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         }
         else if (lockedFile == "settings")
         {
-            path = InstanceDirectoryOwnership.SettingsPath(blocked);
+            path = InstanceSettingsFingerprint.SettingsPath(blocked);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await File.WriteAllTextAsync(path, "{}");
         }
@@ -852,10 +876,8 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         Assert.Equal(blocked, settings.DefaultInstanceDirectory);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task CatalogRefreshIsolatesDirectoriesChangedBetweenScans(bool replaceDirectory)
+    [Fact]
+    public async Task CatalogRefreshIsolatesDirectoriesChangedBetweenScans()
     {
         var settings = new LauncherSettings { MinecraftDirectory = Path.Combine(TempRoot, "game") };
         var directory = WriteVersion(settings.MinecraftDirectory, "A");
@@ -868,17 +890,9 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         settingsService.BeforeLoad = () =>
         {
             if (++loadCount != 3) return;
-            if (replaceDirectory)
-            {
-                Directory.Move(directory, Path.Combine(TempRoot, "old-A"));
-                WriteVersion(settings.MinecraftDirectory, "A");
-            }
-            else
-            {
-                var path = InstanceDirectoryOwnership.SettingsPath(directory);
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllText(path, "{\"Description\":\"changed\"}");
-            }
+            var path = InstanceSettingsFingerprint.SettingsPath(directory);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, "{\"Description\":\"changed\"}");
             WriteVersion(settings.MinecraftDirectory, "C");
         };
 
@@ -898,7 +912,7 @@ public sealed class InstanceDirectoryIdentityTests : TestTempDirectory
         Directory.CreateDirectory(data);
         var blocked = WriteVersion(root, "A");
         WriteVersion(root, "B");
-        var instanceSettings = InstanceDirectoryOwnership.SettingsPath(blocked);
+        var instanceSettings = InstanceSettingsFingerprint.SettingsPath(blocked);
         Directory.CreateDirectory(Path.GetDirectoryName(instanceSettings)!);
         await File.WriteAllTextAsync(instanceSettings, "{\"Id\":\"old-id\"}");
         var launcherSettings = Path.Combine(data, "settings.json");

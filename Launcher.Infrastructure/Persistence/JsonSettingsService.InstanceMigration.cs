@@ -35,7 +35,7 @@ public sealed partial class JsonSettingsService
                 .Where(InstanceDirectoryClassifier.IsInstanceDirectory)
                 .OrderBy(p => Path.GetFileName(p), StringComparer.OrdinalIgnoreCase).ToArray();
             // An unresolved transaction must not prevent selecting a usable instance,
-            // but its legacy ownership credentials must remain available to recovery.
+            // while legacy instance Id metadata is preserved until pending transactions finish.
             var hasPendingTransactions = InstanceDirectoryClassifier.HasPendingTransactions(allDirectories);
             var validDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var unavailableDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -50,7 +50,7 @@ public sealed partial class JsonSettingsService
             foreach (var directory in directories)
             {
                 if (!validDirectories.Contains(MinecraftDirectoryPath.Normalize(directory))) continue;
-                var path = InstanceDirectoryOwnership.SettingsPath(directory);
+                var path = InstanceSettingsFingerprint.SettingsPath(directory);
                 if (!File.Exists(path)) continue;
                 try
                 {
@@ -87,12 +87,11 @@ public sealed partial class JsonSettingsService
             foreach (var directory in directories)
             {
                 if (Directory.EnumerateFiles(directory, ".bhl-*.json").Any()) continue;
-                var path = InstanceDirectoryOwnership.SettingsPath(directory);
+                var path = InstanceSettingsFingerprint.SettingsPath(directory);
                 if (!File.Exists(path)) continue;
                 try
                 {
-                    using var directoryLease = Launcher.Infrastructure.FileSystem.WindowsDirectoryHandleMover.AcquireReadLease(directory);
-                    var digest = InstanceDirectoryOwnership.Digest(directory);
+                    var digest = InstanceSettingsFingerprint.Digest(directory);
                     var node = (JsonNode.Parse(await File.ReadAllTextAsync(path, cancellationToken)) as JsonObject ?? throw new JsonException("Instance settings must be an object."));
                     var keys = node.Select(p => p.Key).Where(k => k.Equals("Id", StringComparison.OrdinalIgnoreCase)).ToArray();
                     if (keys.Length == 0) continue;
@@ -108,7 +107,7 @@ public sealed partial class JsonSettingsService
                     await AtomicJsonFileWriter.WriteAsync(path, node, JsonOptions, cancellationToken,
                         validateDestination: () =>
                         {
-                            if (digest != InstanceDirectoryOwnership.Digest(directory))
+                            if (digest != InstanceSettingsFingerprint.Digest(directory))
                                 throw new IOException("Instance settings changed during migration.");
                         }).ConfigureAwait(false);
                 }

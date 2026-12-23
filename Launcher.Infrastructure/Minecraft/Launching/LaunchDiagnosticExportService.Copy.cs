@@ -6,10 +6,8 @@
 
 using System.IO;
 using System.IO.Compression;
-using System.Runtime.InteropServices;
 using System.Text;
 using Launcher.Application.Services;
-using Microsoft.Win32.SafeHandles;
 using Microsoft.Extensions.Logging;
 
 namespace Launcher.Infrastructure.Minecraft;
@@ -37,7 +35,6 @@ private static async Task<ExportOutcome> TryAddDiagnosticAsync(
             long initialLength;
             DateTime initialLastWriteTimeUtc;
             DateTime initialCreationTimeUtc;
-            WindowsFileIdentity initialIdentity;
             try
             {
                 await using var source = new FileStream(
@@ -53,8 +50,6 @@ private static async Task<ExportOutcome> TryAddDiagnosticAsync(
                 initialLength = source.Length;
                 initialLastWriteTimeUtc = File.GetLastWriteTimeUtc(diagnostic.Path);
                 initialCreationTimeUtc = File.GetCreationTimeUtc(diagnostic.Path);
-                if (!TryGetFileIdentity(source.SafeFileHandle, out initialIdentity))
-                    return CreateSkippedOutcome(diagnostic, "io-error");
                 if (initialLength > limits.MaxSourceFileBytes)
                     return CreateSkippedOutcome(diagnostic, "file-too-large");
                 if (initialLength > remainingTotalBytes)
@@ -68,18 +63,9 @@ private static async Task<ExportOutcome> TryAddDiagnosticAsync(
                     81920,
                     useAsync: true);
                 await CopyRedactedTextAsync(source, staging, sensitiveValues, cancellationToken);
-                await using var verificationSource = new FileStream(
-                    diagnostic.Path,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.ReadWrite | FileShare.Delete,
-                    1,
-                    useAsync: false);
                 if (source.Length != initialLength
                     || File.GetLastWriteTimeUtc(diagnostic.Path) != initialLastWriteTimeUtc
                     || File.GetCreationTimeUtc(diagnostic.Path) != initialCreationTimeUtc
-                    || !TryGetFileIdentity(verificationSource.SafeFileHandle, out var currentIdentity)
-                    || currentIdentity != initialIdentity
                     || !TryValidateSafePath(diagnostic.Path, out validationReason))
                 {
                     return CreateSkippedOutcome(

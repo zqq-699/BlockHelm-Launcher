@@ -59,9 +59,7 @@ internal sealed class GameInstanceSettingsStore(ILogger logger)
                 var versionName = Path.GetFileName(versionDirectory);
                 if (!File.Exists(settingsPath) && InstanceVersionFiles.TryResolveVersionJsonPath(versionDirectory, versionName) is null)
                     continue;
-                using var directoryLease = WindowsDirectoryHandleMover.AcquireReadLease(versionDirectory);
-                var proof = InstanceDirectoryOwnership.Capture(versionDirectory);
-                var digest = InstanceDirectoryOwnership.Digest(versionDirectory);
+                var digest = InstanceSettingsFingerprint.Digest(versionDirectory);
                 var instance = File.Exists(settingsPath)
                     ? await TryLoadAsync(settingsPath, cancellationToken).ConfigureAwait(false)
                     : null;
@@ -74,9 +72,9 @@ internal sealed class GameInstanceSettingsStore(ILogger logger)
                 instance.Name = versionName;
                 instance.VersionName = versionName;
                 instance.InstanceDirectory = MinecraftDirectoryPath.Normalize(versionDirectory);
-                if (digest != InstanceDirectoryOwnership.Digest(versionDirectory))
+                if (digest != InstanceSettingsFingerprint.Digest(versionDirectory))
                     throw new GameInstanceMutationConflictException(versionDirectory, versionName);
-                InstanceDirectoryOwnership.Observe(instance, proof, digest);
+                InstanceSettingsFingerprint.Observe(instance, digest);
                 storedInstances.Add(instance);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or GameInstanceMutationConflictException)
@@ -111,7 +109,6 @@ internal sealed class GameInstanceSettingsStore(ILogger logger)
             if (!Directory.Exists(versionDirectory))
                 continue;
 
-            using var directoryLease = WindowsDirectoryHandleMover.AcquireReadLease(versionDirectory);
             var snapshot = CreateStorageSnapshot(instance, versionDirectory, versionName);
             await SaveSnapshotAsync(instance, versionDirectory, snapshot, cancellationToken)
                 .ConfigureAwait(false);
@@ -130,8 +127,10 @@ internal sealed class GameInstanceSettingsStore(ILogger logger)
         var versionDirectory = new VersionDirectoryManager(logger).GetVersionDirectory(minecraftDirectory, versionName);
         if (!MinecraftDirectoryPath.Equals(versionDirectory, instance.InstanceDirectory))
             throw new GameInstanceMutationConflictException(instance.InstanceDirectory, versionName);
-        using var directoryLease = WindowsDirectoryHandleMover.AcquireReadLease(versionDirectory);
-        InstanceDirectoryOwnership.EnsureCurrent(instance);
+        if (!Directory.Exists(versionDirectory))
+            throw new DirectoryNotFoundException($"Instance directory not found: {versionDirectory}");
+        if (InstanceSettingsFingerprint.IsObserved(instance))
+            InstanceSettingsFingerprint.EnsureCurrent(instance);
         var snapshot = CreateStorageSnapshot(instance, versionDirectory, versionName);
         await SaveSnapshotAsync(instance, versionDirectory, snapshot, cancellationToken)
             .ConfigureAwait(false);
@@ -143,10 +142,9 @@ internal sealed class GameInstanceSettingsStore(ILogger logger)
         GameInstance snapshot,
         CancellationToken cancellationToken)
     {
-        var ownerProof = InstanceDirectoryOwnership.Capture(directory);
-        var previousDigest = InstanceDirectoryOwnership.Digest(directory);
-        if (InstanceDirectoryOwnership.IsObserved(instance))
-            InstanceDirectoryOwnership.EnsureCurrent(instance);
+        var previousDigest = InstanceSettingsFingerprint.Digest(directory);
+        if (InstanceSettingsFingerprint.IsObserved(instance))
+            InstanceSettingsFingerprint.EnsureCurrent(instance);
         else if (previousDigest != "missing")
             throw new GameInstanceMutationConflictException(directory, snapshot.VersionName);
         var storage = JsonSerializer.SerializeToNode(snapshot, JsonOptions)!.AsObject();
@@ -171,32 +169,17 @@ internal sealed class GameInstanceSettingsStore(ILogger logger)
         await AtomicJsonFileWriter.WriteAsync(settingsPath, storage, JsonOptions, cancellationToken,
             validateDestination: () =>
             {
-                if (!InstanceDirectoryOwnership.Matches(directory, ownerProof) || previousDigest != InstanceDirectoryOwnership.Digest(directory))
+                if (!Directory.Exists(directory) || previousDigest != InstanceSettingsFingerprint.Digest(directory))
                     throw new GameInstanceMutationConflictException(directory, snapshot.VersionName);
             }).ConfigureAwait(false);
-        if (writtenDigest != InstanceDirectoryOwnership.Digest(directory))
+        if (writtenDigest != InstanceSettingsFingerprint.Digest(directory))
             throw new GameInstanceMutationConflictException(directory, snapshot.VersionName);
         // Keep the digest of our own bytes, never adopt an external writer's later contents.
-        InstanceDirectoryOwnership.Observe(instance, ownerProof, writtenDigest);
+        InstanceSettingsFingerprint.Observe(instance, writtenDigest);
     }
-
-    public async Task EnsureIdentityAsync(
-        string versionDirectory,
-        string expectedInstanceDirectory,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!InstanceDirectoryOwnership.Matches(versionDirectory, expectedInstanceDirectory))
-            throw new GameInstanceMutationConflictException(versionDirectory, Path.GetFileName(versionDirectory));
-        await Task.CompletedTask;
-    }
-
-    public static bool HasIdentity(string versionDirectory, string expectedInstanceDirectory)
-        => InstanceDirectoryOwnership.Matches(versionDirectory, expectedInstanceDirectory);
 
     public async Task CompleteRenameAsync(
         string versionDirectory,
-        string instanceDirectory,
         string newVersionName,
         string? newIconSource,
         DateTimeOffset updatedAt,
@@ -206,11 +189,9 @@ internal sealed class GameInstanceSettingsStore(ILogger logger)
         if (!File.Exists(settingsPath))
             throw new FileNotFoundException("Instance settings were not found while completing rename.", settingsPath);
 
-        var digest = InstanceDirectoryOwnership.Digest(versionDirectory);
+        var digest = InstanceSettingsFingerprint.Digest(versionDirectory);
         var instance = await TryLoadAsync(settingsPath, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidDataException("Instance settings could not be read while completing rename.");
-        if (!HasIdentity(versionDirectory, instanceDirectory))
-            throw new InvalidDataException("Pending rename marker does not match the instance settings.");
 
         instance.Name = newVersionName;
         instance.VersionName = newVersionName;
@@ -228,7 +209,7 @@ internal sealed class GameInstanceSettingsStore(ILogger logger)
         await AtomicJsonFileWriter.WriteAsync(settingsPath, stored, JsonOptions, cancellationToken,
                 validateDestination: () =>
                 {
-                    if (!HasIdentity(versionDirectory, instanceDirectory) || digest != InstanceDirectoryOwnership.Digest(versionDirectory))
+                    if (!Directory.Exists(versionDirectory) || digest != InstanceSettingsFingerprint.Digest(versionDirectory))
                         throw new GameInstanceMutationConflictException(versionDirectory, newVersionName);
                 })
             .ConfigureAwait(false);
@@ -239,18 +220,14 @@ internal sealed class GameInstanceSettingsStore(ILogger logger)
         string finalDirectory,
         string logicalVersionName,
         GameInstance instance,
-        string expectedOwnerProof,
         CancellationToken cancellationToken)
     {
-        using var directoryLease = WindowsDirectoryHandleMover.AcquireReadLease(pendingDirectory);
+        if (!Directory.Exists(pendingDirectory))
+            throw new DirectoryNotFoundException($"Install staging directory not found: {pendingDirectory}");
         var settingsPath = GetSettingsPath(pendingDirectory);
         var snapshot = CreateStorageSnapshot(instance, finalDirectory, logicalVersionName);
-        await AtomicJsonFileWriter.WriteAsync(settingsPath, snapshot, JsonOptions, cancellationToken,
-            validateDestination: () =>
-            {
-                if (!HasIdentity(pendingDirectory, expectedOwnerProof))
-                    throw new GameInstanceMutationConflictException(pendingDirectory, logicalVersionName);
-            }).ConfigureAwait(false);
+        await AtomicJsonFileWriter.WriteAsync(settingsPath, snapshot, JsonOptions, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async Task<GameInstance?> TryLoadAsync(string settingsPath, CancellationToken cancellationToken)

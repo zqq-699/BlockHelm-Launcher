@@ -288,7 +288,7 @@ public sealed partial class InstanceModManagementSettingsViewModel : GameSetting
 
     public void ResumeLocalWatchersAfterInstanceRename(bool restart = true)
     {
-        if (restart && isSectionActive)
+        if (restart)
         {
             Interlocked.Increment(ref lifecycleGeneration);
             loadTask = null;

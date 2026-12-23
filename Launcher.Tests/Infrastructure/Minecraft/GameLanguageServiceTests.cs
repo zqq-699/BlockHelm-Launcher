@@ -12,18 +12,14 @@ namespace Launcher.Tests.Infrastructure.Minecraft;
 
 public sealed class GameLanguageServiceTests : TestTempDirectory
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task LanguageSynchronizationDoesNotRecreateOrModifyAnObsoleteInstance(bool replace)
+    [Fact]
+    public async Task LanguageSynchronizationDoesNotRecreateMissingInstance()
     {
         var instance = CreateInstance("1.20.1");
         Directory.CreateDirectory(instance.InstanceDirectory);
-        Launcher.Infrastructure.Persistence.InstanceDirectoryOwnership.Observe(instance);
         Directory.Move(instance.InstanceDirectory, instance.InstanceDirectory + "-moved");
-        if (replace) Directory.CreateDirectory(instance.InstanceDirectory);
         await Assert.ThrowsAnyAsync<Exception>(() => new GameLanguageService().ApplyLauncherLanguageAsync(instance, LauncherLanguages.SimplifiedChinese));
-        Assert.Equal(replace, Directory.Exists(instance.InstanceDirectory));
+        Assert.False(Directory.Exists(instance.InstanceDirectory));
         Assert.False(File.Exists(Path.Combine(instance.InstanceDirectory, "options.txt")));
     }
 

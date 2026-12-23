@@ -73,15 +73,16 @@ public sealed class ModpackExportService : IModpackExportService
 
         try
         {
-            using var instanceScope = FileSystem.InstanceContentOwnership.Open(request.Instance, request.Instance.InstanceDirectory);
+            var root = Path.GetFullPath(request.Instance.InstanceDirectory);
+            Minecraft.MinecraftPathGuard.EnsureNoReparsePoints(root, root, "Instance directory");
             return request.Kind switch
             {
-                ModpackExportKind.CurseForge => await curseForgeExporter.ExportAsync(request, cancellationToken, () => instanceScope.IsCurrent).ConfigureAwait(false),
-                ModpackExportKind.Modrinth => await modrinthExporter.ExportAsync(request, cancellationToken, () => instanceScope.IsCurrent).ConfigureAwait(false),
+                ModpackExportKind.CurseForge => await curseForgeExporter.ExportAsync(request, cancellationToken).ConfigureAwait(false),
+                ModpackExportKind.Modrinth => await modrinthExporter.ExportAsync(request, cancellationToken).ConfigureAwait(false),
                 _ => Failure(ModpackExportFailureReason.UnsupportedType)
             };
         }
-        catch (Exception exception) when (exception is GameInstanceMutationConflictException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is GameInstanceMutationConflictException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
             logger.LogWarning(exception, "Instance export target is unavailable or changed. InstanceDirectory={InstanceDirectory}", request.Instance.InstanceDirectory);
             return Failure(ModpackExportFailureReason.FileSystemError);

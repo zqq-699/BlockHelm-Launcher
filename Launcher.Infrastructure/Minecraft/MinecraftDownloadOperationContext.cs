@@ -97,7 +97,7 @@ internal sealed class MinecraftDownloadOperationContext : IDisposable
     public void MarkVerified(string destinationPath, DownloadIntegrityExpectation integrity)
     {
         var key = CreateVerificationKey(destinationPath, integrity);
-        if (WindowsFileSnapshot.TryCapture(destinationPath, out var snapshot))
+        if (VerifiedFileSnapshot.TryCapture(destinationPath, out var snapshot))
             verifiedAssets[key] = snapshot;
         else
             verifiedAssets.TryRemove(key, out _);
@@ -111,7 +111,7 @@ internal sealed class MinecraftDownloadOperationContext : IDisposable
         if (!verifiedAssets.TryGetValue(key, out var expectedSnapshot))
             return null;
 
-        var lease = WindowsFileSnapshot.TryAcquire(destinationPath);
+        var lease = VerifiedFileSnapshot.TryAcquire(destinationPath);
         if (lease is not null && lease.Snapshot == expectedSnapshot)
             return lease;
 

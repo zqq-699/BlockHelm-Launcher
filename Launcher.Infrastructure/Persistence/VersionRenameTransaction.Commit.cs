@@ -36,13 +36,13 @@ internal sealed partial class VersionRenameTransaction
                 if (targetAttempt == MaxStagingTargets)
                     break;
                 currentMarker = marker with { TransactionId = guidFactory().ToString("N") };
-                await WriteOwnedMarkerAsync(sourceDirectory, currentMarker, cancellationToken).ConfigureAwait(false);
+                await WriteMarkerAsync(sourceDirectory, currentMarker, cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
             try
             {
-                await MoveWithRetryAsync(sourceDirectory, stagedDirectory, marker.OwnerProof, cancellationToken)
+                await MoveWithRetryAsync(sourceDirectory, stagedDirectory, cancellationToken)
                     .ConfigureAwait(false);
                 logger.LogDebug(
                     "Instance rename entered committed staging. OldName={OldName} NewName={NewName} StagedDirectory={StagedDirectory}",
@@ -60,7 +60,7 @@ internal sealed partial class VersionRenameTransaction
                 if (targetAttempt == MaxStagingTargets)
                     break;
                 currentMarker = marker with { TransactionId = guidFactory().ToString("N") };
-                await WriteOwnedMarkerAsync(sourceDirectory, currentMarker, cancellationToken).ConfigureAwait(false);
+                await WriteMarkerAsync(sourceDirectory, currentMarker, cancellationToken).ConfigureAwait(false);
             }
             catch
             {
@@ -78,7 +78,7 @@ internal sealed partial class VersionRenameTransaction
         PendingInstanceRenameMarker marker,
         CancellationToken cancellationToken)
     {
-        await EnsureOwnedOrQuarantineAsync(currentDirectory, marker, cancellationToken).ConfigureAwait(false);
+        await EnsureMarkerMatchesAsync(currentDirectory, marker, cancellationToken).ConfigureAwait(false);
         var destinationDirectory = GetDestinationDirectory(currentDirectory, marker.NewName);
 
         if (PendingInstanceRenameDirectory.IsPending(currentDirectory))
@@ -98,10 +98,9 @@ internal sealed partial class VersionRenameTransaction
 
             try
             {
-                await MoveOwnedDirectoryAsync(
+                await MoveDirectoryInternalAsync(
                         currentDirectory,
                         destinationDirectory,
-                        marker.OwnerProof,
                         cancellationToken)
                     .ConfigureAwait(false);
                 currentDirectory = destinationDirectory;
@@ -123,13 +122,12 @@ internal sealed partial class VersionRenameTransaction
                 }
             }
 
-            await EnsureOwnedOrQuarantineAsync(currentDirectory, marker, CancellationToken.None)
+            await EnsureMarkerMatchesAsync(currentDirectory, marker, CancellationToken.None)
                 .ConfigureAwait(false);
         }
 
         await instanceSettingsStore.CompleteRenameAsync(
             currentDirectory,
-            marker.OwnerProof,
             marker.NewName,
             marker.NewIconSource,
             marker.UpdatedAtUtc,
@@ -138,8 +136,7 @@ internal sealed partial class VersionRenameTransaction
             PendingInstanceRenameDirectory.GetMarkerPath(currentDirectory),
             cancellationToken).ConfigureAwait(false);
         logger.LogInformation(
-            "Pending instance rename completed. OwnerProof={OwnerProof} OldName={OldName} NewName={NewName}",
-            marker.OwnerProof,
+            "Pending instance rename completed. OldName={OldName} NewName={NewName}",
             marker.OldName,
             marker.NewName);
     }
@@ -184,7 +181,7 @@ internal sealed partial class VersionRenameTransaction
         PendingInstanceRenameMarker marker,
         CancellationToken cancellationToken)
     {
-        await EnsureOwnedOrQuarantineAsync(currentDirectory, marker, cancellationToken).ConfigureAwait(false);
+        await EnsureMarkerMatchesAsync(currentDirectory, marker, cancellationToken).ConfigureAwait(false);
         await RestoreArtifactsAsync(currentDirectory, marker, cancellationToken).ConfigureAwait(false);
 
         if (PendingInstanceRenameDirectory.IsPending(currentDirectory))
@@ -193,16 +190,14 @@ internal sealed partial class VersionRenameTransaction
             if (IsPathOccupied(originalDirectory))
                 throw new IOException($"Rename rollback destination already exists: {originalDirectory}");
 
-            await EnsureOwnedOrQuarantineAsync(currentDirectory, marker, cancellationToken).ConfigureAwait(false);
-            await MoveWithRetryAsync(currentDirectory, originalDirectory, marker.OwnerProof, cancellationToken)
+            await MoveWithRetryAsync(currentDirectory, originalDirectory, cancellationToken)
                 .ConfigureAwait(false);
             currentDirectory = originalDirectory;
         }
 
         await DeleteOrQuarantineMarkerAsync(currentDirectory, cancellationToken).ConfigureAwait(false);
         logger.LogWarning(
-            "Pending instance rename was rolled back because its destination is occupied. OwnerProof={OwnerProof} OldName={OldName} NewName={NewName}",
-            marker.OwnerProof,
+            "Pending instance rename was rolled back because its destination is occupied. OldName={OldName} NewName={NewName}",
             marker.OldName,
             marker.NewName);
     }

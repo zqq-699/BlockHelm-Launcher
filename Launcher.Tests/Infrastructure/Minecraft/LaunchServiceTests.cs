@@ -22,7 +22,6 @@ public sealed class LaunchServiceTests : TestTempDirectory
         var settings = CreateSettings();
         var instance = CreateInstance(settings.MinecraftDirectory, ".launcher-restore-orphan");
         Directory.CreateDirectory(instance.InstanceDirectory);
-        Launcher.Infrastructure.Persistence.InstanceDirectoryOwnership.Observe(instance);
         var repair = new FakeRepairService();
         var factory = new FakeLauncherFactory();
         var service = CreateService(repair, factory);
@@ -35,22 +34,18 @@ public sealed class LaunchServiceTests : TestTempDirectory
         Assert.Null(factory.Launcher.LastVersionName);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task StaleLaunchDoesNotCreateDiagnosticsInAnObsoleteOrReplacedDirectory(bool replace)
+    [Fact]
+    public async Task StaleLaunchDoesNotCreateDiagnosticsInAMissingDirectory()
     {
         var settings = CreateSettings();
         var instance = CreateInstance(settings.MinecraftDirectory, "A");
         Directory.CreateDirectory(instance.InstanceDirectory);
-        Launcher.Infrastructure.Persistence.InstanceDirectoryOwnership.Observe(instance);
+        Launcher.Infrastructure.Persistence.InstanceSettingsFingerprint.Observe(instance);
         Directory.Move(instance.InstanceDirectory, instance.InstanceDirectory + "-moved");
-        if (replace) Directory.CreateDirectory(instance.InstanceDirectory);
         var factory = new FakeLauncherFactory();
         var service = CreateService(launcher: factory);
         await Assert.ThrowsAsync<LaunchFailedException>(() => service.LaunchAsync(instance, CreateAccount(), settings, null));
-        Assert.Equal(replace, Directory.Exists(instance.InstanceDirectory));
-        if (replace) Assert.Empty(Directory.EnumerateFileSystemEntries(instance.InstanceDirectory));
+        Assert.False(Directory.Exists(instance.InstanceDirectory));
         Assert.Null(factory.Launcher.LastVersionName);
     }
 

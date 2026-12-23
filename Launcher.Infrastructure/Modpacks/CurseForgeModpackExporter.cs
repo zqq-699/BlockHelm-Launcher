@@ -51,8 +51,7 @@ internal sealed class CurseForgeModpackExporter
 
     public async Task<ModpackExportResult> ExportAsync(
         ModpackExportRequest request,
-        CancellationToken cancellationToken,
-        Func<bool>? isCurrent = null)
+        CancellationToken cancellationToken)
     {
         logger.LogInformation(
             "CurseForge modpack export started. InstanceDirectory={InstanceDirectory} IncludeMods={IncludeMods} IncludeDisabledMods={IncludeDisabledMods} IncludeResourcePacks={IncludeResourcePacks} IncludeShaderPacks={IncludeShaderPacks} IncludeConfig={IncludeConfig}",
@@ -93,8 +92,7 @@ internal sealed class CurseForgeModpackExporter
                     "manifest.json",
                     CreateManifest(request, manifestFiles),
                     overrideFiles,
-                    cancellationToken,
-                    isCurrent)
+                    cancellationToken)
                 .ConfigureAwait(false);
 
             logger.LogInformation(

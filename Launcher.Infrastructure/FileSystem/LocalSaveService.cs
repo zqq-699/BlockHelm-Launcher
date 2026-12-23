@@ -77,18 +77,18 @@ public sealed class LocalSaveService : ILocalSaveService
         return Task.Run(
             () =>
             {
-                using var instanceScope = InstanceContentOwnership.Open(instance, instance.InstanceDirectory);
+                var root = Path.GetFullPath(instance.InstanceDirectory);
+                if (!Directory.Exists(root))
+                    throw new DirectoryNotFoundException($"Instance directory not found: {root}");
+                var savesDirectory = GetSavesDirectory(instance);
+                Minecraft.MinecraftPathGuard.EnsureWithin(savesDirectory, root, "Instance saves directory");
+                Minecraft.MinecraftPathGuard.EnsureNoReparsePoints(root, savesDirectory, "Instance saves directory");
                 return archiveImporter.Import(
-                instance.InstanceDirectory,
-                GetSavesDirectory(instance),
-                archivePath,
-                path =>
-                {
-                    using var scope = InstanceContentOwnership.Open(instance, GetSavesDirectory(instance));
-                    return scope.Bind(ToLocalSave(path));
-                },
-                cancellationToken,
-                instanceScope);
+                    instance.InstanceDirectory,
+                    savesDirectory,
+                    archivePath,
+                    ToLocalSave,
+                    cancellationToken);
             },
             cancellationToken);
     }
@@ -110,8 +110,10 @@ public sealed class LocalSaveService : ILocalSaveService
     private IReadOnlyList<LocalSave> LoadSaves(GameInstance instance, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var root = Path.GetFullPath(instance.InstanceDirectory);
         var savesDirectory = GetSavesDirectory(instance);
-        using var contentScope = InstanceContentOwnership.Open(instance, savesDirectory);
+        Minecraft.MinecraftPathGuard.EnsureWithin(savesDirectory, root, "Instance saves directory");
+        Minecraft.MinecraftPathGuard.EnsureNoReparsePoints(root, savesDirectory, "Instance saves directory");
         if (!Directory.Exists(savesDirectory))
         {
             snapshots.Remove(savesDirectory);
@@ -134,10 +136,8 @@ public sealed class LocalSaveService : ILocalSaveService
             return [];
         }
 
-        var snapshot = snapshots.GetOrCreate(savesDirectory, contentScope.CacheIdentity);
-        var saves = snapshot.Reconcile(inventory, static item => item.FullPath, ToLocalSave,
-            save => InstanceContentOwnership.CanReuse(save, save.FullPath));
-        foreach (var save in saves) contentScope.Bind(save);
+        var snapshot = snapshots.GetOrCreate(savesDirectory);
+        var saves = snapshot.Reconcile(inventory, static item => item.FullPath, ToLocalSave);
         logger.LogDebug("Local save inventory checked. InstanceDirectory={InstanceDirectory} Count={SaveCount}", instance.InstanceDirectory, saves.Count);
         return saves;
     }
@@ -145,7 +145,6 @@ public sealed class LocalSaveService : ILocalSaveService
     private void DeleteCore(LocalSave save, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var contentLease = InstanceContentOwnership.Acquire(save, save.FullPath);
         if (!Directory.Exists(save.FullPath))
         {
             logger.LogDebug("Skipping local save delete because directory does not exist. Path={Path}", save.FullPath);

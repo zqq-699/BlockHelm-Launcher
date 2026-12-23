@@ -241,7 +241,7 @@ public sealed partial class InstanceSaveManagementSettingsViewModel : GameSettin
 
     public void ResumeLocalWatchersAfterInstanceRename(bool restart = true)
     {
-        if (restart && isSectionActive)
+        if (restart)
         {
             Interlocked.Increment(ref lifecycleGeneration);
             loadTask = null;

@@ -137,6 +137,30 @@ public sealed class JsonGameInstanceRepositoryTests : TestTempDirectory
         Assert.Equal("keep replacement", reloaded.Description);
     }
 
+    [Fact]
+    public async Task UnobservedInstanceCannotOverwriteExistingSettingsFile()
+    {
+        var (settings, settingsService) = CreateSettings();
+        var repository = new JsonGameInstanceRepository(settingsService);
+        var directory = await CreateStoredInstanceAsync(repository, settings.MinecraftDirectory, "Test");
+        var loaded = Assert.Single(await repository.GetAllAsync());
+        loaded.Description = "persisted";
+        await repository.UpdateInstanceAsync(settings.MinecraftDirectory, loaded);
+        var settingsPath = InstanceSettingsFingerprint.SettingsPath(directory);
+        var expectedBytes = await File.ReadAllBytesAsync(settingsPath);
+
+        var unobserved = CreateInstance("unobserved", "Test", directory);
+        unobserved.Description = "overwrite attempt";
+
+        await Assert.ThrowsAsync<GameInstanceMutationConflictException>(() =>
+            repository.UpdateInstanceAsync(settings.MinecraftDirectory, unobserved));
+        await Assert.ThrowsAsync<GameInstanceMutationConflictException>(() =>
+            repository.SaveAllAsync([unobserved]));
+
+        Assert.Equal(expectedBytes, await File.ReadAllBytesAsync(settingsPath));
+        Assert.Equal("persisted", Assert.Single(await repository.GetAllAsync()).Description);
+    }
+
     [Theory]
     [InlineData(".")]
     [InlineData("..")]
@@ -226,52 +250,7 @@ public sealed class JsonGameInstanceRepositoryTests : TestTempDirectory
     }
 
     [Fact]
-    public async Task RenameDoesNotRollbackDifferentInstanceInjectedAfterFinalMove()
-    {
-        var (settings, settingsService) = CreateSettings();
-        var versionsDirectory = Path.Combine(settings.MinecraftDirectory, "versions");
-        var displacedOriginal = Path.Combine(versionsDirectory, "displaced-original");
-        var moveAttempts = 0;
-        var repository = new JsonGameInstanceRepository(
-            settingsService,
-            moveDirectoryAsync: (source, destination, _) =>
-            {
-                moveAttempts++;
-                Directory.Move(source, destination);
-                if (string.Equals(Path.GetFileName(destination), "New Pack", StringComparison.OrdinalIgnoreCase))
-                {
-                    Directory.Move(destination, displacedOriginal);
-                    CreateVersionDirectory(settings.MinecraftDirectory, "New Pack");
-                    WriteInstanceSettings(destination, "replacement");
-                    File.Copy(
-                        Path.Combine(displacedOriginal, ".bhl-rename-pending.json"),
-                        Path.Combine(destination, ".bhl-rename-pending.json"));
-                    File.WriteAllText(Path.Combine(destination, "replacement.txt"), "keep");
-                }
-
-                return Task.CompletedTask;
-            });
-        var oldDirectory = await CreateStoredInstanceAsync(repository, settings.MinecraftDirectory, "Old Pack");
-        var instance = Assert.Single(await repository.GetAllAsync());
-
-        await Assert.ThrowsAsync<GameInstanceMutationConflictException>(() => repository.RenameVersionAsync(
-            settings.MinecraftDirectory,
-            instance,
-            "New Pack",
-            null,
-            DateTimeOffset.UtcNow));
-
-        var replacementDirectory = Path.Combine(versionsDirectory, "New Pack");
-        Assert.Equal(2, moveAttempts);
-        Assert.False(Directory.Exists(oldDirectory));
-        Assert.True(Directory.Exists(displacedOriginal));
-        Assert.Equal("keep", await File.ReadAllTextAsync(Path.Combine(replacementDirectory, "replacement.txt")));
-        Assert.True(File.Exists(Path.Combine(replacementDirectory, ".bhl-rename-aborted.json")));
-        Assert.False(File.Exists(Path.Combine(replacementDirectory, ".bhl-rename-pending.json")));
-    }
-
-    [Fact]
-    public async Task StageVersionForDeletionRejectsSameNameReplacementBeforeWritingMarkerOrMoving()
+    public async Task StageVersionForDeletionRejectsMismatchedExpectedDirectoryBeforeMoving()
     {
         var (settings, settingsService) = CreateSettings();
         var moveAttempts = 0;
@@ -283,9 +262,6 @@ public sealed class JsonGameInstanceRepositoryTests : TestTempDirectory
             stageDeletionMove: (_, _) => moveAttempts++,
             deleteStagedDirectory: null);
         var directory = await CreateStoredInstanceAsync(repository, settings.MinecraftDirectory, "Test");
-        Directory.Delete(directory, recursive: true);
-        CreateVersionDirectory(settings.MinecraftDirectory, "Test");
-        await repository.SaveAllAsync([CreateInstance("replacement", "Test", directory)]);
         await File.WriteAllTextAsync(Path.Combine(directory, "replacement.txt"), "keep");
 
         await Assert.ThrowsAsync<GameInstanceMutationConflictException>(() =>
@@ -296,39 +272,6 @@ public sealed class JsonGameInstanceRepositoryTests : TestTempDirectory
         Assert.False(File.Exists(Path.Combine(directory, ".bhl-delete-pending-.json")));
     }
 
-    [Fact]
-    public async Task SchemaTwoDeletionMarkerWithDifferentInstanceIdIsNeverCleaned()
-    {
-        var (settings, settingsService) = CreateSettings();
-        var stagedDirectory = Path.Combine(
-            settings.MinecraftDirectory,
-            "versions",
-            ".bhl-delete-pending-Test-a83f21c4");
-        Directory.CreateDirectory(stagedDirectory);
-        WriteInstanceSettings(stagedDirectory, "replacement");
-        await File.WriteAllTextAsync(
-            Path.Combine(stagedDirectory, ".bhl-delete-pending-.json"),
-            """{"schemaVersion":2,"transactionId":"a83f21c4000000000000000000000000","versionName":"Test","instanceId":"expected","createdAtUtc":"2026-07-13T00:00:00Z"}""");
-        var recycleAttempts = 0;
-        var deleteAttempts = 0;
-        var repository = new JsonGameInstanceRepository(
-            settingsService,
-            logger: null,
-            moveDirectoryAsync: null,
-            deletionGuidFactory: null,
-            stageDeletionMove: null,
-            deleteStagedDirectory: (_, _) => deleteAttempts++,
-            recycleStagedDirectory: _ => recycleAttempts++);
-
-        await repository.CleanupStagedVersionDirectoriesAsync(settings.MinecraftDirectory);
-        await repository.CleanupStagedVersionDirectoriesAsync(settings.MinecraftDirectory);
-
-        Assert.True(Directory.Exists(stagedDirectory));
-        Assert.True(File.Exists(Path.Combine(stagedDirectory, ".bhl-delete-aborted.json")));
-        Assert.Equal(0, recycleAttempts);
-        Assert.Equal(0, deleteAttempts);
-    }
-
     [Theory]
     [InlineData(1, false, false)]
     [InlineData(1, true, false)]
@@ -336,6 +279,7 @@ public sealed class JsonGameInstanceRepositoryTests : TestTempDirectory
     [InlineData(1, true, true)]
     [InlineData(3, false, false)]
     [InlineData(3, true, false)]
+    [InlineData(3, false, true)]
     public async Task TryDeleteStagedVersionDirectoryUsesRecycleBinBeforePermanentDeletion(int schemaVersion, bool recycleFails, bool wasQuarantined)
     {
         var (settings, settingsService) = CreateSettings();
@@ -388,11 +332,11 @@ public sealed class JsonGameInstanceRepositoryTests : TestTempDirectory
         Assert.True(File.Exists(Path.Combine(stagedDirectory, PendingInstanceDeletionDirectory.AbortedMarkerFileName)));
     }
 
-    private static void WriteDeletionMarker(string directory, string versionName, string transactionId, int schemaVersion = 3, bool wasQuarantined = false)
+    private static void WriteDeletionMarker(string directory, string versionName, string transactionId, int schemaVersion = 4, bool wasQuarantined = false)
     {
         File.WriteAllText(
             Path.Combine(directory, wasQuarantined ? PendingInstanceDeletionDirectory.AbortedMarkerFileName : PendingInstanceDeletionDirectory.MarkerFileName),
-            JsonSerializer.Serialize(new { schemaVersion, transactionId, versionName, ownerProof = schemaVersion >= 2 ? InstanceDirectoryOwnership.Capture(directory) : null, createdAtUtc = DateTimeOffset.UtcNow }));
+            JsonSerializer.Serialize(new { schemaVersion, transactionId, versionName, ownerProof = schemaVersion is 2 or 3 ? "directory-v2:DEADBEEF:0000000000000001" : null, createdAtUtc = DateTimeOffset.UtcNow }));
     }
 
     private static async Task<string> CreateStoredInstanceAsync(

@@ -243,7 +243,7 @@ public sealed partial class InstanceResourcePackManagementSettingsViewModel : Ga
 
     public void ResumeLocalWatchersAfterInstanceRename(bool restart = true)
     {
-        if (restart && isSectionActive)
+        if (restart)
         {
             Interlocked.Increment(ref lifecycleGeneration);
             loadTask = null;

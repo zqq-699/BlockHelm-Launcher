@@ -64,7 +64,6 @@ public sealed partial class InstanceBackupService
 
                 var versionsDirectory = Directory.GetParent(normalizedInstanceDirectory)!.FullName;
                 var versionName = Path.GetFileName(normalizedInstanceDirectory);
-                var previousOwnerProof = InstanceDirectoryOwnership.EnsureCurrent(instance);
                 var transactionId = Guid.NewGuid().ToString("N");
                 var stagingDirectory = Path.Combine(versionsDirectory, $"{RestoreDirectoryPrefix}{transactionId}");
                 var extractDirectory = Path.Combine(stagingDirectory, "extract");
@@ -84,9 +83,8 @@ public sealed partial class InstanceBackupService
                         throw new IOException("Restore staging directory already exists.");
                     Directory.CreateDirectory(stagingDirectory);
                     stagingCreated = true;
-                    var stagingProof = InstanceDirectoryOwnership.Capture(stagingDirectory);
-                    var extractingMarker = new RestoreTransactionMarker(2, transactionId, stagingProof,
-                        versionName, RestoreStateExtracting, DateTimeOffset.UtcNow, previousOwnerProof);
+                    var extractingMarker = new RestoreTransactionMarker(3, transactionId,
+                        versionName, RestoreStateExtracting, DateTimeOffset.UtcNow);
                     await AtomicJsonFileWriter.WriteAsync(markerPath, extractingMarker, JsonOptions, cancellationToken)
                         .ConfigureAwait(false);
                     string archiveRootName;
@@ -122,37 +120,34 @@ public sealed partial class InstanceBackupService
 
                     await ValidateAndPrepareRestoredInstanceAsync(
                             extractedRootDirectory,
-                            instance.InstanceDirectory,
                             versionName,
                             normalizedInstanceDirectory,
                             cancellationToken)
                         .ConfigureAwait(false);
-                    Directory.Move(extractedRootDirectory, restoredDirectory);
-                    TryDeleteEmptyDirectory(extractDirectory);
-                    var restoredOwnerProof = InstanceDirectoryOwnership.Capture(restoredDirectory);
-                    await WriteRestoreOwnerAsync(restoredDirectory, transactionId, restoredOwnerProof, cancellationToken)
+                    await MoveDirectoryWithRetryAsync(extractedRootDirectory, restoredDirectory, cancellationToken)
                         .ConfigureAwait(false);
+                    TryDeleteEmptyDirectory(extractDirectory);
                     var marker = new RestoreTransactionMarker(
-                        2,
+                        3,
                         transactionId,
-                        restoredOwnerProof,
                         versionName,
                         RestoreStatePrepared,
-                        DateTimeOffset.UtcNow,
-                        previousOwnerProof);
+                        DateTimeOffset.UtcNow);
                     await using (var mutationLock = await CrossProcessVersionLock.AcquireAsync(
                                      CrossProcessVersionLock.GetMutationPath(minecraftDirectory),
                                      progress: null,
                                      cancellationToken).ConfigureAwait(false))
                     {
-                        InstanceDirectoryOwnership.EnsureCurrent(instance);
-                        await EnsureCurrentInstanceIdentityAsync(
-                                normalizedInstanceDirectory,
-                                previousOwnerProof,
-                                cancellationToken)
-                            .ConfigureAwait(false);
-                        await EnsureRestoredInstanceOwnershipAsync(restoredDirectory, marker, cancellationToken)
-                            .ConfigureAwait(false);
+                        if (!Directory.Exists(normalizedInstanceDirectory))
+                        {
+                            throw new InstanceBackupException(
+                                InstanceBackupFailureReason.InstanceDirectoryNotFound,
+                                "Instance directory does not exist.");
+                        }
+                        if ((File.GetAttributes(normalizedInstanceDirectory) & FileAttributes.ReparsePoint) != 0)
+                        {
+                            throw new InvalidDataException("Instance directory must not be a reparse point.");
+                        }
 
                         // Publishing the marker makes this transaction eligible for recovery.
                         // Hold the same lock until its marker and cleanup are complete.
@@ -160,19 +155,20 @@ public sealed partial class InstanceBackupService
                             .ConfigureAwait(false);
 
                         swapStarted = true;
-                        WindowsDirectoryHandleMover.MoveOwnedDirectory(normalizedInstanceDirectory, previousDirectory,
-                            () => InstanceDirectoryOwnership.Matches(normalizedInstanceDirectory, previousOwnerProof));
+                        await MoveDirectoryWithRetryAsync(normalizedInstanceDirectory, previousDirectory, cancellationToken)
+                            .ConfigureAwait(false);
                         try
                         {
-                            WindowsDirectoryHandleMover.MoveOwnedDirectory(restoredDirectory, normalizedInstanceDirectory,
-                                () => InstanceDirectoryOwnership.Matches(restoredDirectory, restoredOwnerProof));
+                            await MoveDirectoryWithRetryAsync(restoredDirectory, normalizedInstanceDirectory, cancellationToken)
+                                .ConfigureAwait(false);
                         }
                         catch
                         {
                             if (Directory.Exists(previousDirectory)
                                 && !Directory.Exists(normalizedInstanceDirectory))
                             {
-                                Directory.Move(previousDirectory, normalizedInstanceDirectory);
+                                await MoveDirectoryWithRetryAsync(previousDirectory, normalizedInstanceDirectory, CancellationToken.None)
+                                    .ConfigureAwait(false);
                             }
                             throw;
                         }
@@ -182,17 +178,16 @@ public sealed partial class InstanceBackupService
                             .ConfigureAwait(false);
                         swapCommitted = true;
 
-                        DeleteOwnedRestorePrevious(previousDirectory, previousOwnerProof);
+                        DeleteRestoreSubdirectory(previousDirectory);
                         File.Delete(markerPath);
-                        DeleteRestoreOwnerIfOwned(normalizedInstanceDirectory, transactionId);
+                        TryDeleteLegacyRestoreOwner(normalizedInstanceDirectory);
                         TryDeleteEmptyDirectory(stagingDirectory);
                     }
                     logger.LogInformation(
-                        "Instance backup restored. OwnerProof={OwnerProof}",
-                        instance.InstanceDirectory);
+                        "Instance backup restored. InstanceDirectory={InstanceDirectory}",
+                        normalizedInstanceDirectory);
                     logger.LogDebug(
-                        "Instance backup restore paths. OwnerProof={OwnerProof} InstanceDirectory={InstanceDirectory} BackupFile={BackupFile}",
-                        instance.InstanceDirectory,
+                        "Instance backup restore paths. InstanceDirectory={InstanceDirectory} BackupFile={BackupFile}",
                         normalizedInstanceDirectory,
                         normalizedBackupFullPath);
                 }
@@ -222,8 +217,8 @@ public sealed partial class InstanceBackupService
                     {
                         logger.LogWarning(
                             exception,
-                            "Instance restore committed but cleanup was deferred to startup recovery. OwnerProof={OwnerProof} StagingDirectory={StagingDirectory}",
-                            instance.InstanceDirectory,
+                            "Instance restore committed but cleanup was deferred to startup recovery. InstanceDirectory={InstanceDirectory} StagingDirectory={StagingDirectory}",
+                            normalizedInstanceDirectory,
                             stagingDirectory);
                         return;
                     }
@@ -231,8 +226,7 @@ public sealed partial class InstanceBackupService
                     {
                         logger.LogError(
                             exception,
-                            "Failed to restore instance backup. OwnerProof={OwnerProof} InstanceDirectory={InstanceDirectory} BackupFile={BackupFile}",
-                            instance.InstanceDirectory,
+                            "Failed to restore instance backup. InstanceDirectory={InstanceDirectory} BackupFile={BackupFile}",
                             normalizedInstanceDirectory,
                             normalizedBackupFullPath);
                     }
@@ -240,5 +234,32 @@ public sealed partial class InstanceBackupService
                 }
             },
             cancellationToken);
+    }
+
+    private const int MaxRestoreMoveAttempts = 5;
+    private static readonly TimeSpan RestoreMoveRetryDelay = TimeSpan.FromMilliseconds(150);
+
+    private static async Task MoveDirectoryWithRetryAsync(
+        string source,
+        string destination,
+        CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                Directory.Move(source, destination);
+                return;
+            }
+            catch (Exception exception) when (
+                attempt < MaxRestoreMoveAttempts
+                && exception is IOException or UnauthorizedAccessException
+                && !Directory.Exists(destination)
+                && !File.Exists(destination))
+            {
+                await Task.Delay(RestoreMoveRetryDelay, cancellationToken).ConfigureAwait(false);
+            }
+        }
     }
 }

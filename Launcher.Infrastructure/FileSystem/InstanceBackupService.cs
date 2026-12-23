@@ -171,13 +171,11 @@ public sealed partial class InstanceBackupService : IInstanceBackupService
 
                 var normalizedBackupDirectory = Path.GetFullPath(backupDirectory);
                 var normalizedInstanceDirectory = Path.GetFullPath(instance.InstanceDirectory);
-                var expectedOwnerProof = InstanceDirectoryOwnership.EnsureCurrent(instance);
                 var minecraftDirectory = GetMinecraftDirectory(normalizedInstanceDirectory);
 
-                logger.LogInformation("Creating instance backup. OwnerProof={OwnerProof}", instance.InstanceDirectory);
+                logger.LogInformation("Creating instance backup. InstanceDirectory={InstanceDirectory}", normalizedInstanceDirectory);
                 logger.LogDebug(
-                    "Instance backup paths resolved. OwnerProof={OwnerProof} InstanceDirectory={InstanceDirectory} BackupDirectory={BackupDirectory}",
-                    instance.InstanceDirectory,
+                    "Instance backup paths resolved. InstanceDirectory={InstanceDirectory} BackupDirectory={BackupDirectory}",
                     normalizedInstanceDirectory,
                     normalizedBackupDirectory);
 
@@ -210,18 +208,14 @@ public sealed partial class InstanceBackupService : IInstanceBackupService
                                      progress: null,
                                      cancellationToken).ConfigureAwait(false))
                     {
-                        await EnsureCurrentInstanceIdentityAsync(
-                                normalizedInstanceDirectory,
-                                expectedOwnerProof,
-                                cancellationToken)
-                            .ConfigureAwait(false);
+                        if (!Directory.Exists(normalizedInstanceDirectory))
+                        {
+                            throw new InstanceBackupException(
+                                InstanceBackupFailureReason.InstanceDirectoryNotFound,
+                                "Instance directory does not exist.");
+                        }
                         EnsureNoReparsePoints(normalizedInstanceDirectory);
                         CreateInstanceZip(normalizedInstanceDirectory, instance.Name, tempPath, cancellationToken);
-                        await EnsureCurrentInstanceIdentityAsync(
-                                normalizedInstanceDirectory,
-                                expectedOwnerProof,
-                                cancellationToken)
-                            .ConfigureAwait(false);
                     }
                     var directoryLock = GetDirectoryLock(normalizedBackupDirectory);
                     await directoryLock.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -254,10 +248,10 @@ public sealed partial class InstanceBackupService : IInstanceBackupService
                         await WriteManifestAsync(manifestPath, records, cancellationToken).ConfigureAwait(false);
                         shouldRollbackFinalPath = false;
 
-                        logger.LogInformation("Instance backup created. OwnerProof={OwnerProof}", instance.InstanceDirectory);
+                        logger.LogInformation("Instance backup created. InstanceDirectory={InstanceDirectory}", normalizedInstanceDirectory);
                         logger.LogDebug(
-                            "Instance backup file created. OwnerProof={OwnerProof} BackupFile={BackupFile}",
-                            instance.InstanceDirectory,
+                            "Instance backup file created. InstanceDirectory={InstanceDirectory} BackupFile={BackupFile}",
+                            normalizedInstanceDirectory,
                             finalPath);
                         return record;
                     }
@@ -276,8 +270,8 @@ public sealed partial class InstanceBackupService : IInstanceBackupService
                 {
                     logger.LogError(
                         exception,
-                        "Failed to create instance backup. OwnerProof={OwnerProof} BackupDirectory={BackupDirectory}",
-                        instance.InstanceDirectory,
+                        "Failed to create instance backup. InstanceDirectory={InstanceDirectory} BackupDirectory={BackupDirectory}",
+                        normalizedInstanceDirectory,
                         normalizedBackupDirectory);
                     throw;
                 }

@@ -177,9 +177,19 @@ public sealed partial class GameSettingsInstanceListViewModel : ObservableObject
 
     public void AddOrUpdate(GameInstance instance)
     {
-        if (!hasLoadedInstances)
-            return;
         var item = Find(instance.InstanceDirectory);
+        if (!hasLoadedInstances)
+        {
+            if (item is null)
+                return;
+            var wasSelected = ReferenceEquals(SelectedInstance, item);
+            var previousInstance = item.Instance;
+            item.Update(instance, ResolveVersionType(instance));
+            if (wasSelected && !ReferenceEquals(previousInstance, item.Instance))
+                SelectInstanceCore(item, forceNotification: true);
+            RefreshVisibleInstances();
+            return;
+        }
         if (item is null)
         {
             AllInstances.Add(CreateItem(instance));

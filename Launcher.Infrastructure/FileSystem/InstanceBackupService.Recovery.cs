@@ -124,10 +124,9 @@ public sealed partial class InstanceBackupService
         {
             using var activeLock = TryAcquireRestoreActiveLock(minecraftDirectory, marker.TransactionId);
             if (activeLock is null) return;
-            if (Directory.Exists(previousDirectory) || File.Exists(previousDirectory)
-                || !InstanceDirectoryOwnership.Matches(normalizedStagingDirectory, marker.OwnerProof))
+            if (Directory.Exists(previousDirectory) || File.Exists(previousDirectory))
             {
-                logger.LogWarning("Interrupted restore extraction was preserved because its ownership cannot be verified. Directory={Directory}", normalizedStagingDirectory);
+                logger.LogWarning("Interrupted restore extraction was preserved because previous instance data exists. Directory={Directory}", normalizedStagingDirectory);
                 return;
             }
             DeleteLocallyOwnedRestoreStaging(normalizedStagingDirectory, versionsDirectory, marker.TransactionId);
@@ -139,26 +138,24 @@ public sealed partial class InstanceBackupService
         {
             if (Directory.Exists(previousDirectory))
             {
-                if (!GameInstanceSettingsStore.HasIdentity(previousDirectory, marker.PreviousOwnerProof ?? marker.OwnerProof))
-                {
-                    QuarantineRestoreMarker(normalizedStagingDirectory, "previous directory identity mismatch");
-                    return;
-                }
                 if (!Directory.Exists(currentDirectory) && !File.Exists(currentDirectory))
                 {
                     Directory.Move(previousDirectory, currentDirectory);
-                    DeleteOwnedRestoredDirectory(restoredDirectory, marker);
+                    DeleteRestoreSubdirectory(restoredDirectory);
                     File.Delete(markerPath);
+                    TryDeleteLegacyRestoreOwner(currentDirectory);
                     TryDeleteEmptyDirectory(normalizedStagingDirectory);
                     logger.LogWarning(
-                        "Rolled back interrupted instance restore. OwnerProof={OwnerProof} Directory={Directory}",
-                        marker.OwnerProof,
+                        "Rolled back interrupted instance restore. Directory={Directory}",
                         currentDirectory);
                     return;
                 }
-                if (!HasRestoreOwner(currentDirectory, marker.TransactionId, marker.OwnerProof))
+
+                if (Directory.Exists(restoredDirectory))
                 {
-                    QuarantineRestoreMarker(normalizedStagingDirectory, "current directory is not owned by the restore transaction");
+                    QuarantineRestoreMarker(
+                        normalizedStagingDirectory,
+                        "current directory already exists while restored directory was not moved");
                     return;
                 }
 
@@ -168,12 +165,7 @@ public sealed partial class InstanceBackupService
             }
             else
             {
-                if (!GameInstanceSettingsStore.HasIdentity(currentDirectory, marker.PreviousOwnerProof ?? marker.OwnerProof))
-                {
-                    QuarantineRestoreMarker(normalizedStagingDirectory, "current instance identity mismatch before restore swap");
-                    return;
-                }
-                DeleteOwnedRestoredDirectory(restoredDirectory, marker);
+                DeleteRestoreSubdirectory(restoredDirectory);
                 File.Delete(markerPath);
                 TryDeleteEmptyDirectory(normalizedStagingDirectory);
                 return;
@@ -187,39 +179,30 @@ public sealed partial class InstanceBackupService
         }
         if (!Directory.Exists(currentDirectory))
         {
-            if (File.Exists(currentDirectory)
-                || !Directory.Exists(previousDirectory)
-                || !GameInstanceSettingsStore.HasIdentity(previousDirectory, marker.PreviousOwnerProof ?? marker.OwnerProof))
+            if (File.Exists(currentDirectory) || !Directory.Exists(previousDirectory))
             {
-                QuarantineRestoreMarker(normalizedStagingDirectory, "committed instance is missing and rollback ownership is unavailable");
+                QuarantineRestoreMarker(normalizedStagingDirectory, "committed instance is missing and rollback data is unavailable");
                 return;
             }
 
             Directory.Move(previousDirectory, currentDirectory);
-            DeleteOwnedRestoredDirectory(restoredDirectory, marker);
+            DeleteRestoreSubdirectory(restoredDirectory);
             File.Delete(markerPath);
+            TryDeleteLegacyRestoreOwner(currentDirectory);
             TryDeleteEmptyDirectory(normalizedStagingDirectory);
             logger.LogWarning(
-                "Rolled back committed restore because the published instance was missing. OwnerProof={OwnerProof} Directory={Directory}",
-                marker.OwnerProof,
+                "Rolled back committed restore because the published instance was missing. Directory={Directory}",
                 currentDirectory);
             return;
         }
-        if (!GameInstanceSettingsStore.HasIdentity(currentDirectory, marker.OwnerProof)
-            || !HasRestoreOwner(currentDirectory, marker.TransactionId, marker.OwnerProof))
-        {
-            QuarantineRestoreMarker(normalizedStagingDirectory, "committed path ownership could not be proven");
-            return;
-        }
 
-        DeleteOwnedRestorePrevious(previousDirectory, marker.PreviousOwnerProof ?? marker.OwnerProof);
-        DeleteOwnedRestoredDirectory(restoredDirectory, marker);
+        DeleteRestoreSubdirectory(previousDirectory);
+        DeleteRestoreSubdirectory(restoredDirectory);
         File.Delete(markerPath);
-        DeleteRestoreOwnerIfOwned(currentDirectory, marker.TransactionId);
+        TryDeleteLegacyRestoreOwner(currentDirectory);
         TryDeleteEmptyDirectory(normalizedStagingDirectory);
         logger.LogInformation(
-            "Completed interrupted instance restore cleanup. OwnerProof={OwnerProof}",
-            marker.OwnerProof);
-        logger.LogDebug("Interrupted instance restore cleanup directory. Directory={Directory}", currentDirectory);
+            "Completed interrupted instance restore cleanup. Directory={Directory}",
+            currentDirectory);
     }
 }

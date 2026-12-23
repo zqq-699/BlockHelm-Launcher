@@ -261,10 +261,10 @@ public sealed partial class LaunchService : ILaunchService
                 || !MinecraftDirectoryPath.Equals(instance.InstanceDirectory,
                     Path.Combine(settings.MinecraftDirectory, "versions", versionName)))
                 throw new GameInstanceMutationConflictException(instance.InstanceDirectory, versionName);
-            if (InstanceDirectoryOwnership.IsObserved(instance))
-                InstanceDirectoryOwnership.EnsureCurrent(instance);
-            using var instanceLease = InstanceDirectoryOwnership.IsObserved(instance)
-                ? InstanceDirectoryOwnership.AcquireReadLease(instance) : null;
+            if (InstanceSettingsFingerprint.IsObserved(instance) && !Directory.Exists(instance.InstanceDirectory))
+                throw new DirectoryNotFoundException($"Instance directory not found: {instance.InstanceDirectory}");
+            if (Directory.Exists(instance.InstanceDirectory))
+                MinecraftPathGuard.EnsureNoReparsePoints(instance.InstanceDirectory, instance.InstanceDirectory, "Instance directory");
             failureDiagnosticCollector = new LaunchSessionDiagnosticCollector(
                 settings.MinecraftDirectory,
                 instance.InstanceDirectory);
@@ -280,8 +280,6 @@ public sealed partial class LaunchService : ILaunchService
             selectedJavaRuntime = preparedRuntime.JavaRuntime;
             diagnosticContext = preparedRuntime.DiagnosticContext;
 
-            if (InstanceDirectoryOwnership.IsObserved(instance))
-                InstanceDirectoryOwnership.EnsureCurrent(instance);
             var startedProcess = await BuildAndStartProcessAsync(
                     instance,
                     settings,

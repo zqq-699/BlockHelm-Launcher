@@ -106,7 +106,7 @@ public sealed class InstanceInstallTransactionTests : TestTempDirectory
         Assert.True(PendingInstanceInstallDirectory.TryReadValidPendingMarker(
             transaction.PendingDirectory,
             out var marker));
-        Assert.True(InstanceDirectoryOwnership.Matches(transaction.PendingDirectory, marker.OwnerProof));
+        Assert.Equal("Test", marker.LogicalVersionName);
         Assert.False(Directory.Exists(PendingInstanceInstallDirectory.GetPreparationRoot(
             minecraftDirectory)));
     }
@@ -344,7 +344,7 @@ public sealed class InstanceInstallTransactionTests : TestTempDirectory
         {
             await File.WriteAllTextAsync(
                 Path.Combine(preparationDirectory, PendingInstanceInstallDirectory.MarkerFileName),
-                JsonSerializer.Serialize(new { schemaVersion = 2, transactionId = "a83f21c4000000000000000000000000", ownerProof = InstanceDirectoryOwnership.Capture(preparationDirectory), logicalVersionName = "Test", installKind = "game", initializeDefaultIfEmpty = false, createdAtUtc = DateTimeOffset.UtcNow }));
+                JsonSerializer.Serialize(new { schemaVersion = 2, transactionId = "a83f21c4000000000000000000000000", ownerProof = "directory-v2:DEADBEEF:0000000000000001", logicalVersionName = "Test", installKind = "game", initializeDefaultIfEmpty = false, createdAtUtc = DateTimeOffset.UtcNow }));
         }
 
         await new InstanceInstallCleanupService(new TestSettingsService(settings)).CleanupPendingAsync();

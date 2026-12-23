@@ -68,7 +68,7 @@ public sealed class JsonGameInstanceRepository : IGameInstanceRepository
         Action<string>? deleteRenameMarker = null,
         Action<string, string>? quarantineRenameMarker = null,
         Action<string, string>? beforeStageDeletionMove = null,
-        Action<string, string>? beforeOwnedRenameMove = null)
+        Action<string, string>? beforeRenameMove = null)
     {
         this.settingsService = settingsService;
         this.logger = logger ?? NullLogger<JsonGameInstanceRepository>.Instance;
@@ -82,7 +82,7 @@ public sealed class JsonGameInstanceRepository : IGameInstanceRepository
             renameGuidFactory,
             deleteRenameMarker,
             quarantineRenameMarker,
-            beforeOwnedRenameMove);
+            beforeRenameMove);
         deletionManager = new VersionDeletionManager(
             directoryManager,
             this.logger,
@@ -95,7 +95,7 @@ public sealed class JsonGameInstanceRepository : IGameInstanceRepository
     }
 
     public bool CanReuseSettingsSnapshot(GameInstance previous, GameInstance current, bool allowOlderRead = false) =>
-        InstanceDirectoryOwnership.CanReuseSnapshot(previous, current, allowOlderRead);
+        InstanceSettingsFingerprint.CanReuseSnapshot(previous, current, allowOlderRead);
 
     public async Task<IReadOnlyList<GameInstance>> GetAllAsync(CancellationToken cancellationToken = default)
     {
@@ -152,7 +152,7 @@ public sealed class JsonGameInstanceRepository : IGameInstanceRepository
                     continue;
                 try
                 {
-                    InstanceDirectoryOwnership.EnsureCurrent(instance);
+                    InstanceSettingsFingerprint.EnsureCurrent(instance);
                     validatedInstances.Add(instance);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or GameInstanceMutationConflictException)
@@ -291,8 +291,9 @@ public sealed class JsonGameInstanceRepository : IGameInstanceRepository
         try
         {
             await using var mutationLock = await AcquireVersionMutationLockAsync(minecraftDirectory, cancellationToken).ConfigureAwait(false);
-            if (!Directory.Exists(expectedDirectory)) return false;
-            using var lease = WindowsDirectoryHandleMover.AcquireReadLease(expectedDirectory);
+            if (!Directory.Exists(expectedDirectory)
+                || (File.GetAttributes(expectedDirectory) & FileAttributes.ReparsePoint) != 0)
+                return false;
             return metadataReader.Exists(expectedDirectory, versionName);
         }
         finally { ioLock.Release(); }
@@ -325,12 +326,11 @@ public sealed class JsonGameInstanceRepository : IGameInstanceRepository
             var sourceDirectory = directoryManager.GetVersionDirectory(minecraftDirectory, versionName);
             if (!MinecraftDirectoryPath.Equals(sourceDirectory, expectedInstanceDirectory))
                 throw new GameInstanceMutationConflictException(expectedInstanceDirectory, versionName);
-            var ownerProof = expectedInstance is null ? InstanceDirectoryOwnership.Capture(sourceDirectory)
-                : InstanceDirectoryOwnership.EnsureCurrent(expectedInstance);
+            if (expectedInstance is not null && InstanceSettingsFingerprint.IsObserved(expectedInstance))
+                InstanceSettingsFingerprint.EnsureCurrent(expectedInstance);
             return await deletionManager.StageAsync(
                     minecraftDirectory,
                     versionName,
-                    ownerProof,
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -401,7 +401,7 @@ public sealed class JsonGameInstanceRepository : IGameInstanceRepository
             instance.Name = newVersionName;
             instance.IconSource = newIconSource;
             instance.UpdatedAt = updatedAt;
-            InstanceDirectoryOwnership.Observe(instance);
+            InstanceSettingsFingerprint.Observe(instance);
         }
         finally
         {

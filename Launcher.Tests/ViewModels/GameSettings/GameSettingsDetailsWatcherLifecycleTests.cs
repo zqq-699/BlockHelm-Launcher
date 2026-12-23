@@ -44,6 +44,66 @@ public sealed class GameSettingsDetailsWatcherLifecycleTests : TestTempDirectory
     }
 
     [Fact]
+    public async Task BackupRestoreRefreshesSettingsAndInactiveLocalContentSnapshotsEvenWithoutLoadedList()
+    {
+        var instanceDirectory = Path.Combine(TempRoot, "instance");
+        var backupDirectory = Path.Combine(TempRoot, "backups");
+        var original = CreateInstanceItem(instanceDirectory).Instance;
+        original.Description = "before-restore";
+        original.BackupDirectory = backupDirectory;
+        var refreshed = CreateInstanceItem(instanceDirectory).Instance;
+        refreshed.Description = "after-restore";
+        refreshed.BackupDirectory = backupDirectory;
+
+        var instanceService = new FakeGameInstanceService();
+        instanceService.CreatedInstances.Add(refreshed);
+        var backups = new RecordingBackupService();
+        var saveService = new RecordingSaveService
+        {
+            Items = [CreateSave("OldWorld", Path.Combine(instanceDirectory, "saves", "old"))]
+        };
+        var monitor = new RecordingDirectoryMonitor();
+        var list = new GameSettingsInstanceListViewModel();
+        using var details = CreateDetails(monitor, saveService: saveService, instanceService: instanceService, backupService: backups);
+        list.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(GameSettingsInstanceListViewModel.SelectedInstance))
+                details.SetSelectedInstance(list.SelectedInstance);
+        };
+        details.InstanceSettingsSaved += list.AddOrUpdate;
+
+        // Direct ShowInstanceDetails path without ever calling list.LoadAsync (hasLoadedInstances == false).
+        var item = list.GetOrAdd(original);
+        list.SelectInstance(item);
+        details.SetPageActive(true);
+        details.SetSelectedSection(CreateSection("saves"));
+        await details.SaveManagement.OnSectionActivatedAsync();
+        Assert.Equal(1, saveService.CallCount);
+        Assert.Equal("OldWorld", Assert.Single(details.SaveManagement.Saves).Title);
+        Assert.Equal("before-restore", details.General.DescriptionText);
+
+        // Switch to Backup tab so Saves section is inactive during restore.
+        details.SetSelectedSection(CreateSection("backup"));
+        await details.Backup.OnSectionActivatedAsync();
+        var backup = Assert.Single(details.Backup.VisibleBackups);
+        saveService.Items = [CreateSave("RestoredWorld", Path.Combine(instanceDirectory, "saves", "restored"))];
+
+        details.Backup.RequestRestoreBackupCommand.Execute(backup);
+        await details.Backup.ConfirmRestoreBackupCommand.ExecuteAsync(null);
+
+        Assert.True(backups.Restored);
+        Assert.Same(refreshed, list.SelectedInstance!.Instance);
+        Assert.Equal("after-restore", details.General.DescriptionText);
+
+        // Switching back to the previously inactive Saves tab must rescan disk and show restored content.
+        details.SetSelectedSection(CreateSection("saves"));
+        await details.SaveManagement.OnSectionActivatedAsync();
+        Assert.Equal(2, saveService.CallCount);
+        Assert.Equal("RestoredWorld", Assert.Single(details.SaveManagement.Saves).Title);
+        details.SetPageActive(false);
+    }
+
+    [Fact]
     public async Task ReplacedDirectorySnapshotRearmsTheContentWatcher()
     {
         var monitor = new RecordingDirectoryMonitor { RebindOnNewSnapshot = true };
@@ -104,7 +164,7 @@ public sealed class GameSettingsDetailsWatcherLifecycleTests : TestTempDirectory
         }
         await saved.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var persisted = JsonSerializer.Deserialize<GameInstance>(await File.ReadAllTextAsync(
-            InstanceDirectoryOwnership.SettingsPath(instance.InstanceDirectory)))!;
+            InstanceSettingsFingerprint.SettingsPath(instance.InstanceDirectory)))!;
         if (area == "description") Assert.Equal("draft", persisted.Description);
         else if (area == "launch") Assert.Equal("--draft", persisted.GameArguments);
         else Assert.Equal(LaunchSettingsMode.UseGlobal, persisted.JavaSettingsMode);
@@ -137,15 +197,13 @@ public sealed class GameSettingsDetailsWatcherLifecycleTests : TestTempDirectory
         Assert.Equal("--saved", details.Launch.LaunchGameArguments);
         await secondSaved.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var persisted = JsonSerializer.Deserialize<GameInstance>(await File.ReadAllTextAsync(
-            InstanceDirectoryOwnership.SettingsPath(instance.InstanceDirectory)))!;
+            InstanceSettingsFingerprint.SettingsPath(instance.InstanceDirectory)))!;
         Assert.Equal("newer draft", persisted.Description);
         Assert.Equal("--saved", persisted.GameArguments);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ChangedSettingsOrReplacedDirectoryStillRejectsOldEditorSnapshot(bool replaceDirectory)
+    [Fact]
+    public async Task ChangedSettingsStillRejectsOldEditorSnapshot()
     {
         var (service, instance) = await CreateEditableInstanceAsync();
         using var details = CreateDetails(new RecordingDirectoryMonitor(), instanceService: service);
@@ -153,28 +211,18 @@ public sealed class GameSettingsDetailsWatcherLifecycleTests : TestTempDirectory
         details.SetSelectedInstance(item);
         details.General.DescriptionText = "draft";
         var directory = instance.InstanceDirectory;
-        var metadataPath = InstanceDirectoryOwnership.SettingsPath(directory);
-        if (replaceDirectory)
-        {
-            Directory.Move(directory, directory + "-moved");
-            Directory.CreateDirectory(Path.GetDirectoryName(metadataPath)!);
-            File.Copy(InstanceDirectoryOwnership.SettingsPath(directory + "-moved"), metadataPath);
-            File.Copy(Path.Combine(directory + "-moved", "Pack.json"), Path.Combine(directory, "Pack.json"));
-        }
-        else
-        {
-            var json = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(metadataPath))!.AsObject();
-            json["Description"] = "external";
-            await File.WriteAllTextAsync(metadataPath, json.ToJsonString());
-        }
+        var metadataPath = InstanceSettingsFingerprint.SettingsPath(directory);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(metadataPath))!.AsObject();
+        json["Description"] = "external";
+        await File.WriteAllTextAsync(metadataPath, json.ToJsonString());
         var refreshed = Assert.Single((await service.GetInstancesAsync()).Where(candidate => candidate.InstanceDirectory == directory));
         Assert.NotSame(instance, refreshed);
         item.Update(refreshed, "release");
         details.SetSelectedInstance(item);
 
-        Assert.Equal(replaceDirectory ? "stored" : "external", details.General.DescriptionText);
+        Assert.Equal("external", details.General.DescriptionText);
         await Assert.ThrowsAsync<GameInstanceMutationConflictException>(() => service.SaveInstanceAsync(instance));
-        Assert.Equal(replaceDirectory ? "stored" : "external", JsonSerializer.Deserialize<GameInstance>(await File.ReadAllTextAsync(metadataPath))!.Description);
+        Assert.Equal("external", JsonSerializer.Deserialize<GameInstance>(await File.ReadAllTextAsync(metadataPath))!.Description);
     }
 
     private async Task<(GameInstanceService Service, GameInstance Instance)> CreateEditableInstanceAsync()
@@ -227,7 +275,7 @@ public sealed class GameSettingsDetailsWatcherLifecycleTests : TestTempDirectory
         }));
         await descriptionSaved.Task.WaitAsync(TimeSpan.FromSeconds(10));
         var stored = JsonSerializer.Deserialize<GameInstance>(
-            await File.ReadAllTextAsync(InstanceDirectoryOwnership.SettingsPath(instance.InstanceDirectory)))!;
+            await File.ReadAllTextAsync(InstanceSettingsFingerprint.SettingsPath(instance.InstanceDirectory)))!;
         Assert.Equal("draft", stored.Description);
         Assert.Equal(backupDirectory, stored.BackupDirectory);
     }
@@ -236,7 +284,7 @@ public sealed class GameSettingsDetailsWatcherLifecycleTests : TestTempDirectory
     public async Task StaleEditorMutationCannotMergeIntoExternallyChangedSettings()
     {
         var (service, instance) = await CreateEditableInstanceAsync();
-        var path = InstanceDirectoryOwnership.SettingsPath(instance.InstanceDirectory);
+        var path = InstanceSettingsFingerprint.SettingsPath(instance.InstanceDirectory);
         var original = JsonSerializer.Deserialize<GameInstance>(await File.ReadAllTextAsync(path))!;
         original.Description = "external";
         await File.WriteAllTextAsync(path, JsonSerializer.Serialize(original));

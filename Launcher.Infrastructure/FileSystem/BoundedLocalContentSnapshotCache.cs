@@ -31,16 +31,11 @@ internal sealed class BoundedLocalContentSnapshotCache<TIdentity, TItem>
 
     internal int Count => entries.Count;
 
-    public LocalContentSnapshot<TIdentity, TItem> GetOrCreate(string directory, string? ownerProof = null)
+    public LocalContentSnapshot<TIdentity, TItem> GetOrCreate(string directory)
     {
         var key = NormalizeDirectory(directory);
         if (entries.TryGetValue(key, out var existing))
         {
-            if (!string.Equals(existing.OwnerProof, ownerProof, StringComparison.Ordinal))
-            {
-                Remove(directory);
-                return GetOrCreate(directory, ownerProof);
-            }
             Promote(existing);
             return existing.Snapshot;
         }
@@ -50,7 +45,7 @@ internal sealed class BoundedLocalContentSnapshotCache<TIdentity, TItem>
 
         var snapshot = new LocalContentSnapshot<TIdentity, TItem>();
         var node = recency.AddFirst(key);
-        entries.Add(key, new CacheEntry(snapshot, node, ownerProof));
+        entries.Add(key, new CacheEntry(snapshot, node));
         return snapshot;
     }
 
@@ -105,6 +100,5 @@ internal sealed class BoundedLocalContentSnapshotCache<TIdentity, TItem>
 
     private sealed record CacheEntry(
         LocalContentSnapshot<TIdentity, TItem> Snapshot,
-        LinkedListNode<string> Node,
-        string? OwnerProof);
+        LinkedListNode<string> Node);
 }

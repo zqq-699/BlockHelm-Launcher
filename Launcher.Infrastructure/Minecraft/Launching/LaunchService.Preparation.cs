@@ -278,7 +278,6 @@ public sealed partial class LaunchService
             .ConfigureAwait(false);
         if (!string.IsNullOrWhiteSpace(launchOption.NativesDirectory))
         {
-            if (Persistence.InstanceDirectoryOwnership.IsObserved(instance)) Persistence.InstanceDirectoryOwnership.EnsureCurrent(instance);
             FinalLaunchNativeDirectoryPreparer.Prepare(
                 process.StartInfo,
                 launchOption.NativesDirectory,
@@ -322,7 +321,6 @@ public sealed partial class LaunchService
         crashMonitorSession.Configure(process);
         ConfigurePostExitCommand(process, resolvedSettings.PostExitCommand, instance.InstanceDirectory);
         progress?.Report(new LauncherProgress(LaunchProgressStages.StartingProcess, "Starting game process", 99));
-        if (Persistence.InstanceDirectoryOwnership.IsObserved(instance)) Persistence.InstanceDirectoryOwnership.EnsureCurrent(instance);
         if (!process.Start())
             throw SafeExceptionLog.Describe(new InvalidOperationException("Minecraft process did not start."), "DownloadValidation", ("Reason", "Minecraft process did not start."));
         crashMonitorSession.BeginMonitoring(process, preparedRuntime.DiagnosticContext);

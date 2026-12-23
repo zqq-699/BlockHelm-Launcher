@@ -37,7 +37,9 @@ public sealed class GameLanguageService : IGameLanguageService
         CancellationToken cancellationToken = default)
     {
         var instanceDirectory = Path.GetFullPath(instance.InstanceDirectory);
-        using var instanceLease = Persistence.InstanceDirectoryOwnership.AcquireReadLease(instance);
+        if (!Directory.Exists(instanceDirectory))
+            throw new DirectoryNotFoundException($"Instance directory not found: {instanceDirectory}");
+        MinecraftPathGuard.EnsureNoReparsePoints(instanceDirectory, instanceDirectory, "Instance directory");
 
         var optionsPath = Path.Combine(instanceDirectory, "options.txt");
         var minecraftLanguage = ResolveMinecraftLanguage(launcherLanguage, ResolveGameVersion(instance));

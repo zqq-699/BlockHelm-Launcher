@@ -45,7 +45,6 @@ internal sealed partial class VersionRenameTransaction
     private async Task MoveWithRetryAsync(
         string source,
         string destination,
-        string expectedOwnerProof,
         CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
@@ -53,7 +52,7 @@ internal sealed partial class VersionRenameTransaction
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                await MoveOwnedDirectoryAsync(source, destination, expectedOwnerProof, cancellationToken)
+                await MoveDirectoryInternalAsync(source, destination, cancellationToken)
                     .ConfigureAwait(false);
                 return;
             }
@@ -68,35 +67,14 @@ internal sealed partial class VersionRenameTransaction
         }
     }
 
-    private async Task MoveOwnedDirectoryAsync(
+    private async Task MoveDirectoryInternalAsync(
         string source,
         string destination,
-        string expectedOwnerProof,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!useIdentitySafeMove)
-        {
-            await moveDirectoryAsync(source, destination, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        try
-        {
-            WindowsDirectoryHandleMover.MoveOwnedDirectory(
-                source,
-                destination,
-                () => GameInstanceSettingsStore.HasIdentity(source, expectedOwnerProof),
-                beforeOwnedDirectoryMove is null
-                    ? null
-                    : () => beforeOwnedDirectoryMove(source, destination));
-        }
-        catch (InvalidOperationException)
-        {
-            throw new GameInstanceMutationConflictException(
-                expectedOwnerProof,
-                Path.GetFileName(Path.TrimEndingDirectorySeparator(source)));
-        }
+        beforeDirectoryMove?.Invoke(source, destination);
+        await moveDirectoryAsync(source, destination, cancellationToken).ConfigureAwait(false);
     }
 
     private static Task MoveDirectoryAsync(string source, string destination, CancellationToken cancellationToken)

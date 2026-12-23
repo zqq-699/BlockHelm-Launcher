@@ -73,7 +73,7 @@ public sealed class InstanceBackupServiceTests
             if (!legacy)
                 await File.WriteAllTextAsync(Path.Combine(staging, ".launcher-restore-transaction.json"), JsonSerializer.Serialize(new
                 {
-                    schemaVersion = 2, transactionId = id, ownerProof = InstanceDirectoryOwnership.Capture(staging),
+                    schemaVersion = 2, transactionId = id, ownerProof = "directory-v2:DEADBEEF:0000000000000001",
                     versionName = instance.VersionName, state = "extracting", createdAtUtc = DateTimeOffset.UtcNow
                 }));
             var lockPath = CrossProcessVersionLock.GetMutationPath(minecraft) + ".restore-" + id;
@@ -304,7 +304,7 @@ public sealed class InstanceBackupServiceTests
             File.WriteAllText(Path.Combine(otherDirectory, "other.txt"), "other-data");
             var backupDirectory = Path.Combine(rootDirectory, "backups");
             var service = new InstanceBackupService();
-            InstanceDirectoryOwnership.Observe(other);
+            InstanceSettingsFingerprint.Observe(other);
             var backup = await service.CreateBackupAsync(other, backupDirectory, "Other");
             var archiveBytes = await File.ReadAllBytesAsync(backup.FullPath);
 
@@ -316,7 +316,7 @@ public sealed class InstanceBackupServiceTests
             Assert.True(File.Exists(Path.Combine(current.InstanceDirectory, current.VersionName + ".json")));
             Assert.Equal("archive-client", await File.ReadAllTextAsync(Path.Combine(current.InstanceDirectory, current.VersionName + ".jar")));
             Assert.Equal([4, 5], await File.ReadAllBytesAsync(Path.Combine(current.InstanceDirectory, "BHL", "icon.png")));
-            using var restoredSettings = JsonDocument.Parse(await File.ReadAllTextAsync(InstanceDirectoryOwnership.SettingsPath(current.InstanceDirectory)));
+            using var restoredSettings = JsonDocument.Parse(await File.ReadAllTextAsync(InstanceSettingsFingerprint.SettingsPath(current.InstanceDirectory)));
             Assert.Equal("instance:BHL/icon.png", restoredSettings.RootElement.GetProperty("IconSource").GetString());
             Assert.Equal(archiveBytes, await File.ReadAllBytesAsync(backup.FullPath));
             Assert.Empty(Directory.EnumerateDirectories(versionsDirectory, ".launcher-restore-*"));
@@ -420,17 +420,17 @@ public sealed class InstanceBackupServiceTests
                 CrossProcessVersionLock.GetMutationPath(minecraftDirectory), null, CancellationToken.None);
 
             var candidateReady = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-            using var watcher = new FileSystemWatcher(versionsDirectory, ".launcher-restore-owner.json")
+            using var watcher = new FileSystemWatcher(versionsDirectory, "restored")
             {
                 IncludeSubdirectories = true,
-                NotifyFilter = NotifyFilters.FileName
+                NotifyFilter = NotifyFilters.DirectoryName
             };
             watcher.Created += (_, args) => candidateReady.TrySetResult(args.FullPath);
             watcher.Renamed += (_, args) => candidateReady.TrySetResult(args.FullPath);
             watcher.EnableRaisingEvents = true;
             restore = service.RestoreBackupAsync(instance, backupDirectory, backup.FullPath, cancellation.Token);
-            var ownerPath = await candidateReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            var staging = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(ownerPath)))!;
+            var restoredPath = await candidateReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var staging = Path.GetDirectoryName(restoredPath)!;
 
             await new InstanceBackupService().RecoverPendingRestoresAsync(minecraftDirectory)
                 .WaitAsync(TimeSpan.FromSeconds(3));
@@ -458,7 +458,7 @@ public sealed class InstanceBackupServiceTests
     }
 
     [Fact]
-    public async Task RecoverPendingRestoresAsyncPreservesSameIdReplacementWithoutOwnerProof()
+    public async Task RecoverPendingRestoresAsyncQuarantinesWhenPreviousCurrentAndRestoredAllExist()
     {
         var rootDirectory = CreateTempDirectory();
         try
@@ -466,21 +466,24 @@ public sealed class InstanceBackupServiceTests
             var instance = CreateRestorableInstance(rootDirectory);
             var minecraftDirectory = GetMinecraftDirectory(instance);
             var versionsDirectory = Path.GetDirectoryName(instance.InstanceDirectory)!;
-            var transactionId = "d16a54f7000000000000000000000000";
+            var transactionId = "e27b65c8000000000000000000000000";
             var staging = Path.Combine(versionsDirectory, $".launcher-restore-{transactionId}");
             Directory.CreateDirectory(staging);
             Directory.Move(instance.InstanceDirectory, Path.Combine(staging, "previous"));
-            File.WriteAllText(Path.Combine(staging, "previous", "previous.txt"), "keep-previous");
+            File.WriteAllText(Path.Combine(staging, "previous", "original.txt"), "keep-original");
+            CreateOwnedRestoreCandidate(staging, instance, transactionId, "unmoved-restored");
             Directory.CreateDirectory(instance.InstanceDirectory);
-            WriteInstanceSettings(instance.InstanceDirectory, instance);
-            File.WriteAllText(Path.Combine(instance.InstanceDirectory, "replacement.txt"), "keep-replacement");
-            WriteRestoreMarker(staging, transactionId, instance, "committed");
+            File.WriteAllText(Path.Combine(instance.InstanceDirectory, "external.txt"), "keep-external");
+            WriteRestoreMarker(staging, transactionId, instance, "prepared");
 
             await new InstanceBackupService().RecoverPendingRestoresAsync(minecraftDirectory);
 
-            Assert.Equal("keep-replacement", File.ReadAllText(Path.Combine(instance.InstanceDirectory, "replacement.txt")));
-            Assert.Equal("keep-previous", File.ReadAllText(Path.Combine(staging, "previous", "previous.txt")));
+            Assert.True(Directory.Exists(Path.Combine(staging, "previous")));
+            Assert.Equal("keep-original", File.ReadAllText(Path.Combine(staging, "previous", "original.txt")));
+            Assert.True(Directory.Exists(Path.Combine(staging, "restored")));
+            Assert.Equal("keep-external", File.ReadAllText(Path.Combine(instance.InstanceDirectory, "external.txt")));
             Assert.True(File.Exists(Path.Combine(staging, ".launcher-restore-conflict.json")));
+            Assert.False(File.Exists(Path.Combine(staging, ".launcher-restore-transaction.json")));
         }
         finally
         {
@@ -500,7 +503,7 @@ public sealed class InstanceBackupServiceTests
         };
         if (Directory.Exists(instanceDirectory))
             WriteInstanceSettings(instanceDirectory, instance);
-        InstanceDirectoryOwnership.Observe(instance);
+        InstanceSettingsFingerprint.Observe(instance);
         return instance;
     }
 
@@ -515,8 +518,7 @@ public sealed class InstanceBackupServiceTests
         File.WriteAllText(
             Path.Combine(instanceDirectory, "instance-a.json"),
             """{"id":"instance-a","type":"release"}""");
-        InstanceDirectoryOwnership.Observe(instance);
-        InstanceDirectoryOwnership.Observe(instance);
+        InstanceSettingsFingerprint.Observe(instance);
         return instance;
     }
 

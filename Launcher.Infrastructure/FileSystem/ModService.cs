@@ -83,7 +83,8 @@ public sealed class ModService : IModService
             var result = await Task.Run<IReadOnlyList<LocalMod>>(
                 () =>
                 {
-                    using var contentScope = InstanceContentOwnership.Open(instance, modsDirectory);
+                    var root = Path.GetFullPath(instance.InstanceDirectory);
+                    Minecraft.MinecraftPathGuard.EnsureNoReparsePoints(root, modsDirectory, "Instance mods directory");
                     CleanupLegacyIconCacheDirectory();
                     cancellationToken.ThrowIfCancellationRequested();
                     var inventory = Directory.Exists(modsDirectory)
@@ -105,13 +106,11 @@ public sealed class ModService : IModService
                         return [];
                     }
 
-                    var snapshot = snapshots.GetOrCreate(modsDirectory, contentScope.CacheIdentity);
+                    var snapshot = snapshots.GetOrCreate(modsDirectory);
                     var mods = snapshot.Reconcile(
                             inventory,
                             static item => item.FullPath,
-                            CreateLocalMod,
-                            mod => InstanceContentOwnership.CanReuse(mod, mod.FullPath))
-                        .Select(mod => contentScope.Bind(mod))
+                            CreateLocalMod)
                         .OrderBy(mod => mod.Name, StringComparer.OrdinalIgnoreCase)
                         .ThenBy(mod => mod.FileName, StringComparer.OrdinalIgnoreCase)
                         .ToArray();
@@ -141,8 +140,10 @@ public sealed class ModService : IModService
         if (!File.Exists(sourceJarPath))
             throw new ModFileImportNotFoundException(sourceJarPath);
 
-        var modsDirectory = GetModsDirectory(instance);
-        using var contentScope = InstanceContentOwnership.Open(instance, modsDirectory, createDirectory: true);
+        var root = Path.GetFullPath(instance.InstanceDirectory);
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException($"Instance directory not found: {root}");
+        var modsDirectory = Minecraft.MinecraftPathGuard.EnsureSafeDirectory(GetModsDirectory(instance), root, "Instance mods directory");
 
         var destination = Path.Combine(modsDirectory, Path.GetFileName(sourceJarPath));
         if (File.Exists(destination) && !overwriteExisting)
@@ -158,12 +159,11 @@ public sealed class ModService : IModService
             await using (var target = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 await source.CopyToAsync(target, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            contentScope.EnsureCurrent();
             File.Move(staging, destination, overwriteExisting);
         }
         finally
         {
-            if (contentScope.IsCurrent && File.Exists(staging)) File.Delete(staging);
+            if (File.Exists(staging)) File.Delete(staging);
         }
         logger.LogDebug(
             "Local mod imported. InstanceDirectory={InstanceDirectory} FileName={FileName} Destination={Destination} OverwriteExisting={OverwriteExisting}",
@@ -171,7 +171,7 @@ public sealed class ModService : IModService
             Path.GetFileName(destination),
             destination,
             overwriteExisting);
-        return contentScope.Bind(ToLocalMod(destination));
+        return ToLocalMod(destination);
     }
 
     public async Task SetEnabledAsync(LocalMod mod, bool enabled, CancellationToken cancellationToken = default)
@@ -189,7 +189,6 @@ public sealed class ModService : IModService
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            using var contentLease = InstanceContentOwnership.Acquire(mod, current);
             if (PathExists(targetPath))
                 throw new ModEnabledStateConflictException(targetPath);
 
@@ -242,7 +241,6 @@ public sealed class ModService : IModService
     public Task DeleteAsync(LocalMod mod, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var contentLease = InstanceContentOwnership.Acquire(mod, mod.FullPath);
         if (File.Exists(mod.FullPath))
         {
             userFileDeletionService.DeleteFile(mod.FullPath);

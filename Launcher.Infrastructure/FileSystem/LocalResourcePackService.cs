@@ -72,7 +72,9 @@ public sealed class LocalResourcePackService : ILocalResourcePackService
             var result = await Task.Run<IReadOnlyList<LocalResourcePack>>(
                 () =>
                 {
-                    using var contentScope = InstanceContentOwnership.Open(instance, resourcePacksDirectory);
+                    var root = Path.GetFullPath(instance.InstanceDirectory);
+                    Minecraft.MinecraftPathGuard.EnsureWithin(resourcePacksDirectory, root, "Instance resource packs directory");
+                    Minecraft.MinecraftPathGuard.EnsureNoReparsePoints(root, resourcePacksDirectory, "Instance resource packs directory");
                     cancellationToken.ThrowIfCancellationRequested();
                     var inventory = Directory.Exists(resourcePacksDirectory)
                         ? Directory.EnumerateFiles(
@@ -97,13 +99,11 @@ public sealed class LocalResourcePackService : ILocalResourcePackService
                         return [];
                     }
 
-                    var snapshot = snapshots.GetOrCreate(resourcePacksDirectory, contentScope.CacheIdentity);
+                    var snapshot = snapshots.GetOrCreate(resourcePacksDirectory);
                     var resourcePacks = snapshot.Reconcile(
                         inventory,
                         static item => item.FullPath,
-                        CreateResourcePack,
-                        pack => InstanceContentOwnership.CanReuse(pack, pack.FullPath));
-                    foreach (var pack in resourcePacks) contentScope.Bind(pack);
+                        CreateResourcePack);
                     logger.LogDebug(
                         "Local resource pack inventory checked. InstanceDirectory={InstanceDirectory} Count={ResourcePackCount}",
                         instance.InstanceDirectory,
@@ -141,7 +141,6 @@ public sealed class LocalResourcePackService : ILocalResourcePackService
             () =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                using var contentLease = InstanceContentOwnership.Acquire(resourcePack, resourcePack.FullPath);
 
                 if (!File.Exists(resourcePack.FullPath))
                 {
@@ -208,8 +207,11 @@ public sealed class LocalResourcePackService : ILocalResourcePackService
 
         try
         {
-            var resourcePacksDirectory = GetResourcePacksDirectory(instance);
-            using var contentScope = InstanceContentOwnership.Open(instance, resourcePacksDirectory, createDirectory: true);
+            var root = Path.GetFullPath(instance.InstanceDirectory);
+            if (!Directory.Exists(root))
+                throw new DirectoryNotFoundException($"Instance directory not found: {root}");
+            var resourcePacksDirectory = Minecraft.MinecraftPathGuard.EnsureSafeDirectory(
+                GetResourcePacksDirectory(instance), root, "Instance resource packs directory");
 
             var targetPath = ResolveUniqueFilePath(resourcePacksDirectory, Path.GetFileName(normalizedArchivePath));
             File.Copy(normalizedArchivePath, targetPath, overwrite: false);
@@ -229,7 +231,7 @@ public sealed class LocalResourcePackService : ILocalResourcePackService
                 instance.InstanceDirectory,
                 normalizedArchivePath,
                 targetPath);
-            return LocalResourcePackImportResult.Success(contentScope.Bind(importedResourcePack));
+            return LocalResourcePackImportResult.Success(importedResourcePack);
         }
         catch (OperationCanceledException)
         {

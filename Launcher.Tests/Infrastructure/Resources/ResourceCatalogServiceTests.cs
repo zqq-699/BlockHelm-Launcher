@@ -487,25 +487,21 @@ public sealed class ResourceCatalogServiceTests : TestTempDirectory
         Assert.Empty(Directory.GetFiles(TempRoot, "*.download"));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task InstanceInstallRejectsAnExternallyRenamedOrReplacedTarget(bool replace)
+    [Fact]
+    public async Task InstanceInstallRejectsAMissingTargetDirectory()
     {
         var directory = Path.Combine(TempRoot, "instance");
         Directory.CreateDirectory(directory);
         var instance = new GameInstance { InstanceDirectory = directory };
-        Launcher.Infrastructure.Persistence.InstanceDirectoryOwnership.Observe(instance);
         var moved = directory + "-moved";
         Directory.Move(directory, moved);
-        if (replace) Directory.CreateDirectory(directory);
         var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("mod") });
         var version = new ResourceProjectVersion
         {
             Kind = ResourceProjectKind.Mod, FileName = "mod.jar", PrimaryDownloadUrl = "https://download.test/mod.jar"
         };
         await Assert.ThrowsAnyAsync<Exception>(() => CreateService(handler).InstallProjectVersionAsync(version, instance));
-        Assert.Equal(replace, Directory.Exists(directory));
+        Assert.False(Directory.Exists(directory));
         Assert.False(Directory.Exists(Path.Combine(directory, "mods")));
         Assert.Empty(handler.Requests);
     }

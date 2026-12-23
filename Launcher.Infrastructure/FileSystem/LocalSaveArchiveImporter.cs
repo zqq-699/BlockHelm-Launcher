@@ -62,8 +62,7 @@ internal sealed class LocalSaveArchiveImporter
         string savesDirectory,
         string archivePath,
         Func<string, LocalSave> createSave,
-        CancellationToken cancellationToken,
-        InstanceContentOwnership.Scope? instanceScope = null)
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var normalizedArchivePath = Path.GetFullPath(archivePath);
@@ -97,8 +96,7 @@ internal sealed class LocalSaveArchiveImporter
                 savesDirectory,
                 normalizedArchivePath,
                 createSave,
-                cancellationToken,
-                instanceScope);
+                cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -144,8 +142,7 @@ internal sealed class LocalSaveArchiveImporter
         string savesDirectory,
         string archivePath,
         Func<string, LocalSave> createSave,
-        CancellationToken cancellationToken,
-        InstanceContentOwnership.Scope? instanceScope)
+        CancellationToken cancellationToken)
     {
         var entries = ReadArchiveEntries(archivePath);
         if (entries.Length == 0)
@@ -168,9 +165,7 @@ internal sealed class LocalSaveArchiveImporter
             return LocalSaveImportResult.Failure(LocalSaveImportFailureReason.InvalidMinecraftSaveArchive);
         }
 
-        instanceScope?.EnsureCurrent();
         Directory.CreateDirectory(savesDirectory);
-        using var savesLease = WindowsDirectoryHandleMover.AcquireReadLease(savesDirectory);
         var preferredDirectoryName = archiveRoot.Length == 0 ? RemoveAllExtensions(archivePath) : archiveRoot;
         var resolvedDirectoryName = ResolveUniqueDirectoryName(
             savesDirectory,
@@ -185,13 +180,12 @@ internal sealed class LocalSaveArchiveImporter
         Directory.CreateDirectory(targetSaveDirectory);
         try
         {
-            ExtractArchiveEntries(archivePath, archiveRoot, targetSaveDirectory, cancellationToken, instanceScope);
-            instanceScope?.EnsureCurrent();
+            ExtractArchiveEntries(archivePath, archiveRoot, targetSaveDirectory, cancellationToken);
         }
         catch
         {
             // 取消和解压异常都不能留下一个看似有效但内容不完整的存档目录。
-            if (instanceScope?.IsCurrent is not false) SafeDeleteDirectory(targetSaveDirectory);
+            SafeDeleteDirectory(targetSaveDirectory);
             throw;
         }
 
@@ -247,24 +241,22 @@ internal sealed class LocalSaveArchiveImporter
         string archivePath,
         string archiveRoot,
         string targetSaveDirectory,
-        CancellationToken cancellationToken,
-        InstanceContentOwnership.Scope? instanceScope)
+        CancellationToken cancellationToken)
     {
         if (IsTarArchivePath(archivePath))
         {
-            ExtractTarArchiveEntries(archivePath, archiveRoot, targetSaveDirectory, cancellationToken, instanceScope);
+            ExtractTarArchiveEntries(archivePath, archiveRoot, targetSaveDirectory, cancellationToken);
             return;
         }
 
-        ExtractGenericArchiveEntries(archivePath, archiveRoot, targetSaveDirectory, cancellationToken, instanceScope);
+        ExtractGenericArchiveEntries(archivePath, archiveRoot, targetSaveDirectory, cancellationToken);
     }
 
     private static void ExtractGenericArchiveEntries(
         string archivePath,
         string archiveRoot,
         string targetSaveDirectory,
-        CancellationToken cancellationToken,
-        InstanceContentOwnership.Scope? instanceScope)
+        CancellationToken cancellationToken)
     {
         using var extractionStream = File.OpenRead(archivePath);
         using var archive = ArchiveFactory.OpenArchive(extractionStream);
@@ -276,7 +268,7 @@ internal sealed class LocalSaveArchiveImporter
                 continue;
 
             using var entryStream = entry.OpenEntryStream();
-            ExtractEntry(entryStream, targetSaveDirectory, relativePath, cancellationToken, instanceScope);
+            ExtractEntry(entryStream, targetSaveDirectory, relativePath, cancellationToken);
         }
     }
 
@@ -284,8 +276,7 @@ internal sealed class LocalSaveArchiveImporter
         string archivePath,
         string archiveRoot,
         string targetSaveDirectory,
-        CancellationToken cancellationToken,
-        InstanceContentOwnership.Scope? instanceScope)
+        CancellationToken cancellationToken)
     {
         using var fileStream = File.OpenRead(archivePath);
         using var archiveStream = OpenTarArchiveStream(fileStream, archivePath);
@@ -299,7 +290,7 @@ internal sealed class LocalSaveArchiveImporter
 
             var relativePath = ResolveRelativeEntryPath(entry.Name, archiveRoot);
             if (relativePath.Length != 0)
-                ExtractEntry(entry.DataStream, targetSaveDirectory, relativePath, cancellationToken, instanceScope);
+                ExtractEntry(entry.DataStream, targetSaveDirectory, relativePath, cancellationToken);
         }
     }
 
@@ -368,10 +359,8 @@ internal sealed class LocalSaveArchiveImporter
         Stream sourceStream,
         string targetDirectory,
         string relativePath,
-        CancellationToken cancellationToken,
-        InstanceContentOwnership.Scope? instanceScope)
+        CancellationToken cancellationToken)
     {
-        instanceScope?.EnsureCurrent();
         var relativePathForDisk = relativePath.Replace('/', Path.DirectorySeparatorChar);
         var fullTargetPath = GetValidatedTargetPath(targetDirectory, relativePathForDisk);
         var targetParentDirectory = Path.GetDirectoryName(fullTargetPath);

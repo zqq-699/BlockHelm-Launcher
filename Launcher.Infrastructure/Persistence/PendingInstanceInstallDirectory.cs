@@ -198,11 +198,6 @@ internal static class PendingInstanceInstallDirectory
                 failureReason = "instance settings are empty";
                 return false;
             }
-            if (!GameInstanceSettingsStore.HasIdentity(normalizedCommittedDirectory, marker.OwnerProof))
-            {
-                failureReason = "instance settings id does not match the install marker";
-                return false;
-            }
             if (!string.Equals(instance.VersionName, marker.LogicalVersionName, StringComparison.Ordinal))
             {
                 failureReason = "instance settings version name does not match the logical version name";
@@ -247,7 +242,7 @@ internal static class PendingInstanceInstallDirectory
                 failureReason = "transaction marker is missing";
                 return false;
             }
-            var parsed = InstanceDirectoryOwnership.ReadLegacyMarker<PendingInstanceInstallMarker>(
+            var parsed = JsonSerializer.Deserialize<PendingInstanceInstallMarker>(
                 File.ReadAllText(markerPath),
                 MarkerJsonOptions);
             if (parsed is null)
@@ -255,14 +250,9 @@ internal static class PendingInstanceInstallDirectory
                 failureReason = "transaction marker is empty";
                 return false;
             }
-            if (parsed.SchemaVersion is not (1 or 2))
+            if (parsed.SchemaVersion is not (1 or 2 or 3))
             {
                 failureReason = "unsupported schema version";
-                return false;
-            }
-            if (string.IsNullOrWhiteSpace(parsed.OwnerProof))
-            {
-                failureReason = "instance id is missing";
                 return false;
             }
             if (string.IsNullOrWhiteSpace(parsed.LogicalVersionName))
@@ -289,7 +279,6 @@ internal static class PendingInstanceInstallDirectory
 internal sealed record PendingInstanceInstallMarker(
     int SchemaVersion,
     string TransactionId,
-    string OwnerProof,
     string LogicalVersionName,
     string InstallKind,
     bool InitializeDefaultIfEmpty,

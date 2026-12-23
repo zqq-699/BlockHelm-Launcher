@@ -38,13 +38,12 @@ internal static class PendingInstanceDeletionDirectory
             var markerPath = readAbortedMarker ? Path.Combine(directory, AbortedMarkerFileName) : GetMarkerPath(directory);
             if (!File.Exists(markerPath))
                 return false;
-            var parsed = InstanceDirectoryOwnership.ReadLegacyMarker<PendingInstanceDeletionMarker>(
+            var parsed = JsonSerializer.Deserialize<PendingInstanceDeletionMarker>(
                 File.ReadAllText(markerPath),
                 MarkerJsonOptions);
             if (parsed is null
-                || parsed.SchemaVersion is not (1 or 2 or 3)
+                || parsed.SchemaVersion is not (1 or 2 or 3 or 4)
                 || string.IsNullOrWhiteSpace(parsed.VersionName)
-                || (parsed.SchemaVersion >= 2 && string.IsNullOrWhiteSpace(parsed.OwnerProof))
                 || !Guid.TryParseExact(parsed.TransactionId, "N", out _))
                 return false;
             var expectedName = $"{Prefix}{parsed.VersionName}-{parsed.TransactionId[..8].ToLowerInvariant()}";
@@ -64,5 +63,4 @@ internal sealed record PendingInstanceDeletionMarker(
     int SchemaVersion,
     string TransactionId,
     string VersionName,
-    string? OwnerProof,
     DateTimeOffset CreatedAtUtc);

@@ -18,7 +18,7 @@ namespace Launcher.Infrastructure.FileSystem;
 
 internal sealed class InstanceCleanupService(InstanceActivityCoordinator activity, ILogger<InstanceCleanupService> logger) : IInstanceCleanupService
 {
-    private sealed record ScanReceipt(GameInstance Instance, string Root, string RootIdentity, InstanceCleanupEntry[] Entries);
+    private sealed record ScanReceipt(GameInstance Instance, string Root, InstanceCleanupEntry[] Entries);
     private readonly ConditionalWeakTable<InstanceCleanupPreview, ScanReceipt> receipts = new();
 
     public Task<InstanceCleanupPreview> ScanAsync(GameInstance instance, CancellationToken cancellationToken = default) =>
@@ -32,10 +32,7 @@ internal sealed class InstanceCleanupService(InstanceActivityCoordinator activit
         var root = Path.GetFullPath(instance.InstanceDirectory);
         ValidateInstance(instance, root);
         using var active = activity.EnterCleanup(root);
-        using var rootLease = InstanceDirectoryOwnership.AcquireReadLease(instance);
         ValidateInstance(instance, root);
-        InstanceDirectoryOwnership.EnsureCurrent(instance);
-        var identity = InstanceDirectoryOwnership.Capture(root);
         var entries = new List<InstanceCleanupEntry>();
         logger.LogInformation("Instance cleanup scan started. InstanceDirectory={InstanceDirectory}", root);
         ScanDirectory(root, InstanceCleanupCategory.GameLogs, Path.Combine(root, "logs"), entries, token);
@@ -46,8 +43,6 @@ internal sealed class InstanceCleanupService(InstanceActivityCoordinator activit
         var launcherLogs = Path.Combine(root, LauncherApplicationIdentity.StorageDirectoryName, "logs");
         if (Directory.Exists(launcherLogs) && !HasReparsePoint(root, launcherLogs))
         {
-            using var bhlLease = WindowsDirectoryHandleMover.AcquireReadLease(Path.GetDirectoryName(launcherLogs)!);
-            using var logsLease = WindowsDirectoryHandleMover.AcquireReadLease(launcherLogs);
             MinecraftPathGuard.EnsureNoReparsePoints(root, launcherLogs, "Launcher log directory");
             foreach (var path in Directory.EnumerateFiles(launcherLogs))
             {
@@ -60,8 +55,8 @@ internal sealed class InstanceCleanupService(InstanceActivityCoordinator activit
         }
         logger.LogInformation("Instance cleanup scan completed. InstanceDirectory={InstanceDirectory} FileCount={FileCount}", root, entries.Count);
         var snapshot = entries.ToArray();
-        var preview = new InstanceCleanupPreview(instance, identity, snapshot.ToArray());
-        receipts.Add(preview, new ScanReceipt(instance, root, identity, snapshot));
+        var preview = new InstanceCleanupPreview(instance, root, snapshot.ToArray());
+        receipts.Add(preview, new ScanReceipt(instance, root, snapshot));
         return preview;
     }
 
@@ -69,7 +64,6 @@ internal sealed class InstanceCleanupService(InstanceActivityCoordinator activit
     {
         token.ThrowIfCancellationRequested();
         if (!Directory.Exists(directory) || HasReparsePoint(root, directory)) return;
-        using var lease = WindowsDirectoryHandleMover.AcquireReadLease(directory);
         MinecraftPathGuard.EnsureNoReparsePoints(root, directory, "Cleanup directory");
         foreach (var path in Directory.EnumerateFiles(directory))
         {
@@ -82,9 +76,11 @@ internal sealed class InstanceCleanupService(InstanceActivityCoordinator activit
     private static void AddFile(string root, string path, InstanceCleanupCategory category, List<InstanceCleanupEntry> entries)
     {
         if (HasReparsePoint(root, path)) return;
-        var snapshot = WindowsDirectoryHandleMover.CaptureCleanupFile(path);
-        if (snapshot is { } file)
-            entries.Add(new(category, Path.GetRelativePath(root, path), file.Length, file.LastWriteTimeUtcTicks, file.Identity));
+        var info = new FileInfo(path);
+        if (!info.Exists || (info.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            return;
+        var relativePath = Path.GetRelativePath(root, path);
+        entries.Add(new(category, relativePath, info.Length, info.LastWriteTimeUtc.Ticks, relativePath));
     }
 
     private InstanceCleanupResult Clean(InstanceCleanupPreview preview, IReadOnlySet<InstanceCleanupCategory> categories, CancellationToken token)
@@ -100,10 +96,7 @@ internal sealed class InstanceCleanupService(InstanceActivityCoordinator activit
         if (!MinecraftDirectoryPath.Equals(root, receipt.Root)) throw new IOException("Instance directory changed after cleanup scan.");
         ValidateInstance(receipt.Instance, root);
         using var active = activity.EnterCleanup(root);
-        using var rootLease = InstanceDirectoryOwnership.AcquireReadLease(receipt.Instance);
         ValidateInstance(receipt.Instance, root);
-        InstanceDirectoryOwnership.EnsureCurrent(receipt.Instance);
-        if (!InstanceDirectoryOwnership.Matches(root, receipt.RootIdentity)) throw new IOException("Instance directory changed after cleanup scan.");
         var deleted = 0;
         var skipped = 0;
         logger.LogInformation("Instance cleanup started. InstanceDirectory={InstanceDirectory}", root);
@@ -113,25 +106,16 @@ internal sealed class InstanceCleanupService(InstanceActivityCoordinator activit
             try
             {
                 var path = MinecraftPathGuard.EnsureWithin(Path.Combine(root, entry.RelativePath), root, "Cleanup file");
-                if (!MatchesCategory(entry, root, path)) { skipped++; continue; }
-                var leases = new Stack<IDisposable>();
-                try
+                if (!MatchesCategory(entry, root, path) || HasReparsePoint(root, path))
                 {
-                    var parent = Path.GetDirectoryName(path)!;
-                    var relativeParent = Path.GetRelativePath(root, parent);
-                    var current = root;
-                    if (relativeParent != ".")
-                        foreach (var part in relativeParent.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
-                        {
-                            current = Path.Combine(current, part);
-                            if (HasReparsePoint(root, current)) throw new IOException("Cleanup path contains a reparse point.");
-                            leases.Push(WindowsDirectoryHandleMover.AcquireReadLease(current));
-                            MinecraftPathGuard.EnsureNoReparsePoints(root, current, "Cleanup directory");
-                        }
-                    if (HasReparsePoint(root, path) || !WindowsDirectoryHandleMover.DeleteFileIfIdentityMatches(path, entry.Identity, entry.Size, entry.LastWriteTimeUtcTicks)) skipped++;
-                    else deleted++;
+                    skipped++;
+                    continue;
                 }
-                finally { while (leases.TryPop(out var lease)) lease.Dispose(); }
+
+                if (!TryDeleteUnchangedFile(path, entry.Size, entry.LastWriteTimeUtcTicks))
+                    skipped++;
+                else
+                    deleted++;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
@@ -141,6 +125,27 @@ internal sealed class InstanceCleanupService(InstanceActivityCoordinator activit
         }
         logger.LogInformation("Instance cleanup finished. InstanceDirectory={InstanceDirectory} Deleted={Deleted} Skipped={Skipped}", root, deleted, skipped);
         return new(deleted, skipped);
+    }
+
+    private static bool TryDeleteUnchangedFile(string path, long expectedSize, long expectedLastWriteTimeUtcTicks)
+    {
+        if (!File.Exists(path))
+            return false;
+        var attributes = File.GetAttributes(path);
+        if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            return false;
+
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None, 1))
+        {
+            if (stream.Length != expectedSize
+                || File.GetLastWriteTimeUtc(path).Ticks != expectedLastWriteTimeUtcTicks)
+            {
+                return false;
+            }
+        }
+
+        File.Delete(path);
+        return true;
     }
 
     private static bool MatchesCategory(InstanceCleanupEntry entry, string root, string path)
@@ -218,8 +223,9 @@ internal sealed class InstanceCleanupService(InstanceActivityCoordinator activit
     private static void ValidateInstance(GameInstance instance, string root)
     {
         var parent = Path.GetDirectoryName(root);
-        if (!InstanceDirectoryOwnership.IsObserved(instance)
-            || !MinecraftDirectoryPath.Equals(root, instance.InstanceDirectory)
+        if (!MinecraftDirectoryPath.Equals(root, instance.InstanceDirectory)
+            || !Directory.Exists(root)
+            || (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0
             || !InstanceDirectoryClassifier.IsInstanceDirectory(root)
             || !string.Equals(Path.GetFileName(parent), "versions", StringComparison.OrdinalIgnoreCase)
             || !string.Equals(Path.GetFileName(root), instance.VersionName, StringComparison.OrdinalIgnoreCase))

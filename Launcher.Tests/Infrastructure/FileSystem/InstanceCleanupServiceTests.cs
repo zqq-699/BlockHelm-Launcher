@@ -37,20 +37,6 @@ public sealed class InstanceCleanupServiceTests : TestTempDirectory
     }
 
     [Fact]
-    public async Task ReplacedInstanceIsNotCleaned()
-    {
-        var instance = CreateInstance();
-        Write(instance, "logs/latest.log", "original");
-        InstanceDirectoryOwnership.Observe(instance);
-        var service = CreateService();
-        var preview = await service.ScanAsync(instance);
-        Directory.Move(instance.InstanceDirectory, instance.InstanceDirectory + "-old");
-        Write(instance, "logs/latest.log", "replacement");
-        await Assert.ThrowsAnyAsync<Exception>(() => service.CleanAsync(preview, Enum.GetValues<InstanceCleanupCategory>().ToHashSet()));
-        Assert.Equal("replacement", File.ReadAllText(Path.Combine(instance.InstanceDirectory, "logs/latest.log")));
-    }
-
-    [Fact]
     public async Task ScanAndCleanAreBlockedByActiveLaunch()
     {
         var instance = CreateInstance();
@@ -110,7 +96,7 @@ public sealed class InstanceCleanupServiceTests : TestTempDirectory
     }
 
     [Fact]
-    public async Task RefusesUnobservedOrUnrelatedInstanceDirectory()
+    public async Task RefusesUnrelatedInstanceDirectory()
     {
         var root = Path.Combine(TempRoot, "documents");
         Directory.CreateDirectory(root);
@@ -118,43 +104,33 @@ public sealed class InstanceCleanupServiceTests : TestTempDirectory
         Write(instance, "important.log", "preserve");
         var service = CreateService();
         await Assert.ThrowsAsync<GameInstanceMutationConflictException>(() => service.ScanAsync(instance));
-        InstanceDirectoryOwnership.Observe(instance);
-        await Assert.ThrowsAsync<GameInstanceMutationConflictException>(() => service.ScanAsync(instance));
         Assert.True(File.Exists(Path.Combine(root, "important.log")));
     }
 
     [Theory]
     [InlineData(".bhl-staging")]
     [InlineData(".launcher-restore-orphan")]
-    public async Task RefusesTransactionDirectoriesEvenIfObserved(string directoryName)
+    public async Task RefusesTransactionDirectories(string directoryName)
     {
         var root = Path.Combine(TempRoot, ".minecraft", "versions", directoryName);
         Directory.CreateDirectory(root);
         var instance = new GameInstance { InstanceDirectory = root, VersionName = directoryName };
         Write(instance, "logs/latest.log", "preserve");
-        InstanceDirectoryOwnership.Observe(instance);
         await Assert.ThrowsAsync<GameInstanceMutationConflictException>(() => CreateService().ScanAsync(instance));
         Assert.Equal("preserve", File.ReadAllText(Path.Combine(root, "logs/latest.log")));
     }
 
     [Fact]
-    public async Task SkipsOpenWritersAndFilesReplacedWithSameSizeAndTimestamp()
+    public async Task SkipsOpenWriters()
     {
         var instance = CreateInstance();
         Write(instance, "logs/writing.log", "original");
-        Write(instance, "logs/replaced.log", "original");
         var service = CreateService();
         var preview = await service.ScanAsync(instance);
-        var path = Path.Combine(instance.InstanceDirectory, "logs/replaced.log");
-        var lastWrite = File.GetLastWriteTimeUtc(path);
-        File.Move(path, path + ".old");
-        File.WriteAllText(path, "personal");
-        File.SetLastWriteTimeUtc(path, lastWrite);
         using var writer = new FileStream(Path.Combine(instance.InstanceDirectory, "logs/writing.log"), FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
         var result = await service.CleanAsync(preview, Enum.GetValues<InstanceCleanupCategory>().ToHashSet());
         Assert.Equal(0, result.Deleted);
-        Assert.Equal(2, result.Skipped);
-        Assert.Equal("personal", File.ReadAllText(path));
+        Assert.Equal(1, result.Skipped);
         Assert.True(File.Exists(writer.Name));
     }
 
@@ -167,8 +143,8 @@ public sealed class InstanceCleanupServiceTests : TestTempDirectory
         var preview = await service.ScanAsync(instance);
         Write(instance, "hs_err_pid777.log", "private");
         var target = Path.Combine(instance.InstanceDirectory, "hs_err_pid777.log");
-        var snapshot = WindowsDirectoryHandleMover.CaptureCleanupFile(target)!.Value;
-        var forged = new InstanceCleanupEntry(InstanceCleanupCategory.RootLogs, "hs_err_pid777.log", snapshot.Length, snapshot.LastWriteTimeUtcTicks, snapshot.Identity);
+        var info = new FileInfo(target);
+        var forged = new InstanceCleanupEntry(InstanceCleanupCategory.RootLogs, "hs_err_pid777.log", info.Length, info.LastWriteTimeUtc.Ticks, "hs_err_pid777.log");
         ((InstanceCleanupEntry[])preview.Entries)[0] = forged;
         await Assert.ThrowsAsync<InvalidDataException>(() => service.CleanAsync(preview with { Entries = [forged] }, Enum.GetValues<InstanceCleanupCategory>().ToHashSet()));
         var result = await service.CleanAsync(preview, Enum.GetValues<InstanceCleanupCategory>().ToHashSet());
@@ -227,9 +203,7 @@ public sealed class InstanceCleanupServiceTests : TestTempDirectory
     {
         var root = Path.Combine(TempRoot, ".minecraft", "versions", "instance");
         Directory.CreateDirectory(root);
-        var instance = new GameInstance { InstanceDirectory = root, VersionName = "instance" };
-        InstanceDirectoryOwnership.Observe(instance);
-        return instance;
+        return new GameInstance { InstanceDirectory = root, VersionName = "instance" };
     }
 
     private static void Write(GameInstance instance, string relative, string value)

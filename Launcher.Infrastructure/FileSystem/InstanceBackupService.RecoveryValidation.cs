@@ -34,7 +34,6 @@ public sealed partial class InstanceBackupService
 {
     private static async Task ValidateAndPrepareRestoredInstanceAsync(
         string restoredDirectory,
-        string expectedOwnerProof,
         string expectedVersionName,
         string finalInstanceDirectory,
         CancellationToken cancellationToken)
@@ -67,38 +66,6 @@ public sealed partial class InstanceBackupService
             .ConfigureAwait(false);
     }
 
-    private static async Task WriteRestoreOwnerAsync(
-        string restoredDirectory,
-        string transactionId,
-        string ownerProof,
-        CancellationToken cancellationToken)
-    {
-        var ownerPath = GetRestoreOwnerPath(restoredDirectory);
-        Directory.CreateDirectory(Path.GetDirectoryName(ownerPath)!);
-        await AtomicJsonFileWriter.WriteAsync(
-                ownerPath,
-                new RestoreOwnerMarker(2, transactionId, ownerProof),
-                JsonOptions,
-                cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    private static Task EnsureRestoredInstanceOwnershipAsync(
-        string restoredDirectory,
-        RestoreTransactionMarker marker,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!GameInstanceSettingsStore.HasIdentity(restoredDirectory, marker.OwnerProof)
-            || !HasRestoreOwner(restoredDirectory, marker.TransactionId, marker.OwnerProof))
-        {
-            throw new InstanceBackupException(
-                InstanceBackupFailureReason.InstanceChanged,
-                "The restored directory identity changed before publication.");
-        }
-        return Task.CompletedTask;
-    }
-
     private static bool TryReadValidRestoreMarker(
         string stagingDirectory,
         out RestoreTransactionMarker marker)
@@ -112,11 +79,10 @@ public sealed partial class InstanceBackupService
             {
                 return false;
             }
-            var parsed = InstanceDirectoryOwnership.ReadLegacyMarker<RestoreTransactionMarker>(File.ReadAllText(markerPath), JsonOptions);
+            var parsed = JsonSerializer.Deserialize<RestoreTransactionMarker>(File.ReadAllText(markerPath), JsonOptions);
             if (parsed is null
-                || parsed.SchemaVersion is not (1 or 2)
+                || parsed.SchemaVersion is not (1 or 2 or 3)
                 || !Guid.TryParseExact(parsed.TransactionId, "N", out _)
-                || string.IsNullOrWhiteSpace(parsed.OwnerProof)
                 || !VersionDirectoryName.IsSafeDirectoryName(parsed.VersionName)
                 || parsed.State is not (RestoreStateExtracting or RestoreStatePrepared or RestoreStateCommitted))
             {
@@ -141,67 +107,28 @@ public sealed partial class InstanceBackupService
         }
     }
 
-    private static bool HasRestoreOwner(string directory, string transactionId, string ownerProof)
+    private static void TryDeleteLegacyRestoreOwner(string directory)
     {
-        try
-        {
-            var path = GetRestoreOwnerPath(directory);
-            if (!File.Exists(path) || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-                return false;
-            var owner = InstanceDirectoryOwnership.ReadLegacyMarker<RestoreOwnerMarker>(File.ReadAllText(path), JsonOptions);
-            return owner is { SchemaVersion: 1 or 2 }
-                   && string.Equals(owner.TransactionId, transactionId, StringComparison.Ordinal)
-                   && string.Equals(owner.OwnerProof, ownerProof, StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception exception) when (exception is IOException
-                                           or UnauthorizedAccessException
-                                           or JsonException)
-        {
-            return false;
-        }
-    }
-
-    private static void DeleteRestoreOwnerIfOwned(string directory, string transactionId)
-    {
-        if (!Directory.Exists(directory))
+        if (!Directory.Exists(directory)
+            || (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
             return;
         var ownerPath = GetRestoreOwnerPath(directory);
         try
         {
-            if (!File.Exists(ownerPath))
-                return;
-            var owner = InstanceDirectoryOwnership.ReadLegacyMarker<RestoreOwnerMarker>(File.ReadAllText(ownerPath), JsonOptions);
-            if (owner is not null && string.Equals(owner.TransactionId, transactionId, StringComparison.Ordinal))
+            if (File.Exists(ownerPath)
+                && (File.GetAttributes(ownerPath) & FileAttributes.ReparsePoint) == 0)
                 File.Delete(ownerPath);
         }
-        catch (Exception exception) when (exception is IOException
-                                           or UnauthorizedAccessException
-                                           or JsonException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
         }
     }
 
-    private static void DeleteOwnedRestorePrevious(string previousDirectory, string expectedOwnerProof)
+    private static void DeleteRestoreSubdirectory(string directory)
     {
-        if (!Directory.Exists(previousDirectory))
+        if (!Directory.Exists(directory))
             return;
-        if (!GameInstanceSettingsStore.HasIdentity(previousDirectory, expectedOwnerProof))
-            throw new InvalidDataException("Restore previous directory identity could not be proven.");
-        DeleteTreeWithoutFollowingReparsePoints(previousDirectory);
-    }
-
-    private static void DeleteOwnedRestoredDirectory(
-        string restoredDirectory,
-        RestoreTransactionMarker marker)
-    {
-        if (!Directory.Exists(restoredDirectory))
-            return;
-        if (!GameInstanceSettingsStore.HasIdentity(restoredDirectory, marker.OwnerProof)
-            || !HasRestoreOwner(restoredDirectory, marker.TransactionId, marker.OwnerProof))
-        {
-            throw new InvalidDataException("Restore candidate directory identity could not be proven.");
-        }
-        DeleteTreeWithoutFollowingReparsePoints(restoredDirectory);
+        DeleteTreeWithoutFollowingReparsePoints(directory);
     }
 
     private void QuarantineRestoreMarker(string stagingDirectory, string reason)
@@ -218,7 +145,7 @@ public sealed partial class InstanceBackupService
             logger.LogError(exception, "Failed to quarantine conflicted restore marker. Directory={Directory}", stagingDirectory);
         }
         logger.LogError(
-            "Restore recovery stopped to preserve data because ownership was ambiguous. Directory={Directory} Reason={Reason}",
+            "Restore recovery stopped to preserve data because recovery state was ambiguous. Directory={Directory} Reason={Reason}",
             stagingDirectory,
             reason);
     }

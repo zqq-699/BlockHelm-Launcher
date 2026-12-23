@@ -295,7 +295,15 @@ public sealed partial class InstanceBackupSettingsViewModel
                 Strings.GameSettings_BackupPreRestoreNameFormat,
                 DateTimeOffset.Now.ToString("yyyy-MM-dd HH-mm"));
             await backupService.CreateBackupAsync(instance, backupDirectory, protectionBackupName);
-            await backupService.RestoreBackupAsync(instance, backupDirectory, backup.FullPath);
+            Parent.SuspendLocalWatchersForInstanceMove();
+            try
+            {
+                await backupService.RestoreBackupAsync(instance, backupDirectory, backup.FullPath);
+            }
+            finally
+            {
+                Parent.ResumeLocalWatchersAfterInstanceMove(restart: true);
+            }
             await RefreshRestoredInstanceAsync(instance);
             await RefreshBackupsAsync();
             floatingMessageService.Show(Strings.Status_BackupRestored);

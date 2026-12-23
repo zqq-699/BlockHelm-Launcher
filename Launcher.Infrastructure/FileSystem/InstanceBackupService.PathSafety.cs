@@ -121,12 +121,4 @@ public sealed partial class InstanceBackupService
         return Directory.GetParent(versionsDirectory)?.FullName
             ?? throw new InvalidOperationException("Minecraft directory could not be determined from the instance path.");
     }
-
-    private static Task EnsureCurrentInstanceIdentityAsync(string instanceDirectory, string expectedOwnerProof, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!GameInstanceSettingsStore.HasIdentity(instanceDirectory, expectedOwnerProof))
-            throw new InstanceBackupException(InstanceBackupFailureReason.InstanceChanged, "Instance changed during backup operation.");
-        return Task.CompletedTask;
-    }
 }

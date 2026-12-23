@@ -215,7 +215,7 @@ public sealed partial class LaunchService
             memoryMb,
             sensitiveValues)
         {
-            InstanceDirectoryProof = Persistence.InstanceDirectoryOwnership.GetObservedProof(instance)
+            RequireExistingInstanceDirectory = Persistence.InstanceSettingsFingerprint.IsObserved(instance)
         };
     }
 

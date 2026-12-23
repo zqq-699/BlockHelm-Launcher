@@ -53,8 +53,10 @@ public sealed class LocalShaderPackService : ILocalShaderPackService
                 () =>
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    var root = Path.GetFullPath(instance.InstanceDirectory);
                     var shaderPacksDirectory = GetShaderPacksDirectory(instance);
-                    using var contentScope = InstanceContentOwnership.Open(instance, shaderPacksDirectory);
+                    Minecraft.MinecraftPathGuard.EnsureWithin(shaderPacksDirectory, root, "Instance shader packs directory");
+                    Minecraft.MinecraftPathGuard.EnsureNoReparsePoints(root, shaderPacksDirectory, "Instance shader packs directory");
                     if (!Directory.Exists(shaderPacksDirectory))
                     {
                         snapshots.Remove(shaderPacksDirectory);
@@ -78,13 +80,11 @@ public sealed class LocalShaderPackService : ILocalShaderPackService
                         return [];
                     }
 
-                    var snapshot = snapshots.GetOrCreate(shaderPacksDirectory, contentScope.CacheIdentity);
+                    var snapshot = snapshots.GetOrCreate(shaderPacksDirectory);
                     var shaderPacks = snapshot.Reconcile(
                         inventory,
                         static item => item.FullPath,
-                        ToLocalShaderPack,
-                        shader => InstanceContentOwnership.CanReuse(shader, shader.FullPath));
-                    foreach (var shader in shaderPacks) contentScope.Bind(shader);
+                        ToLocalShaderPack);
                     logger.LogDebug(
                         "Local shader pack inventory checked. InstanceDirectory={InstanceDirectory} Count={ShaderPackCount}",
                         instance.InstanceDirectory,
@@ -120,7 +120,6 @@ public sealed class LocalShaderPackService : ILocalShaderPackService
             () =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                using var contentLease = InstanceContentOwnership.Acquire(shaderPack, shaderPack.FullPath);
 
                 if (!File.Exists(shaderPack.FullPath))
                 {
@@ -186,8 +185,11 @@ public sealed class LocalShaderPackService : ILocalShaderPackService
 
         try
         {
-            var shaderPacksDirectory = GetShaderPacksDirectory(instance);
-            using var contentScope = InstanceContentOwnership.Open(instance, shaderPacksDirectory, createDirectory: true);
+            var root = Path.GetFullPath(instance.InstanceDirectory);
+            if (!Directory.Exists(root))
+                throw new DirectoryNotFoundException($"Instance directory not found: {root}");
+            var shaderPacksDirectory = Minecraft.MinecraftPathGuard.EnsureSafeDirectory(
+                GetShaderPacksDirectory(instance), root, "Instance shader packs directory");
 
             var targetPath = ResolveUniqueFilePath(shaderPacksDirectory, Path.GetFileName(normalizedArchivePath));
             File.Copy(normalizedArchivePath, targetPath, overwrite: false);
@@ -198,7 +200,7 @@ public sealed class LocalShaderPackService : ILocalShaderPackService
                 instance.InstanceDirectory,
                 normalizedArchivePath,
                 targetPath);
-            return LocalShaderPackImportResult.Success(contentScope.Bind(importedShaderPack));
+            return LocalShaderPackImportResult.Success(importedShaderPack);
         }
         catch (OperationCanceledException)
         {

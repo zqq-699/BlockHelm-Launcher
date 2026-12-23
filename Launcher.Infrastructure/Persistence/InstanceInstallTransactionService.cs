@@ -92,11 +92,10 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
             FileStream? pendingLock = null;
             var preparationRootOwned = false;
             var preparationDirectoryOwned = false;
-            string? preparationProof = null;
             try
             {
                 // Build the recoverable metadata in a launcher-owned preparation area first.
-                // Publishing the directory into the pending namespace is then a same-volume atomic move,
+                // Publishing the directory into the pending namespace is then a same-volume move,
                 // so a crash can never expose a markerless pending directory created by this service.
                 EnsureOrdinaryPathBelowRoot(minecraftDirectory, preparationRoot, "Install preparation root");
                 Directory.CreateDirectory(preparationRoot);
@@ -106,11 +105,9 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
                 EnsureOrdinaryPathBelowRoot(minecraftDirectory, preparationRoot, "Install preparation root");
                 EnsureOrdinaryDirectory(preparationDirectory, "Install preparation directory");
                 preparationDirectoryOwned = true;
-                preparationProof = InstanceDirectoryOwnership.Capture(preparationDirectory);
                 var marker = new PendingInstanceInstallMarker(
-                    2,
+                    3,
                     transactionId,
-                    preparationProof,
                     logicalVersionName,
                     installKind,
                     initializeDefaultIfEmpty,
@@ -133,15 +130,14 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
                     FileAccess.ReadWrite,
                     FileShare.Read | FileShare.Delete);
                 logger.LogDebug(
-                    "Instance installation staged. OwnerProof={OwnerProof} LogicalVersionName={LogicalVersionName} PendingDirectory={PendingDirectory}",
-                    finalDirectory,
+                    "Instance installation staged. LogicalVersionName={LogicalVersionName} PendingDirectory={PendingDirectory} FinalDirectory={FinalDirectory}",
                     logicalVersionName,
-                    pendingDirectory);
+                    pendingDirectory,
+                    finalDirectory);
                 return new Transaction(
                     minecraftDirectory,
                     logicalVersionName,
                     transactionId,
-                    marker.OwnerProof,
                     pendingDirectory,
                     finalDirectory,
                     pendingLock,
@@ -152,13 +148,12 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
             {
                 if (pendingLock is not null)
                     await pendingLock.DisposeAsync().ConfigureAwait(false);
-                if (preparationDirectoryOwned && InstanceDirectoryOwnership.Matches(preparationDirectory, preparationProof))
+                if (preparationDirectoryOwned && Directory.Exists(preparationDirectory))
                     TryDeleteTree(preparationDirectory, logger);
                 if (preparationRootOwned)
                     TryDeleteEmptyDirectory(preparationRoot);
                 if (PendingInstanceInstallDirectory.TryReadValidPendingMarker(pendingDirectory, out var pendingMarker)
-                    && string.Equals(pendingMarker.TransactionId, transactionId, StringComparison.Ordinal)
-                    && InstanceDirectoryOwnership.Matches(pendingDirectory, pendingMarker.OwnerProof))
+                    && string.Equals(pendingMarker.TransactionId, transactionId, StringComparison.Ordinal))
                 {
                     TryDeleteTree(pendingDirectory, logger);
                 }
@@ -221,18 +216,18 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
 
     private sealed class Transaction : IInstanceInstallTransaction
     {
+        private const int MaxMoveAttempts = 5;
+        private static readonly TimeSpan MoveRetryDelay = TimeSpan.FromMilliseconds(150);
         private FileStream? pendingLock;
         private readonly GameInstanceSettingsStore settingsStore;
         private readonly ILogger logger;
         private readonly string transactionId;
-        private readonly string ownerProof;
         private bool aborted;
 
         public Transaction(
             string minecraftDirectory,
             string logicalVersionName,
             string transactionId,
-            string ownerProof,
             string pendingDirectory,
             string finalDirectory,
             FileStream pendingLock,
@@ -242,7 +237,6 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
             MinecraftDirectory = minecraftDirectory;
             LogicalVersionName = logicalVersionName;
             this.transactionId = transactionId;
-            this.ownerProof = ownerProof;
             PendingDirectory = pendingDirectory;
             FinalDirectory = finalDirectory;
             this.pendingLock = pendingLock;
@@ -263,7 +257,7 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
             if (aborted)
                 throw new InvalidOperationException("The installation transaction was already aborted.");
             if (!MinecraftDirectoryPath.Equals(instance.InstanceDirectory, FinalDirectory) && !MinecraftDirectoryPath.Equals(instance.InstanceDirectory, PendingDirectory))
-                throw new GameInstanceMutationConflictException(ownerProof, LogicalVersionName);
+                throw new GameInstanceMutationConflictException(instance.InstanceDirectory, LogicalVersionName);
 
             await ValidateAsync(cancellationToken).ConfigureAwait(false);
             await settingsStore.PrepareInstallAsync(
@@ -271,10 +265,8 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
                 FinalDirectory,
                 LogicalVersionName,
                 instance,
-                ownerProof,
                 cancellationToken).ConfigureAwait(false);
 
-            var versionsDirectory = Path.GetDirectoryName(FinalDirectory)!;
             await using var coordinationLock = await CrossProcessVersionLock.AcquireAsync(
                 CrossProcessVersionLock.GetInstallCoordinationPath(MinecraftDirectory),
                 progress: null,
@@ -288,26 +280,19 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
                 throw new InstanceInstallNameConflictException(LogicalVersionName);
 
             await ReleasePendingLockAsync().ConfigureAwait(false);
-            try
+            EnsureOrdinaryDirectory(PendingDirectory, "Install staging directory");
+            if (!PendingInstanceInstallDirectory.TryReadValidPendingMarker(PendingDirectory, out var marker)
+                || !string.Equals(marker.TransactionId, transactionId, StringComparison.Ordinal))
             {
-                WindowsDirectoryHandleMover.MoveOwnedDirectory(
-                    PendingDirectory,
-                    FinalDirectory,
-                    () => PendingInstanceInstallDirectory.TryReadValidPendingMarker(PendingDirectory, out var marker)
-                          && string.Equals(marker.TransactionId, transactionId, StringComparison.Ordinal)
-                          && string.Equals(marker.OwnerProof, ownerProof, StringComparison.Ordinal)
-                          && GameInstanceSettingsStore.HasIdentity(PendingDirectory, ownerProof));
+                throw new GameInstanceMutationConflictException(PendingDirectory, LogicalVersionName);
             }
-            catch (InvalidOperationException)
-            {
-                throw new GameInstanceMutationConflictException(ownerProof, LogicalVersionName);
-            }
+
+            await MoveDirectoryWithRetryAsync(PendingDirectory, FinalDirectory, cancellationToken).ConfigureAwait(false);
             IsCommitted = true;
             instance.InstanceDirectory = FinalDirectory;
-            InstanceDirectoryOwnership.Observe(instance);
+            InstanceSettingsFingerprint.Observe(instance);
             logger.LogDebug(
-                "Instance installation committed. OwnerProof={OwnerProof} LogicalVersionName={LogicalVersionName} FinalDirectory={FinalDirectory}",
-                instance.InstanceDirectory,
+                "Instance installation committed. LogicalVersionName={LogicalVersionName} FinalDirectory={FinalDirectory}",
                 LogicalVersionName,
                 FinalDirectory);
         }
@@ -319,10 +304,18 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                if (!InstanceDirectoryOwnership.Matches(FinalDirectory, ownerProof))
-                    throw new GameInstanceMutationConflictException(FinalDirectory, LogicalVersionName);
-                File.Delete(Path.Combine(FinalDirectory, PendingInstanceInstallDirectory.PendingLockFileName));
-                File.Delete(Path.Combine(FinalDirectory, PendingInstanceInstallDirectory.MarkerFileName));
+                if (!Directory.Exists(FinalDirectory)
+                    || (File.GetAttributes(FinalDirectory) & FileAttributes.ReparsePoint) != 0)
+                {
+                    return Task.CompletedTask;
+                }
+
+                var lockPath = Path.Combine(FinalDirectory, PendingInstanceInstallDirectory.PendingLockFileName);
+                var markerPath = Path.Combine(FinalDirectory, PendingInstanceInstallDirectory.MarkerFileName);
+                if (File.Exists(lockPath))
+                    File.Delete(lockPath);
+                if (File.Exists(markerPath))
+                    File.Delete(markerPath);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -335,7 +328,6 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
         {
             if (IsCommitted || aborted)
                 return;
-            var versionsDirectory = Path.GetDirectoryName(FinalDirectory)!;
             await using var coordinationLock = await CrossProcessVersionLock.AcquireAsync(
                 CrossProcessVersionLock.GetInstallCoordinationPath(MinecraftDirectory),
                 progress: null,
@@ -345,11 +337,36 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
                 progress: null,
                 cancellationToken).ConfigureAwait(false);
             await ReleasePendingLockAsync().ConfigureAwait(false);
-            if (InstanceDirectoryOwnership.Matches(PendingDirectory, ownerProof))
+            if (Directory.Exists(PendingDirectory)
+                && (File.GetAttributes(PendingDirectory) & FileAttributes.ReparsePoint) == 0)
+            {
                 TryDeleteTree(PendingDirectory, logger);
-            else
-                logger.LogWarning("Install staging was preserved because operation ownership changed. Directory={Directory}", PendingDirectory);
+            }
             aborted = true;
+        }
+
+        private static async Task MoveDirectoryWithRetryAsync(
+            string source,
+            string destination,
+            CancellationToken cancellationToken)
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    Directory.Move(source, destination);
+                    return;
+                }
+                catch (Exception exception) when (
+                    attempt < MaxMoveAttempts
+                    && exception is IOException or UnauthorizedAccessException
+                    && !Directory.Exists(destination)
+                    && !File.Exists(destination))
+                {
+                    await Task.Delay(MoveRetryDelay, cancellationToken).ConfigureAwait(false);
+                }
+            }
         }
 
         public async ValueTask DisposeAsync()

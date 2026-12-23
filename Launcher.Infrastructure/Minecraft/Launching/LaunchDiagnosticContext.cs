@@ -35,5 +35,5 @@ internal sealed record LaunchDiagnosticContext(
     int MemoryMb,
     IReadOnlyList<string> SensitiveValues)
 {
-    internal string? InstanceDirectoryProof { get; init; }
+    internal bool RequireExistingInstanceDirectory { get; init; }
 }

@@ -31,9 +31,8 @@ internal static class PendingInstanceRenameDirectory
 
 internal sealed record PendingInstanceRenameMarker
 {
-    public int SchemaVersion { get; init; } = 2;
+    public int SchemaVersion { get; init; } = 3;
     public string TransactionId { get; init; } = string.Empty;
-    public string OwnerProof { get; init; } = string.Empty;
     public string OldName { get; init; } = string.Empty;
     public string NewName { get; init; } = string.Empty;
     public string? NewIconSource { get; init; }
@@ -71,13 +70,15 @@ internal static class PendingInstanceRenameMarkerFile
     public static PendingInstanceRenameMarkerReadResult Read(string directory)
     {
         var markerPath = PendingInstanceRenameDirectory.GetMarkerPath(directory);
-        var presence = ProbePresence(directory);
+        var presence = ProbePresence(directory, PendingInstanceRenameDirectory.MarkerFileName);
         if (presence is not null)
             return presence.Value;
         try
         {
+            if ((File.GetAttributes(markerPath) & FileAttributes.ReparsePoint) != 0)
+                return new(PendingInstanceRenameMarkerStatus.Invalid, Exception: new InvalidDataException("Pending instance rename marker is a reparse point."));
             using var stream = OpenRead(markerPath, useAsync: false);
-            var marker = InstanceDirectoryOwnership.ReadLegacyMarker<PendingInstanceRenameMarker>(new StreamReader(stream).ReadToEnd(), JsonOptions);
+            var marker = JsonSerializer.Deserialize<PendingInstanceRenameMarker>(new StreamReader(stream).ReadToEnd(), JsonOptions);
             Validate(directory, marker);
             return new(PendingInstanceRenameMarkerStatus.Valid, marker);
         }
@@ -101,17 +102,23 @@ internal static class PendingInstanceRenameMarkerFile
 
     public static async Task<PendingInstanceRenameMarkerReadResult> ReadAsync(
         string directory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool readAbortedMarker = false)
     {
-        var markerPath = PendingInstanceRenameDirectory.GetMarkerPath(directory);
-        var presence = ProbePresence(directory);
+        var fileName = readAbortedMarker
+            ? PendingInstanceRenameDirectory.AbortedMarkerFileName
+            : PendingInstanceRenameDirectory.MarkerFileName;
+        var markerPath = Path.Combine(directory, fileName);
+        var presence = ProbePresence(directory, fileName);
         if (presence is not null)
             return presence.Value;
         try
         {
+            if ((File.GetAttributes(markerPath) & FileAttributes.ReparsePoint) != 0)
+                return new(PendingInstanceRenameMarkerStatus.Invalid, Exception: new InvalidDataException("Pending instance rename marker is a reparse point."));
             await using var stream = OpenRead(markerPath, useAsync: true);
             var text = await new StreamReader(stream).ReadToEndAsync(cancellationToken).ConfigureAwait(false);
-            var marker = InstanceDirectoryOwnership.ReadLegacyMarker<PendingInstanceRenameMarker>(text, JsonOptions);
+            var marker = JsonSerializer.Deserialize<PendingInstanceRenameMarker>(text, JsonOptions);
             Validate(directory, marker);
             return new(PendingInstanceRenameMarkerStatus.Valid, marker);
         }
@@ -141,13 +148,13 @@ internal static class PendingInstanceRenameMarkerFile
         bufferSize: 4096,
         useAsync);
 
-    private static PendingInstanceRenameMarkerReadResult? ProbePresence(string directory)
+    private static PendingInstanceRenameMarkerReadResult? ProbePresence(string directory, string markerFileName)
     {
         try
         {
             return Directory.EnumerateFiles(
                     directory,
-                    PendingInstanceRenameDirectory.MarkerFileName,
+                    markerFileName,
                     SearchOption.TopDirectoryOnly)
                 .Any()
                 ? null
@@ -166,10 +173,9 @@ internal static class PendingInstanceRenameMarkerFile
     private static void Validate(string directory, PendingInstanceRenameMarker? marker)
     {
         if (marker is null
-            || marker.SchemaVersion is not (1 or 2)
+            || marker.SchemaVersion is not (1 or 2 or 3)
             || string.IsNullOrWhiteSpace(marker.TransactionId)
             || marker.TransactionId.Length < 8
-            || string.IsNullOrWhiteSpace(marker.OwnerProof)
             || !VersionDirectoryName.IsSafeDirectoryName(marker.OldName)
             || !VersionDirectoryName.IsSafeDirectoryName(marker.NewName))
         {

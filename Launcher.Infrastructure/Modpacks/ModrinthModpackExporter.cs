@@ -53,8 +53,7 @@ internal sealed class ModrinthModpackExporter
 
     public async Task<ModpackExportResult> ExportAsync(
         ModpackExportRequest request,
-        CancellationToken cancellationToken,
-        Func<bool>? isCurrent = null)
+        CancellationToken cancellationToken)
     {
         // 先冻结候选与哈希，再创建目标压缩包；任何失败都清理未完成输出。
         logger.LogInformation(
@@ -106,8 +105,7 @@ internal sealed class ModrinthModpackExporter
                     "modrinth.index.json",
                     CreateManifest(request, manifestFiles),
                     overrideFiles,
-                    cancellationToken,
-                    isCurrent)
+                    cancellationToken)
                 .ConfigureAwait(false);
 
             logger.LogInformation(

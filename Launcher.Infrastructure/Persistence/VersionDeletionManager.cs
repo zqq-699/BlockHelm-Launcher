@@ -17,12 +17,13 @@ namespace Launcher.Infrastructure.Persistence;
 internal sealed class VersionDeletionManager
 {
     private const int MaxStageAttempts = 3;
+    private const int MaxMoveAttempts = 5;
+    private static readonly TimeSpan MoveRetryDelay = TimeSpan.FromMilliseconds(150);
     private readonly VersionDirectoryManager directoryManager;
     private readonly ILogger logger;
     private readonly Func<Guid> guidFactory;
     private readonly Action<string, string> moveDirectory;
     private readonly Action<string, string>? beforeMove;
-    private readonly bool useIdentitySafeMove;
     private readonly Action<string> recycleDirectory;
     private readonly Action<string, bool> deleteDirectory;
 
@@ -40,15 +41,13 @@ internal sealed class VersionDeletionManager
         this.guidFactory = guidFactory ?? Guid.NewGuid;
         this.moveDirectory = moveDirectory ?? Directory.Move;
         this.beforeMove = beforeMove;
-        useIdentitySafeMove = moveDirectory is null;
         this.recycleDirectory = recycleDirectory ?? WindowsRecycleBin.MoveDirectory;
-        this.deleteDirectory = deleteDirectory ?? Directory.Delete;
+        this.deleteDirectory = deleteDirectory ?? DeleteDirectorySafely;
     }
 
     public async Task<string> StageAsync(
         string minecraftDirectory,
         string versionName,
-        string expectedOwnerProof,
         CancellationToken cancellationToken)
     {
         var sourceDirectory = directoryManager.GetVersionDirectory(minecraftDirectory, versionName);
@@ -61,8 +60,7 @@ internal sealed class VersionDeletionManager
             sourceDirectory,
             versionsDirectory,
             markerPath,
-            versionName,
-            expectedOwnerProof);
+            versionName);
         for (var attempt = 1; attempt <= MaxStageAttempts; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -85,7 +83,7 @@ internal sealed class VersionDeletionManager
                 return stagedResult;
         }
 
-        TryDeleteOwnedPreparationMarker(sourceDirectory, markerPath, expectedOwnerProof);
+        TryDeletePreparationMarkerIfOrdinary(sourceDirectory, markerPath);
         throw new IOException(
             $"Unable to stage version directory for deletion after {MaxStageAttempts} destination collisions: {sourceDirectory}");
     }
@@ -99,9 +97,14 @@ internal sealed class VersionDeletionManager
     {
         try
         {
+            if ((File.GetAttributes(context.SourceDirectory) & FileAttributes.ReparsePoint) != 0)
+            {
+                await MoveToStagedDirectoryAsync(context, stagedDirectory, cancellationToken).ConfigureAwait(false);
+                return stagedDirectory;
+            }
+
             await WritePreparationMarkerAsync(context, transactionId, cancellationToken).ConfigureAwait(false);
-            MoveToStagedDirectory(context, stagedDirectory);
-            EnsureStagedIdentity(context, stagedDirectory);
+            await MoveToStagedDirectoryAsync(context, stagedDirectory, cancellationToken).ConfigureAwait(false);
             logger.LogDebug(
                 "Version directory staged for deletion. VersionName={VersionName} StagedDirectory={StagedDirectory}",
                 context.VersionName,
@@ -111,18 +114,12 @@ internal sealed class VersionDeletionManager
         catch (IOException) when (Directory.Exists(context.SourceDirectory) && PathExists(stagedDirectory))
         {
             LogCollision(context.VersionName, stagedDirectory, attempt);
-            TryDeleteOwnedPreparationMarker(
-                context.SourceDirectory,
-                context.MarkerPath,
-                context.ExpectedOwnerProof);
+            TryDeletePreparationMarkerIfOrdinary(context.SourceDirectory, context.MarkerPath);
             return null;
         }
         catch
         {
-            TryDeleteOwnedPreparationMarker(
-                context.SourceDirectory,
-                context.MarkerPath,
-                context.ExpectedOwnerProof);
+            TryDeletePreparationMarkerIfOrdinary(context.SourceDirectory, context.MarkerPath);
             throw;
         }
     }
@@ -132,68 +129,44 @@ internal sealed class VersionDeletionManager
         string transactionId,
         CancellationToken cancellationToken)
     {
-        using var directoryLease = WindowsDirectoryHandleMover.AcquireReadLease(context.SourceDirectory);
         await AtomicJsonFileWriter.WriteAsync(
             context.MarkerPath,
             new PendingInstanceDeletionMarker(
-                3,
+                4,
                 transactionId,
                 context.VersionName,
-                context.ExpectedOwnerProof,
                 DateTimeOffset.UtcNow),
             PendingInstanceDeletionDirectory.MarkerJsonOptions,
-            cancellationToken,
-            validateDestination: () =>
-            {
-                if (!GameInstanceSettingsStore.HasIdentity(context.SourceDirectory, context.ExpectedOwnerProof))
-                    throw new GameInstanceMutationConflictException(context.SourceDirectory, context.VersionName);
-            }).ConfigureAwait(false);
+            cancellationToken).ConfigureAwait(false);
     }
 
-    private void MoveToStagedDirectory(StageContext context, string stagedDirectory)
+    private async Task MoveToStagedDirectoryAsync(
+        StageContext context,
+        string stagedDirectory,
+        CancellationToken cancellationToken)
     {
-        if (!GameInstanceSettingsStore.HasIdentity(context.SourceDirectory, context.ExpectedOwnerProof))
-            throw new GameInstanceMutationConflictException(context.ExpectedOwnerProof, context.VersionName);
-
-        if (useIdentitySafeMove)
-        {
-            MoveOwnedDirectory(context, stagedDirectory);
-            return;
-        }
-
         beforeMove?.Invoke(context.SourceDirectory, stagedDirectory);
-        moveDirectory(context.SourceDirectory, stagedDirectory);
-    }
-
-    private void MoveOwnedDirectory(StageContext context, string stagedDirectory)
-    {
-        try
+        for (var attempt = 1; ; attempt++)
         {
-            WindowsDirectoryHandleMover.MoveOwnedDirectory(
-                context.SourceDirectory,
-                stagedDirectory,
-                () => GameInstanceSettingsStore.HasIdentity(
-                    context.SourceDirectory,
-                    context.ExpectedOwnerProof),
-                beforeMove is null
-                    ? null
-                    : () => beforeMove(context.SourceDirectory, stagedDirectory));
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                moveDirectory(context.SourceDirectory, stagedDirectory);
+                return;
+            }
+            catch (Exception exception) when (
+                attempt < MaxMoveAttempts
+                && exception is IOException or UnauthorizedAccessException
+                && !PathExists(stagedDirectory))
+            {
+                logger.LogWarning(
+                    exception,
+                    "Version deletion staging move will be retried. Attempt={Attempt} MaxAttempts={MaxAttempts}",
+                    attempt,
+                    MaxMoveAttempts);
+                await Task.Delay(MoveRetryDelay, cancellationToken).ConfigureAwait(false);
+            }
         }
-        catch (InvalidOperationException)
-        {
-            throw new GameInstanceMutationConflictException(
-                context.ExpectedOwnerProof,
-                context.VersionName);
-        }
-    }
-
-    private void EnsureStagedIdentity(StageContext context, string stagedDirectory)
-    {
-        if (GameInstanceSettingsStore.HasIdentity(stagedDirectory, context.ExpectedOwnerProof))
-            return;
-
-        QuarantineMarker(stagedDirectory);
-        throw new GameInstanceMutationConflictException(context.ExpectedOwnerProof, context.VersionName);
     }
 
     private static string GetStagedDirectory(StageContext context, string transactionId)
@@ -216,21 +189,33 @@ internal sealed class VersionDeletionManager
 
         if (!Directory.Exists(normalizedStagedDirectory))
             return true;
+        if ((File.GetAttributes(normalizedStagedDirectory) & FileAttributes.ReparsePoint) != 0)
+        {
+            try
+            {
+                Directory.Delete(normalizedStagedDirectory, recursive: false);
+                return true;
+            }
+            catch (Exception exception) when (IsFileSystemFailure(exception))
+            {
+                logger.LogWarning(exception, "Failed to delete staged reparse point. StagedDirectory={StagedDirectory}", normalizedStagedDirectory);
+                return false;
+            }
+        }
         var abortedMarkerPath = Path.Combine(normalizedStagedDirectory, PendingInstanceDeletionDirectory.AbortedMarkerFileName);
         if (File.Exists(abortedMarkerPath))
         {
-            if (!PendingInstanceDeletionDirectory.TryReadValidMarker(normalizedStagedDirectory, out var abortedMarker, readAbortedMarker: true)
-                || abortedMarker.SchemaVersion != 1)
+            if (!PendingInstanceDeletionDirectory.TryReadValidMarker(normalizedStagedDirectory, out _, readAbortedMarker: true))
             {
                 logger.LogWarning(
-                    "Pending deletion directory was preserved because its transaction was aborted. StagedDirectory={StagedDirectory}",
+                    "Pending deletion directory was preserved because its aborted transaction marker is invalid. StagedDirectory={StagedDirectory}",
                     normalizedStagedDirectory);
                 return false;
             }
             try
             {
-                File.Move(abortedMarkerPath, PendingInstanceDeletionDirectory.GetMarkerPath(normalizedStagedDirectory));
-                logger.LogInformation("Resuming legacy schema-1 staged deletion. StagedDirectory={StagedDirectory}", normalizedStagedDirectory);
+                File.Move(abortedMarkerPath, PendingInstanceDeletionDirectory.GetMarkerPath(normalizedStagedDirectory), overwrite: true);
+                logger.LogInformation("Resuming legacy aborted staged deletion. StagedDirectory={StagedDirectory}", normalizedStagedDirectory);
             }
             catch (Exception exception) when (IsFileSystemFailure(exception))
             {
@@ -238,22 +223,10 @@ internal sealed class VersionDeletionManager
                 return false;
             }
         }
-        if (!PendingInstanceDeletionDirectory.TryReadValidMarker(normalizedStagedDirectory, out var marker))
+        if (!PendingInstanceDeletionDirectory.TryReadValidMarker(normalizedStagedDirectory, out _))
         {
             logger.LogWarning(
                 "Pending deletion directory was preserved because its transaction marker is missing or invalid. StagedDirectory={StagedDirectory}",
-                normalizedStagedDirectory);
-            return false;
-        }
-        // Schema 1 predates ownership credentials. Keep its original cleanup contract:
-        // a valid transaction marker in the matching deletion staging directory.
-        if (marker.SchemaVersion >= 2
-            && !GameInstanceSettingsStore.HasIdentity(normalizedStagedDirectory, marker.OwnerProof!))
-        {
-            QuarantineMarker(normalizedStagedDirectory);
-            logger.LogError(
-                "Pending deletion directory was preserved because its instance identity changed. ExpectedOwnerProof={ExpectedOwnerProof} StagedDirectory={StagedDirectory}",
-                marker.OwnerProof,
                 normalizedStagedDirectory);
             return false;
         }
@@ -308,7 +281,6 @@ internal sealed class VersionDeletionManager
             if (!File.Exists(markerPath)) continue;
             try
             {
-                using var directoryLease = WindowsDirectoryHandleMover.AcquireReadLease(directory);
                 if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0) continue;
                 var preservedPath = markerPath + $".{Guid.NewGuid():N}.orphaned";
                 File.Move(markerPath, preservedPath);
@@ -375,58 +347,50 @@ internal sealed class VersionDeletionManager
         }
     }
 
-    private void TryDeleteOwnedPreparationMarker(
+    private void TryDeletePreparationMarkerIfOrdinary(
         string sourceDirectory,
-        string markerPath,
-        string expectedOwnerProof)
+        string markerPath)
     {
         try
         {
-            using var directoryLease = WindowsDirectoryHandleMover.AcquireReadLease(sourceDirectory);
-            if (GameInstanceSettingsStore.HasIdentity(sourceDirectory, expectedOwnerProof))
+            if (Directory.Exists(sourceDirectory)
+                && (File.GetAttributes(sourceDirectory) & FileAttributes.ReparsePoint) == 0)
+            {
                 TryDeletePreparationMarker(markerPath);
+            }
         }
         catch (Exception exception) when (IsFileSystemFailure(exception))
         {
-            logger.LogWarning(exception, "Deletion preparation marker retained because its source could not be verified. MarkerPath={MarkerPath}", markerPath);
+            logger.LogWarning(exception, "Deletion preparation marker could not be removed. MarkerPath={MarkerPath}", markerPath);
         }
     }
 
-    private void QuarantineMarker(string directory)
+    private static void DeleteDirectorySafely(string path, bool recursive)
     {
-        var markerPath = PendingInstanceDeletionDirectory.GetMarkerPath(directory);
-        var abortedPath = Path.Combine(directory, PendingInstanceDeletionDirectory.AbortedMarkerFileName);
-        try
+        if (!Directory.Exists(path))
+            return;
+        if (!recursive || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
         {
-            if (File.Exists(markerPath))
-                File.Move(markerPath, abortedPath, overwrite: true);
+            Directory.Delete(path, recursive: false);
+            return;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException)
-        {
-            logger.LogError(
-                exception,
-                "Failed to quarantine an unsafe pending deletion marker. MarkerPath={MarkerPath}",
-                markerPath);
-        }
+
+        foreach (var childDirectory in Directory.EnumerateDirectories(path))
+            DeleteDirectorySafely(childDirectory, recursive: true);
+        foreach (var file in Directory.EnumerateFiles(path))
+            File.Delete(file);
+        Directory.Delete(path, recursive: false);
     }
 
     private bool CanDeleteStagedDirectory(string stagedDirectory)
     {
         if (!Directory.Exists(stagedDirectory))
             return false;
+        if ((File.GetAttributes(stagedDirectory) & FileAttributes.ReparsePoint) != 0)
+            return true;
         if (File.Exists(Path.Combine(stagedDirectory, PendingInstanceDeletionDirectory.AbortedMarkerFileName)))
             return false;
-        if (!PendingInstanceDeletionDirectory.TryReadValidMarker(stagedDirectory, out var marker))
-            return false;
-        if (marker.SchemaVersion == 1 || GameInstanceSettingsStore.HasIdentity(stagedDirectory, marker.OwnerProof!))
-            return true;
-
-        QuarantineMarker(stagedDirectory);
-        logger.LogError(
-            "Pending deletion directory lost transaction ownership before permanent deletion. ExpectedOwnerProof={ExpectedOwnerProof} StagedDirectory={StagedDirectory}",
-            marker.OwnerProof,
-            stagedDirectory);
-        return false;
+        return PendingInstanceDeletionDirectory.TryReadValidMarker(stagedDirectory, out _);
     }
 
     private static bool PathExists(string path) => Directory.Exists(path) || File.Exists(path);
@@ -447,6 +411,5 @@ internal sealed class VersionDeletionManager
         string SourceDirectory,
         string VersionsDirectory,
         string MarkerPath,
-        string VersionName,
-        string ExpectedOwnerProof);
+        string VersionName);
 }

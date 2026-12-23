@@ -85,8 +85,8 @@ public sealed class InstanceInstallCleanupService(
 
     private async Task CleanupPendingInstallDirectoryAsync(string pendingDirectory)
     {
-        if (!PendingInstanceInstallDirectory.TryReadValidPendingMarker(pendingDirectory, out var marker)
-            || !InstanceDirectoryOwnership.Matches(pendingDirectory, marker.OwnerProof))
+        if ((File.GetAttributes(pendingDirectory) & FileAttributes.ReparsePoint) != 0
+            || !PendingInstanceInstallDirectory.TryReadValidPendingMarker(pendingDirectory, out _))
         {
             logger.LogWarning(
                 "Install staging directory was preserved because its transaction marker is missing or invalid. Directory={Directory}",
@@ -202,16 +202,11 @@ public sealed class InstanceInstallCleanupService(
                         out var marker))
                 {
                     logger.LogWarning(
-                        "Install preparation directory was preserved because ownership could not be proven. Directory={Directory}",
+                        "Install preparation directory was preserved because its transaction marker is invalid. Directory={Directory}",
                         directory);
                     continue;
                 }
 
-                if (!InstanceDirectoryOwnership.Matches(directory, marker.OwnerProof))
-                {
-                    logger.LogWarning("Install preparation was preserved because operation ownership changed. Directory={Directory}", directory);
-                    continue;
-                }
                 InstanceInstallTransactionService.TryDeleteTree(directory, logger);
                 logger.LogDebug(
                     "Cleaned interrupted instance install preparation. TransactionId={TransactionId} Directory={Directory}",

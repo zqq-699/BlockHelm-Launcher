@@ -35,14 +35,7 @@ public sealed partial class InstanceBackupService
     private sealed record RestoreTransactionMarker(
         int SchemaVersion,
         string TransactionId,
-        string OwnerProof,
         string VersionName,
         string State,
-        DateTimeOffset CreatedAtUtc,
-        string? PreviousOwnerProof = null);
-
-    private sealed record RestoreOwnerMarker(
-        int SchemaVersion,
-        string TransactionId,
-        string OwnerProof);
+        DateTimeOffset CreatedAtUtc);
 }

@@ -337,7 +337,7 @@ internal sealed partial class LoaderInstallerArtifactService
                 // Hold the file stable between full validation and recording its snapshot.
                 // Release this guard before attempting a replacement of an invalid file.
                 using (var validationLease = verifiedLease is null && operationContext is not null
-                           ? WindowsFileSnapshot.TryAcquire(destinationPath) : null)
+                           ? VerifiedFileSnapshot.TryAcquire(destinationPath) : null)
                 {
                     var status = await MinecraftFileIntegrity.EvaluateAsync(destinationPath, library.Artifact.Sha1, library.Artifact.Size,
                         verification, token).ConfigureAwait(false);

@@ -60,16 +60,19 @@ internal sealed class ResourceProjectStorage
         IProgress<LauncherProgress>? progress,
         CancellationToken cancellationToken)
     {
-        using var instanceScope = InstanceContentOwnership.Open(instance, instance.InstanceDirectory);
         if (string.IsNullOrWhiteSpace(instance.InstanceDirectory))
             throw SafeExceptionLog.Describe(new InvalidOperationException("The target instance directory is empty."), "DownloadValidation", ("Reason", "The target instance directory is empty."));
+        var instanceDirectory = Path.GetFullPath(instance.InstanceDirectory);
+        if (!Directory.Exists(instanceDirectory))
+            throw new DirectoryNotFoundException("The target instance directory does not exist.");
+        MinecraftPathGuard.EnsureNoReparsePoints(instanceDirectory, instanceDirectory, "Instance directory");
         if (version.Kind is ResourceProjectKind.World)
-            return await InstallWorldAsync(version, instance, progress, cancellationToken, instanceScope).ConfigureAwait(false);
+            return await InstallWorldAsync(version, instance, progress, cancellationToken).ConfigureAwait(false);
 
         var installDirectory = ResolveInstallDirectory(instance, version.Kind);
         MinecraftPathGuard.EnsureSafeDirectory(
             installDirectory,
-            installDirectory,
+            instanceDirectory,
             "Resource project install directory");
         var target = Path.Combine(installDirectory, ResolveFileName(version));
         return await DownloadToUnconfirmedDestinationAsync(
@@ -77,8 +80,7 @@ internal sealed class ResourceProjectStorage
                 target,
                 installDirectory,
                 progress,
-                cancellationToken,
-                instanceScope)
+                cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -94,7 +96,6 @@ internal sealed class ResourceProjectStorage
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var instanceLease = AcquireInstanceLease(instance);
         if (string.IsNullOrWhiteSpace(instance.InstanceDirectory))
             throw SafeExceptionLog.Describe(new InvalidOperationException("The target instance directory is empty."), "DownloadValidation", ("Reason", "The target instance directory is empty."));
 
@@ -171,7 +172,7 @@ internal sealed class ResourceProjectStorage
         string destinationPath,
         CancellationToken cancellationToken)
     {
-        using var instanceLease = AcquireInstanceLease(instance);
+        ValidateInstanceDirectory(instance);
         var (target, installDirectory) = ValidateInstallDestination(version, instance, destinationPath);
         return CaptureDestinationStateAsync(target, installDirectory, cancellationToken);
     }
@@ -195,9 +196,9 @@ internal sealed class ResourceProjectStorage
         IProgress<LauncherProgress>? progress,
         CancellationToken cancellationToken)
     {
-        using var instanceScope = InstanceContentOwnership.Open(instance, instance.InstanceDirectory);
+        ValidateInstanceDirectory(instance);
         var (target, installDirectory) = ValidateInstallDestination(version, instance, destinationPath);
-        return await DownloadCoreAsync(version, target, installDirectory, expectedState, progress, cancellationToken, instanceScope).ConfigureAwait(false);
+        return await DownloadCoreAsync(version, target, installDirectory, expectedState, progress, cancellationToken).ConfigureAwait(false);
     }
 
     public Task<bool> DownloadExistsAsync(
@@ -234,10 +235,8 @@ internal sealed class ResourceProjectStorage
         string target,
         string targetDirectory,
         IProgress<LauncherProgress>? progress,
-        CancellationToken cancellationToken,
-        InstanceContentOwnership.Scope? instanceScope = null)
+        CancellationToken cancellationToken)
     {
-        instanceScope?.EnsureCurrent();
         if (File.Exists(target))
         {
             if (await ExistingFileMatchesAsync(version, target, cancellationToken).ConfigureAwait(false))
@@ -259,8 +258,7 @@ internal sealed class ResourceProjectStorage
                 targetDirectory,
                 expectedState,
                 progress,
-                cancellationToken,
-                instanceScope)
+                cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -270,10 +268,8 @@ internal sealed class ResourceProjectStorage
         string targetDirectory,
         ResourceProjectDestinationState expectedState,
         IProgress<LauncherProgress>? progress,
-        CancellationToken cancellationToken,
-        InstanceContentOwnership.Scope? instanceScope = null)
+        CancellationToken cancellationToken)
     {
-        instanceScope?.EnsureCurrent();
         using var diagnosticOperation = DownloadDiagnostics.BeginOperation(logger, "ResourceDownload");
         MinecraftPathGuard.EnsureSafeFileDestination(
             target,
@@ -311,9 +307,7 @@ internal sealed class ResourceProjectStorage
                 speedMeter,
                 logScope.BeginSource(CreateProgressReporter(version, progress)),
                 logScope.ReportTransferredBytes,
-                cancellationToken,
-                instanceScope).ConfigureAwait(false);
-            instanceScope?.EnsureCurrent();
+                cancellationToken).ConfigureAwait(false);
             MinecraftPathGuard.EnsureSafeFileDestination(
                 target,
                 targetDirectory,
@@ -327,8 +321,7 @@ internal sealed class ResourceProjectStorage
                     target,
                     targetDirectory,
                     expectedState,
-                    cancellationToken,
-                    instanceScope)
+                    cancellationToken)
                 .ConfigureAwait(false);
             logScope.Complete(resolution);
             return target;
@@ -362,7 +355,7 @@ internal sealed class ResourceProjectStorage
         }
         finally
         {
-            if (instanceScope?.IsCurrent is not false) TryDeleteTemporaryFile(tempPath, targetDirectory, version.VersionId);
+            TryDeleteTemporaryFile(tempPath, targetDirectory, version.VersionId);
         }
 
         logScope.Fail(lastException ?? new InvalidOperationException("Resource project download failed."), urls[0]);
@@ -491,12 +484,10 @@ internal sealed class ResourceProjectStorage
         string target,
         string managedRoot,
         ResourceProjectDestinationState expectedState,
-        CancellationToken cancellationToken,
-        InstanceContentOwnership.Scope? instanceScope = null)
+        CancellationToken cancellationToken)
     {
         var currentState = await CaptureDestinationStateAsync(target, managedRoot, cancellationToken)
             .ConfigureAwait(false);
-        instanceScope?.EnsureCurrent();
         if (!DestinationStatesMatch(expectedState, currentState))
         {
             throw new ResourceProjectDestinationConflictException(
@@ -529,7 +520,6 @@ internal sealed class ResourceProjectStorage
             File.Replace(tempPath, target, backupPath, ignoreMetadataErrors: true);
             var replacedState = await CaptureDestinationStateAsync(backupPath, managedRoot, cancellationToken)
                 .ConfigureAwait(false);
-            instanceScope?.EnsureCurrent();
             if (!DestinationStatesMatch(expectedState, replacedState))
             {
                 File.Replace(backupPath, target, destinationBackupFileName: null, ignoreMetadataErrors: true);
@@ -540,7 +530,7 @@ internal sealed class ResourceProjectStorage
 
             committed = true;
         }
-        catch (Exception exception) when (!committed && File.Exists(backupPath) && instanceScope?.IsCurrent is not false)
+        catch (Exception exception) when (!committed && File.Exists(backupPath))
         {
             try
             {
@@ -556,7 +546,7 @@ internal sealed class ResourceProjectStorage
         }
         finally
         {
-            if (committed && File.Exists(backupPath) && instanceScope?.IsCurrent is not false)
+            if (committed && File.Exists(backupPath))
             {
                 try
                 {
@@ -640,13 +630,11 @@ internal sealed class ResourceProjectStorage
         SpeedMeter? speedMeter,
         Action<int, long, long?> reportAttemptProgress,
         Action<long> reportTransferredBytes,
-        CancellationToken cancellationToken,
-        InstanceContentOwnership.Scope? instanceScope = null)
+        CancellationToken cancellationToken)
     {
         var settings = settingsService is null
             ? null
             : await settingsService.LoadAsync(cancellationToken).ConfigureAwait(false);
-        instanceScope?.EnsureCurrent();
         var executor = new MinecraftDownloadRequestExecutor(
             httpClient,
             logger,
@@ -862,8 +850,7 @@ internal sealed class ResourceProjectStorage
         ResourceProjectVersion version,
         GameInstance instance,
         IProgress<LauncherProgress>? progress,
-        CancellationToken cancellationToken,
-        InstanceContentOwnership.Scope instanceScope)
+        CancellationToken cancellationToken)
     {
         var tempDirectory = Path.Combine(Path.GetTempPath(), $"launcher-world-install-{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempDirectory);
@@ -876,7 +863,6 @@ internal sealed class ResourceProjectStorage
                     progress,
                     cancellationToken)
                 .ConfigureAwait(false);
-            instanceScope.EnsureCurrent();
             var result = await localSaveService.ImportFromArchiveAsync(instance, archivePath, cancellationToken)
                 .ConfigureAwait(false);
             if (!result.IsSuccess || result.ImportedSave is null)
@@ -918,11 +904,14 @@ internal sealed class ResourceProjectStorage
         };
     }
 
-    private static IDisposable AcquireInstanceLease(GameInstance instance)
+    private static void ValidateInstanceDirectory(GameInstance instance)
     {
         if (string.IsNullOrWhiteSpace(instance.InstanceDirectory))
             throw new InvalidOperationException("The target instance directory is empty.");
-        return Launcher.Infrastructure.Persistence.InstanceDirectoryOwnership.AcquireReadLease(instance);
+        var instanceDirectory = Path.GetFullPath(instance.InstanceDirectory);
+        if (!Directory.Exists(instanceDirectory))
+            throw new DirectoryNotFoundException("The target instance directory does not exist.");
+        MinecraftPathGuard.EnsureNoReparsePoints(instanceDirectory, instanceDirectory, "Instance directory");
     }
 
     private static string ResolveInstallDirectory(GameInstance instance, ResourceProjectKind kind)
