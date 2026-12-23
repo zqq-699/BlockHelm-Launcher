@@ -30,6 +30,7 @@ using Launcher.App.Logging;
 using Launcher.App.Services;
 using Launcher.Domain.Models;
 using Launcher.Infrastructure.DependencyInjection;
+using Launcher.Infrastructure.Network;
 using Launcher.Infrastructure.Persistence;
 using Launcher.Infrastructure.Resources;
 using Launcher.Infrastructure.Updates;
@@ -101,6 +102,10 @@ public partial class App : System.Windows.Application
             logLevelController.LevelSwitch,
             logLevelController.MicrosoftLevelSwitch);
         RegisterUnhandledExceptionLogging();
+
+        // 必须在任何服务或第三方库发起首次 HTTP 请求前注册全局动态系统代理，
+        // 否则 .NET 8 的 SocketsHttpHandler 会在首包时永久固化默认代理快照。
+        DynamicSystemWebProxy.InstallAsDefaultProxy();
 
         try
         {
@@ -184,6 +189,9 @@ public partial class App : System.Windows.Application
 
             serviceProvider = services.BuildServiceProvider();
             Log.Debug("Service provider built.");
+
+            // 尽早激活网络环境刷新服务，启用注册表与网络地址变更监听并挂载日志器。
+            _ = serviceProvider.GetRequiredService<INetworkEnvironmentRefreshService>();
 
             var updateCacheCleaner = serviceProvider.GetRequiredService<LauncherUpdateCacheCleaner>();
             updateCacheCleaner.CleanupStaleCache(Environment.ProcessPath);
@@ -657,6 +665,7 @@ public partial class App : System.Windows.Application
         {
             Log.Information("Launcher exit started. ExitCode={ExitCode}", e.ApplicationExitCode);
             serviceProvider?.Dispose();
+            Launcher.Infrastructure.DependencyInjection.ServiceCollectionExtensions.DisposeSharedInfrastructureResources();
             LauncherLogConfiguration.PruneOldLogFiles(
                 LauncherLogConfiguration.ResolveLogDirectory(),
                 DateTimeOffset.Now);

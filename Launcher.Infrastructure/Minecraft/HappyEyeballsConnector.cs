@@ -57,6 +57,8 @@ internal sealed class HappyEyeballsConnector
         this.utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
     }
 
+    internal void ClearCache() => recentSuccessCache.Clear();
+
     public async ValueTask<Stream> ConnectAsync(DnsEndPoint endpoint, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(endpoint);

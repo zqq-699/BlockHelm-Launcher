@@ -10,6 +10,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Launcher.Application.Accounts;
+using Launcher.Infrastructure.Network;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -26,7 +27,7 @@ internal sealed class ThirdPartyLaunchSessionService : IThirdPartyLaunchSessionS
         IThirdPartyAccountTokenStore tokenStore,
         ILogger<ThirdPartyLaunchSessionService>? logger = null)
         : this(
-            LauncherHttpUserAgent.Apply(new HttpClient { Timeout = TimeSpan.FromSeconds(15) }),
+            NetworkHttpClientFactory.CreateApiClient(TimeSpan.FromSeconds(15)),
             tokenStore,
             logger)
     {

@@ -14,6 +14,7 @@ using System.IO;
 using System.Collections.Concurrent;
 using Launcher.Application.Accounts;
 using Launcher.Domain.Models;
+using Launcher.Infrastructure.Network;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -34,10 +35,7 @@ internal sealed partial class ThirdPartyAccountService : IThirdPartyAccountServi
         LauncherPathProvider pathProvider,
         ILogger<ThirdPartyAccountService>? logger = null)
     {
-        httpClient = LauncherHttpUserAgent.Apply(new HttpClient
-        {
-            Timeout = TimeSpan.FromSeconds(15)
-        });
+        httpClient = NetworkHttpClientFactory.CreateApiClient(TimeSpan.FromSeconds(15));
         this.tokenStore = tokenStore;
         this.logger = logger ?? NullLogger<ThirdPartyAccountService>.Instance;
         var thirdPartyDataDirectory = Path.Combine(pathProvider.DefaultAccountDataDirectory, "third-party");

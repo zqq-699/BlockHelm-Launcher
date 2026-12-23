@@ -17,8 +17,7 @@ internal interface IMinecraftJavaEntitlementVerifier
     Task EnsureOwnedAsync(string accessToken, CancellationToken cancellationToken);
 }
 
-internal sealed class MinecraftJavaEntitlementVerifier(HttpClient httpClient)
-    : IMinecraftJavaEntitlementVerifier
+internal sealed class MinecraftJavaEntitlementVerifier : IMinecraftJavaEntitlementVerifier
 {
     private const string EntitlementsEndpoint =
         "https://api.minecraftservices.com/entitlements/mcstore";
@@ -29,6 +28,18 @@ internal sealed class MinecraftJavaEntitlementVerifier(HttpClient httpClient)
             "product_minecraft",
             "game_minecraft"
         };
+
+    private readonly Func<HttpClient> httpClientProvider;
+
+    public MinecraftJavaEntitlementVerifier(HttpClient httpClient)
+        : this(() => httpClient ?? throw new ArgumentNullException(nameof(httpClient)))
+    {
+    }
+
+    internal MinecraftJavaEntitlementVerifier(Func<HttpClient> httpClientProvider)
+    {
+        this.httpClientProvider = httpClientProvider ?? throw new ArgumentNullException(nameof(httpClientProvider));
+    }
 
     public async Task EnsureOwnedAsync(
         string accessToken,
@@ -43,7 +54,7 @@ internal sealed class MinecraftJavaEntitlementVerifier(HttpClient httpClient)
 
         using var request = new HttpRequestMessage(HttpMethod.Get, EntitlementsEndpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await httpClientProvider().SendAsync(request, cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {

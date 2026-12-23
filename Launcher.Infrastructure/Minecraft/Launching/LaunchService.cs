@@ -51,6 +51,7 @@ public sealed partial class LaunchService : ILaunchService
     private readonly LaunchSettingsResolver launchSettingsResolver;
     private readonly ILogger<LaunchService> logger;
     private readonly InstanceActivityCoordinator? instanceActivityCoordinator;
+    private readonly INetworkEnvironmentRefreshService? networkEnvironmentRefreshService;
 
     public LaunchService(
         ILaunchAccountSessionService accountSessionService,
@@ -94,7 +95,8 @@ public sealed partial class LaunchService : ILaunchService
         ILogger<LaunchService>? logger = null,
         IAuthlibInjectorProvisioningService? authlibInjectorProvisioningService = null,
         IOfflineSkinLaunchService? offlineSkinLaunchService = null,
-        InstanceActivityCoordinator? instanceActivityCoordinator = null)
+        InstanceActivityCoordinator? instanceActivityCoordinator = null,
+        INetworkEnvironmentRefreshService? networkEnvironmentRefreshService = null)
         : this(
             accountSessionService,
             gameFileIntegrityService,
@@ -109,7 +111,8 @@ public sealed partial class LaunchService : ILaunchService
             logger,
             authlibInjectorProvisioningService,
             offlineSkinLaunchService,
-            instanceActivityCoordinator: instanceActivityCoordinator)
+            instanceActivityCoordinator: instanceActivityCoordinator,
+            networkEnvironmentRefreshService: networkEnvironmentRefreshService)
     {
     }
 
@@ -129,7 +132,8 @@ public sealed partial class LaunchService : ILaunchService
         IOfflineSkinLaunchService? offlineSkinLaunchService = null,
         IGameStartupReadinessWaiter? gameStartupReadinessWaiter = null,
         ILaunchProcessTerminator? launchProcessTerminator = null,
-        InstanceActivityCoordinator? instanceActivityCoordinator = null)
+        InstanceActivityCoordinator? instanceActivityCoordinator = null,
+        INetworkEnvironmentRefreshService? networkEnvironmentRefreshService = null)
         : this(
             accountSessionService,
             new LegacyManagedVersionRepairAdapter(versionRepairService),
@@ -146,7 +150,8 @@ public sealed partial class LaunchService : ILaunchService
             offlineSkinLaunchService,
             gameStartupReadinessWaiter,
             launchProcessTerminator,
-            instanceActivityCoordinator)
+            instanceActivityCoordinator,
+            networkEnvironmentRefreshService)
     {
     }
 
@@ -166,10 +171,12 @@ public sealed partial class LaunchService : ILaunchService
         IOfflineSkinLaunchService? offlineSkinLaunchService = null,
         IGameStartupReadinessWaiter? gameStartupReadinessWaiter = null,
         ILaunchProcessTerminator? launchProcessTerminator = null,
-        InstanceActivityCoordinator? instanceActivityCoordinator = null)
+        InstanceActivityCoordinator? instanceActivityCoordinator = null,
+        INetworkEnvironmentRefreshService? networkEnvironmentRefreshService = null)
     {
         this.accountSessionService = accountSessionService;
         this.instanceActivityCoordinator = instanceActivityCoordinator;
+        this.networkEnvironmentRefreshService = networkEnvironmentRefreshService;
         this.gameFileIntegrityService = gameFileIntegrityService;
         this.launcherFactory = launcherFactory;
         this.crashMonitor = crashMonitor;
