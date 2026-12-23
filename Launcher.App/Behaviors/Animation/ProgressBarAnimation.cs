@@ -39,6 +39,13 @@ public static class ProgressBarAnimation
             typeof(ProgressBarAnimation),
             new PropertyMetadata(360d));
 
+    public static readonly DependencyProperty AnimateDecreaseProperty =
+        DependencyProperty.RegisterAttached(
+            "AnimateDecrease",
+            typeof(bool),
+            typeof(ProgressBarAnimation),
+            new PropertyMetadata(false));
+
     public static readonly DependencyProperty AnimatedWidthProperty =
         DependencyProperty.RegisterAttached(
             "AnimatedWidth",
@@ -60,6 +67,10 @@ public static class ProgressBarAnimation
     public static double GetDurationMilliseconds(DependencyObject element) => (double)element.GetValue(DurationMillisecondsProperty);
 
     public static void SetDurationMilliseconds(DependencyObject element, double value) => element.SetValue(DurationMillisecondsProperty, value);
+
+    public static bool GetAnimateDecrease(DependencyObject element) => (bool)element.GetValue(AnimateDecreaseProperty);
+
+    public static void SetAnimateDecrease(DependencyObject element, bool value) => element.SetValue(AnimateDecreaseProperty, value);
 
     public static double GetAnimatedWidth(DependencyObject element) => (double)element.GetValue(AnimatedWidthProperty);
 
@@ -122,7 +133,7 @@ public static class ProgressBarAnimation
 
         if (!animate
             || !progressBar.IsLoaded
-            || targetWidth <= currentWidth
+            || (!GetAnimateDecrease(progressBar) && targetWidth <= currentWidth)
             || Math.Abs(targetWidth - currentWidth) < 0.5)
         {
             progressBar.BeginAnimation(AnimatedWidthProperty, null);

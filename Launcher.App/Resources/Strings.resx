@@ -297,9 +297,10 @@
   <data name="Settings_MemoryModeManual" xml:space="preserve"><value>手动设置</value></data>
   <data name="Settings_MaxMemoryLabel" xml:space="preserve"><value>设置最大内存</value></data>
   <data name="Settings_AutomaticMemoryAllocationLabel" xml:space="preserve"><value>自动分配</value></data>
+  <data name="Settings_ManualMemoryAllocationLabel" xml:space="preserve"><value>手动分配</value></data>
   <data name="Settings_SystemTotalMemoryLabel" xml:space="preserve"><value>系统最大内存</value></data>
   <data name="Settings_SystemAvailableMemoryLabel" xml:space="preserve"><value>当前可用内存</value></data>
-  <data name="Settings_SystemMemorySummaryLabel" xml:space="preserve"><value>当前可用内存/系统最大内存</value></data>
+  <data name="Settings_SystemMemorySummaryLabel" xml:space="preserve"><value>已使用内存/系统最大内存</value></data>
   <data name="Settings_SystemMemorySummaryFormat" xml:space="preserve"><value>{0}/{1}</value></data>
   <data name="Settings_MemorySizeMbFormat" xml:space="preserve"><value>{0} MB</value></data>
   <data name="Settings_MemorySizeGbFormat" xml:space="preserve"><value>{0:F1} GB</value></data>

@@ -867,6 +867,9 @@
   <data name="Settings_AutomaticMemoryAllocationLabel" xml:space="preserve">
     <value>Automatic Allocation</value>
   </data>
+  <data name="Settings_ManualMemoryAllocationLabel" xml:space="preserve">
+    <value>Manual Allocation</value>
+  </data>
   <data name="Settings_SystemTotalMemoryLabel" xml:space="preserve">
     <value>Total System Memory</value>
   </data>
@@ -874,7 +877,7 @@
     <value>Available Memory</value>
   </data>
   <data name="Settings_SystemMemorySummaryLabel" xml:space="preserve">
-    <value>Available / Total Memory</value>
+    <value>Used / Total Memory</value>
   </data>
   <data name="Settings_SystemMemorySummaryFormat" xml:space="preserve">
     <value>{0} / {1}</value>

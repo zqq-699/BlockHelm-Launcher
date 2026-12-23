@@ -38,6 +38,8 @@
                                   AutomaticMemoryText="{Binding AutomaticMemoryText}"
                                   MemoryValueText="{Binding MemoryText}"
                                   SystemMemorySummaryText="{Binding SystemMemorySummaryText}"
+                                  SystemUsedMemoryPercent="{Binding SystemUsedMemoryPercent}"
+                                  SystemMemoryAllocatedEndPercent="{Binding SystemMemoryAllocatedEndPercent}"
                                   CanEditAutoRepairMissingFiles="{Binding CanEditAutoRepairMissingFiles}"
                                   LaunchCheckFilesBeforeLaunchEnabled="{Binding LaunchCheckFilesBeforeLaunchEnabled, Mode=TwoWay}"
                                   LaunchAutoRepairMissingFilesEnabled="{Binding LaunchAutoRepairMissingFilesEnabled, Mode=TwoWay}"

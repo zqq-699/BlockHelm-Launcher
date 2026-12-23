@@ -30,6 +30,7 @@ public sealed partial class LaunchMemorySettingsViewModel : SettingsSectionViewM
 {
     private readonly ISystemMemoryService systemMemoryService;
     private bool synchronizingLaunchCheck;
+    private int systemTotalMemoryMb;
 
     internal LaunchMemorySettingsViewModel(
         SettingsPersistenceCoordinator persistence,
@@ -55,6 +56,8 @@ public sealed partial class LaunchMemorySettingsViewModel : SettingsSectionViewM
     [ObservableProperty] private int memorySliderMaximumMb = MemoryAllocationCalculator.FallbackMaximumMemoryMb;
     [ObservableProperty] private string systemTotalMemoryText = string.Empty;
     [ObservableProperty] private string systemAvailableMemoryText = string.Empty;
+    [ObservableProperty] private string systemUsedMemoryText = string.Empty;
+    [ObservableProperty] private double systemUsedMemoryPercent;
     [ObservableProperty] private int automaticMemoryMb = LauncherDefaults.DefaultMemoryMb;
     [ObservableProperty] private bool defaultCheckFilesBeforeLaunch = true;
     [ObservableProperty] private bool defaultAutoRepairMissingFiles = true;
@@ -74,8 +77,23 @@ public sealed partial class LaunchMemorySettingsViewModel : SettingsSectionViewM
     public string AutomaticMemoryText => MemorySizeTextFormatter.FormatGb(AutomaticMemoryMb);
     public string SystemMemorySummaryText => string.Format(
         Strings.Settings_SystemMemorySummaryFormat,
-        SystemAvailableMemoryText,
+        SystemUsedMemoryText,
         SystemTotalMemoryText);
+
+    public double SystemMemoryAllocatedEndPercent
+    {
+        get
+        {
+            if (systemTotalMemoryMb <= 0)
+                return 0d;
+
+            var allocatedMb = SelectedMemoryModeOption?.Mode is MemorySettingsMode.Manual
+                ? DefaultMemoryMb
+                : AutomaticMemoryMb;
+            var allocatedPercent = Math.Clamp(allocatedMb * 100d / systemTotalMemoryMb, 0d, 100d);
+            return Math.Clamp(SystemUsedMemoryPercent + allocatedPercent, SystemUsedMemoryPercent, 100d);
+        }
+    }
 
     public void Load(LauncherSettings settings)
     {
@@ -103,19 +121,33 @@ public sealed partial class LaunchMemorySettingsViewModel : SettingsSectionViewM
         try
         {
             var snapshot = systemMemoryService.GetSnapshot();
-            var totalMemoryMb = MemoryAllocationCalculator.BytesToMegabytes(snapshot.TotalMemoryBytes);
-            var availableMemoryMb = MemoryAllocationCalculator.BytesToMegabytes(snapshot.AvailableMemoryBytes);
+            var totalBytes = Math.Max(0L, snapshot.TotalMemoryBytes);
+            var availableBytes = Math.Clamp(snapshot.AvailableMemoryBytes, 0L, totalBytes);
+            var usedBytes = totalBytes - availableBytes;
+            var totalMemoryMb = MemoryAllocationCalculator.BytesToMegabytes(totalBytes);
+            var availableMemoryMb = MemoryAllocationCalculator.BytesToMegabytes(availableBytes);
+            var usedMemoryMb = MemoryAllocationCalculator.BytesToMegabytes(usedBytes);
+            systemTotalMemoryMb = totalMemoryMb;
             MemorySliderMaximumMb = MemoryAllocationCalculator.CalculateMaximumMemoryMb(totalMemoryMb);
             AutomaticMemoryMb = MemoryAllocationCalculator.CalculateAutomaticMemoryMb(snapshot);
             SystemTotalMemoryText = MemorySizeTextFormatter.Format(totalMemoryMb);
             SystemAvailableMemoryText = MemorySizeTextFormatter.FormatGb(availableMemoryMb);
+            SystemUsedMemoryText = MemorySizeTextFormatter.FormatGb(usedMemoryMb);
+            SystemUsedMemoryPercent = totalBytes > 0
+                ? Math.Clamp(usedBytes * 100d / totalBytes, 0d, 100d)
+                : 0d;
+            OnPropertyChanged(nameof(SystemMemoryAllocatedEndPercent));
         }
         catch (Exception)
         {
+            systemTotalMemoryMb = 0;
             MemorySliderMaximumMb = MemoryAllocationCalculator.FallbackMaximumMemoryMb;
             AutomaticMemoryMb = NormalizeMemoryValue(Settings.DefaultMemoryMb);
             SystemTotalMemoryText = Strings.Settings_MemoryUnavailable;
             SystemAvailableMemoryText = Strings.Settings_MemoryUnavailable;
+            SystemUsedMemoryText = Strings.Settings_MemoryUnavailable;
+            SystemUsedMemoryPercent = 0d;
+            OnPropertyChanged(nameof(SystemMemoryAllocatedEndPercent));
         }
     }
 
@@ -132,6 +164,7 @@ public sealed partial class LaunchMemorySettingsViewModel : SettingsSectionViewM
         OnPropertyChanged(nameof(IsMemorySliderEnabled));
         OnPropertyChanged(nameof(IsMemorySliderVisible));
         OnPropertyChanged(nameof(IsAutomaticMemorySummaryVisible));
+        OnPropertyChanged(nameof(SystemMemoryAllocatedEndPercent));
         PersistAndNotify();
     }
 
@@ -144,12 +177,17 @@ public sealed partial class LaunchMemorySettingsViewModel : SettingsSectionViewM
             return;
         }
         OnPropertyChanged(nameof(DefaultMemoryText));
+        OnPropertyChanged(nameof(SystemMemoryAllocatedEndPercent));
         PersistAndNotify();
     }
 
     partial void OnSystemTotalMemoryTextChanged(string value) => OnPropertyChanged(nameof(SystemMemorySummaryText));
-    partial void OnSystemAvailableMemoryTextChanged(string value) => OnPropertyChanged(nameof(SystemMemorySummaryText));
-    partial void OnAutomaticMemoryMbChanged(int value) => OnPropertyChanged(nameof(AutomaticMemoryText));
+    partial void OnSystemUsedMemoryTextChanged(string value) => OnPropertyChanged(nameof(SystemMemorySummaryText));
+    partial void OnAutomaticMemoryMbChanged(int value)
+    {
+        OnPropertyChanged(nameof(AutomaticMemoryText));
+        OnPropertyChanged(nameof(SystemMemoryAllocatedEndPercent));
+    }
 
     partial void OnDefaultCheckFilesBeforeLaunchChanged(bool value)
     {

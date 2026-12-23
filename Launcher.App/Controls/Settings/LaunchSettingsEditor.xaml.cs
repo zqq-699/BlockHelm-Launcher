@@ -87,6 +87,12 @@ public partial class LaunchSettingsEditor : UserControl
     public static readonly DependencyProperty SystemMemorySummaryTextProperty =
         DependencyProperty.Register(nameof(SystemMemorySummaryText), typeof(string), typeof(LaunchSettingsEditor), new PropertyMetadata(string.Empty));
 
+    public static readonly DependencyProperty SystemUsedMemoryPercentProperty =
+        DependencyProperty.Register(nameof(SystemUsedMemoryPercent), typeof(double), typeof(LaunchSettingsEditor), new PropertyMetadata(0d));
+
+    public static readonly DependencyProperty SystemMemoryAllocatedEndPercentProperty =
+        DependencyProperty.Register(nameof(SystemMemoryAllocatedEndPercent), typeof(double), typeof(LaunchSettingsEditor), new PropertyMetadata(0d));
+
     public static readonly DependencyProperty CanEditAutoRepairMissingFilesProperty =
         DependencyProperty.Register(nameof(CanEditAutoRepairMissingFiles), typeof(bool), typeof(LaunchSettingsEditor), new PropertyMetadata(true));
 
@@ -279,6 +285,18 @@ public partial class LaunchSettingsEditor : UserControl
     {
         get => (string)GetValue(SystemMemorySummaryTextProperty);
         set => SetValue(SystemMemorySummaryTextProperty, value);
+    }
+
+    public double SystemUsedMemoryPercent
+    {
+        get => (double)GetValue(SystemUsedMemoryPercentProperty);
+        set => SetValue(SystemUsedMemoryPercentProperty, value);
+    }
+
+    public double SystemMemoryAllocatedEndPercent
+    {
+        get => (double)GetValue(SystemMemoryAllocatedEndPercentProperty);
+        set => SetValue(SystemMemoryAllocatedEndPercentProperty, value);
     }
 
     public bool CanEditAutoRepairMissingFiles

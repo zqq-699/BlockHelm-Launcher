@@ -867,6 +867,9 @@
   <data name="Settings_AutomaticMemoryAllocationLabel" xml:space="preserve">
     <value>自動割り当て</value>
   </data>
+  <data name="Settings_ManualMemoryAllocationLabel" xml:space="preserve">
+    <value>手動割り当て</value>
+  </data>
   <data name="Settings_SystemTotalMemoryLabel" xml:space="preserve">
     <value>システム最大メモリ</value>
   </data>
@@ -874,7 +877,7 @@
     <value>現在利用可能なメモリ</value>
   </data>
   <data name="Settings_SystemMemorySummaryLabel" xml:space="preserve">
-    <value>現在利用可能なメモリ/システム最大メモリ</value>
+    <value>使用中メモリ/システム最大メモリ</value>
   </data>
   <data name="Settings_SystemMemorySummaryFormat" xml:space="preserve">
     <value>{0}/{1}</value>

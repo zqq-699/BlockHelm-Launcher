@@ -94,6 +94,14 @@ public sealed partial class InstanceLaunchSettingsViewModel : GameSettingsDetail
     private string systemAvailableMemoryText = string.Empty;
 
     [ObservableProperty]
+    private string systemUsedMemoryText = string.Empty;
+
+    [ObservableProperty]
+    private double systemUsedMemoryPercent;
+
+    private int systemTotalMemoryMb;
+
+    [ObservableProperty]
     private int automaticMemoryMb = LauncherDefaults.DefaultMemoryMb;
 
     [ObservableProperty]
@@ -141,8 +149,23 @@ public sealed partial class InstanceLaunchSettingsViewModel : GameSettingsDetail
 
     public string SystemMemorySummaryText => string.Format(
         Strings.Settings_SystemMemorySummaryFormat,
-        SystemAvailableMemoryText,
+        SystemUsedMemoryText,
         SystemTotalMemoryText);
+
+    public double SystemMemoryAllocatedEndPercent
+    {
+        get
+        {
+            if (systemTotalMemoryMb <= 0)
+                return 0d;
+
+            var allocatedMb = SelectedMemoryModeOption?.Mode is MemorySettingsMode.Manual
+                ? MemoryMb
+                : AutomaticMemoryMb;
+            var allocatedPercent = Math.Clamp(allocatedMb * 100d / systemTotalMemoryMb, 0d, 100d);
+            return Math.Clamp(SystemUsedMemoryPercent + allocatedPercent, SystemUsedMemoryPercent, 100d);
+        }
+    }
 
     public void PrimeFromSettings(LauncherSettings launcherSettings)
     {
@@ -182,8 +205,13 @@ public sealed partial class InstanceLaunchSettingsViewModel : GameSettingsDetail
         {
             // 自动内存同时考虑物理内存、Loader 和启用 Mod 数量；滑块上限只由本机资源决定。
             var snapshot = systemMemoryService.GetSnapshot();
-            var totalMemoryMb = MemoryAllocationCalculator.BytesToMegabytes(snapshot.TotalMemoryBytes);
-            var availableMemoryMb = MemoryAllocationCalculator.BytesToMegabytes(snapshot.AvailableMemoryBytes);
+            var totalBytes = Math.Max(0L, snapshot.TotalMemoryBytes);
+            var availableBytes = Math.Clamp(snapshot.AvailableMemoryBytes, 0L, totalBytes);
+            var usedBytes = totalBytes - availableBytes;
+            var totalMemoryMb = MemoryAllocationCalculator.BytesToMegabytes(totalBytes);
+            var availableMemoryMb = MemoryAllocationCalculator.BytesToMegabytes(availableBytes);
+            var usedMemoryMb = MemoryAllocationCalculator.BytesToMegabytes(usedBytes);
+            systemTotalMemoryMb = totalMemoryMb;
             MemorySliderMaximumMb = MemoryAllocationCalculator.CalculateMaximumMemoryMb(totalMemoryMb);
             AutomaticMemoryMb = MemoryAllocationCalculator.CalculateAutomaticMemoryMb(
                 snapshot,
@@ -191,6 +219,11 @@ public sealed partial class InstanceLaunchSettingsViewModel : GameSettingsDetail
                 enabledModCount);
             SystemTotalMemoryText = MemorySizeTextFormatter.Format(totalMemoryMb);
             SystemAvailableMemoryText = MemorySizeTextFormatter.FormatGb(availableMemoryMb);
+            SystemUsedMemoryText = MemorySizeTextFormatter.FormatGb(usedMemoryMb);
+            SystemUsedMemoryPercent = totalBytes > 0
+                ? Math.Clamp(usedBytes * 100d / totalBytes, 0d, 100d)
+                : 0d;
+            OnPropertyChanged(nameof(SystemMemoryAllocatedEndPercent));
         }
         catch (Exception)
         {
@@ -199,6 +232,10 @@ public sealed partial class InstanceLaunchSettingsViewModel : GameSettingsDetail
             AutomaticMemoryMb = NormalizeMemoryValue(MemoryMb);
             SystemTotalMemoryText = Strings.Settings_MemoryUnavailable;
             SystemAvailableMemoryText = Strings.Settings_MemoryUnavailable;
+            SystemUsedMemoryText = Strings.Settings_MemoryUnavailable;
+            systemTotalMemoryMb = 0;
+            SystemUsedMemoryPercent = 0d;
+            OnPropertyChanged(nameof(SystemMemoryAllocatedEndPercent));
         }
     }
 
@@ -287,6 +324,7 @@ public sealed partial class InstanceLaunchSettingsViewModel : GameSettingsDetail
         OnPropertyChanged(nameof(IsMemorySliderEnabled));
         OnPropertyChanged(nameof(IsMemorySliderVisible));
         OnPropertyChanged(nameof(IsAutomaticMemorySummaryVisible));
+        OnPropertyChanged(nameof(SystemMemoryAllocatedEndPercent));
         ScheduleSaveUnlessSuppressed();
     }
 
@@ -301,6 +339,7 @@ public sealed partial class InstanceLaunchSettingsViewModel : GameSettingsDetail
         }
 
         OnPropertyChanged(nameof(MemoryText));
+        OnPropertyChanged(nameof(SystemMemoryAllocatedEndPercent));
         ScheduleSaveUnlessSuppressed();
     }
 
@@ -312,9 +351,13 @@ public sealed partial class InstanceLaunchSettingsViewModel : GameSettingsDetail
 
     partial void OnSystemTotalMemoryTextChanged(string value) => OnPropertyChanged(nameof(SystemMemorySummaryText));
 
-    partial void OnSystemAvailableMemoryTextChanged(string value) => OnPropertyChanged(nameof(SystemMemorySummaryText));
+    partial void OnSystemUsedMemoryTextChanged(string value) => OnPropertyChanged(nameof(SystemMemorySummaryText));
 
-    partial void OnAutomaticMemoryMbChanged(int value) => OnPropertyChanged(nameof(AutomaticMemoryText));
+    partial void OnAutomaticMemoryMbChanged(int value)
+    {
+        OnPropertyChanged(nameof(AutomaticMemoryText));
+        OnPropertyChanged(nameof(SystemMemoryAllocatedEndPercent));
+    }
 
     private void RestoreRequiredSelection(Action restore)
     {

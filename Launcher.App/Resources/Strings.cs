@@ -494,6 +494,7 @@ public static class Strings
     public static string Settings_MemoryModeManual => Get(nameof(Settings_MemoryModeManual));
     public static string Settings_MaxMemoryLabel => Get(nameof(Settings_MaxMemoryLabel));
     public static string Settings_AutomaticMemoryAllocationLabel => Get(nameof(Settings_AutomaticMemoryAllocationLabel));
+    public static string Settings_ManualMemoryAllocationLabel => Get(nameof(Settings_ManualMemoryAllocationLabel));
     public static string Settings_SystemTotalMemoryLabel => Get(nameof(Settings_SystemTotalMemoryLabel));
     public static string Settings_SystemAvailableMemoryLabel => Get(nameof(Settings_SystemAvailableMemoryLabel));
     public static string Settings_SystemMemorySummaryLabel => Get(nameof(Settings_SystemMemorySummaryLabel));
