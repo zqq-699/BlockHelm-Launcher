@@ -29,6 +29,15 @@ public static class MemoryAllocationCalculator
     public const double MaximumMemoryRatio = 0.75d;
     public const double RecordedMemoryPrecisionGb = 0.1d;
     public const int AutomaticSafetyReservedMemoryMb = 1024;
+    public const int AutomaticBaseMemoryMb = 4 * 1024;
+    public const int AutomaticMaximumMemoryMb = 16 * 1024;
+    public const int AutomaticMemoryRoundingStepMb = 512;
+    public const int AutomaticMemoryPerModMb = 12;
+    public const double AutomaticSurplusModWeightCap = 200d;
+    public const int AutomaticSurplusStageOneCapMb = 8 * 1024;
+    public const int AutomaticSurplusStageTwoCapMb = 16 * 1024;
+    public const double AutomaticSurplusStageOneRatio = 0.35d;
+    public const double AutomaticSurplusStageTwoRatio = 0.15d;
 
     public static int CalculateMaximumMemoryMb(int totalMemoryMb)
     {
@@ -48,26 +57,35 @@ public static class MemoryAllocationCalculator
         LoaderKind loader,
         int enabledModCount)
     {
-        var requestedMemoryMb = CalculateAutomaticRequestedMemoryMb(loader, enabledModCount);
         var safetyMaximumMb = CalculateAutomaticSafetyMaximumMb(
             BytesToMegabytes(snapshot.TotalMemoryBytes),
             BytesToMegabytes(snapshot.AvailableMemoryBytes));
-        return Math.Clamp(requestedMemoryMb, MinimumMemoryMb, safetyMaximumMb);
+
+        if (loader is LoaderKind.Vanilla || enabledModCount <= 0)
+            return Math.Clamp(AutomaticBaseMemoryMb, MinimumMemoryMb, safetyMaximumMb);
+
+        // 基础需求 + 扣除系统预留后的高空闲递减加成（按 Mod 数缩放，避免小包和大内存虚高）。
+        var baseRequestMb = AutomaticBaseMemoryMb + (long)enabledModCount * AutomaticMemoryPerModMb;
+        var surplusMb = Math.Max(0d, safetyMaximumMb - baseRequestMb);
+        var modWeight = Math.Min(enabledModCount / AutomaticSurplusModWeightCap, 1d);
+        var stageOneMb = Math.Min(surplusMb, AutomaticSurplusStageOneCapMb);
+        var stageTwoMb = Math.Clamp(surplusMb - AutomaticSurplusStageOneCapMb, 0d, AutomaticSurplusStageTwoCapMb);
+        var surplusBonusMb = (stageOneMb * AutomaticSurplusStageOneRatio + stageTwoMb * AutomaticSurplusStageTwoRatio)
+            * modWeight;
+
+        var cappedMb = Math.Min(baseRequestMb + surplusBonusMb, AutomaticMaximumMemoryMb);
+        var roundedMb = (int)Math.Round(cappedMb / AutomaticMemoryRoundingStepMb, MidpointRounding.AwayFromZero)
+            * AutomaticMemoryRoundingStepMb;
+        return Math.Clamp(roundedMb, MinimumMemoryMb, safetyMaximumMb);
     }
 
     public static int CalculateAutomaticRequestedMemoryMb(LoaderKind loader, int enabledModCount)
     {
-        var baseMemoryMb = loader switch
-        {
-            LoaderKind.Fabric or LoaderKind.Quilt => 4 * 1024,
-            LoaderKind.Forge or LoaderKind.NeoForge => 4 * 1024,
-            _ => 4 * 1024
-        };
+        if (loader is LoaderKind.Vanilla || enabledModCount <= 0)
+            return AutomaticBaseMemoryMb;
 
-        if (loader is LoaderKind.Vanilla)
-            return baseMemoryMb;
-
-        return baseMemoryMb + CalculateModMemoryAddonMb(enabledModCount);
+        var baseRequestMb = AutomaticBaseMemoryMb + (long)enabledModCount * AutomaticMemoryPerModMb;
+        return (int)Math.Min(baseRequestMb, AutomaticMaximumMemoryMb);
     }
 
     public static int CalculateAutomaticSafetyMaximumMb(int totalMemoryMb, int availableMemoryMb)
@@ -77,20 +95,6 @@ public static class MemoryAllocationCalculator
         var availableReservedMaximum = availableMemoryMb - AutomaticSafetyReservedMemoryMb;
         var rawMaximum = Math.Min(Math.Min(totalRatioMaximum, totalReservedMaximum), availableReservedMaximum);
         return Math.Max(MinimumMemoryMb, rawMaximum);
-    }
-
-    private static int CalculateModMemoryAddonMb(int enabledModCount)
-    {
-        if (enabledModCount <= 0)
-            return 0;
-
-        return enabledModCount switch
-        {
-            <= 30 => 512,
-            <= 80 => 1024,
-            <= 150 => 1536,
-            _ => 2048
-        };
     }
 
     public static int NormalizeRecordedMemoryMb(double memoryMb, int maximumMemoryMb)
