@@ -534,6 +534,9 @@ public static class Strings
     public static string Status_NoOtherLauncherBackgroundImages => Get(nameof(Status_NoOtherLauncherBackgroundImages));
     public static string Status_ReadLauncherBackgroundImagesFailed => Get(nameof(Status_ReadLauncherBackgroundImagesFailed));
     public static string Settings_BackgroundOpacityLabel => Get(nameof(Settings_BackgroundOpacityLabel));
+    public static string Settings_FontSection => Get(nameof(Settings_FontSection));
+    public static string Settings_FontFamilyLabel => Get(nameof(Settings_FontFamilyLabel));
+    public static string Settings_FontDefaultTitle => Get(nameof(Settings_FontDefaultTitle));
     public static string Settings_ThemeDarkTitle => Get(nameof(Settings_ThemeDarkTitle));
     public static string Settings_ThemeLightTitle => Get(nameof(Settings_ThemeLightTitle));
     public static string Settings_AccentColorBlueTitle => Get(nameof(Settings_AccentColorBlueTitle));

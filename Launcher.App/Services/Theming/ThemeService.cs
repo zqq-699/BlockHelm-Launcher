@@ -28,6 +28,7 @@ public sealed class ThemeService : IThemeService, IDisposable
     private readonly ProgressiveBlurController progressiveBlurController;
     private string preferredTheme = LauncherDefaults.DefaultTheme;
     private string preferredAccentColor = LauncherDefaults.DefaultAccentColor;
+    private string preferredFontFamily = LauncherDefaults.DefaultLauncherFontFamily;
     private string backgroundEffect = LauncherDefaults.DefaultLauncherBackgroundEffect;
     private bool followSystem = true;
     private int backgroundOpacityPercent = LauncherDefaults.DefaultLauncherBackgroundOpacityPercent;
@@ -135,6 +136,21 @@ public sealed class ThemeService : IThemeService, IDisposable
         }
     }
 
+    public void ApplyFontFamily(string? fontFamily)
+    {
+        var normalized = LauncherFontFamilies.Normalize(fontFamily);
+        if (!string.IsNullOrWhiteSpace(fontFamily)
+            && !string.Equals(fontFamily.Trim(), normalized, StringComparison.Ordinal))
+        {
+            logger.LogWarning(
+                "Invalid launcher font family preference encountered. FallingBackToDefault={FallbackFontFamily}",
+                LauncherFontFamilies.FallbackFontFamilyName);
+        }
+
+        preferredFontFamily = normalized;
+        uiDispatcher.Invoke(ApplyFontFamilyCore);
+    }
+
     public void Dispose()
     {
         if (isDisposed)
@@ -164,6 +180,11 @@ public sealed class ThemeService : IThemeService, IDisposable
         ThemeResourceLayerManager.ApplyPageBackgroundOpacity(
             application.Resources,
             presentation.PageBackgroundOpacityPercent);
+        ThemeResourceLayerManager.ApplyAdaptiveSurfaceResources(
+            application.Resources,
+            EffectiveTheme,
+            presentation.IsImageBackgroundEnabled,
+            presentation.PageBackgroundOpacityPercent);
         logger.LogDebug(
             "Launcher appearance resources applied. Theme={Theme} AccentColor={AccentColor} BackgroundEffect={BackgroundEffect} ImageLayerEnabled={ImageLayerEnabled} ImageControlBlurEnabled={ImageControlBlurEnabled}",
             EffectiveTheme,
@@ -186,6 +207,23 @@ public sealed class ThemeService : IThemeService, IDisposable
         ThemeResourceLayerManager.ApplyPageBackgroundOpacity(
             application.Resources,
             presentation.PageBackgroundOpacityPercent);
+        ThemeResourceLayerManager.ApplyAdaptiveSurfaceResources(
+            application.Resources,
+            EffectiveTheme,
+            presentation.IsImageBackgroundEnabled,
+            presentation.PageBackgroundOpacityPercent);
+    }
+
+    private void ApplyFontFamilyCore()
+    {
+        var application = global::System.Windows.Application.Current;
+        if (application is null)
+            return;
+
+        ThemeResourceLayerManager.ApplyFontFamily(application.Resources, preferredFontFamily);
+        logger.LogDebug(
+            "Launcher font family applied. FontFamily={FontFamily}",
+            LauncherFontFamilies.ResolveEffectiveFontFamilySource(preferredFontFamily));
     }
 
     private EffectiveTheme ResolveEffectiveTheme(string theme, bool useSystemTheme)

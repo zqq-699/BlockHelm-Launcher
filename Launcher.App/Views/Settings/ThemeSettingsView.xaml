@@ -40,7 +40,7 @@
                   Style="{StaticResource LauncherContentSectionStyle}">
             <Border Style="{StaticResource SectionFieldSurfaceStyle}">
                 <StackPanel>
-                    <Grid>
+                    <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -54,24 +54,26 @@
                                   Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
                     </Grid>
 
-                    <Grid Margin="0,18,0,0"
-                          animation:AnimatedCollapse.IsExpanded="{Binding IsThemeSelectionVisible}"
-                          animation:AnimatedCollapse.Duration="0:0:0.18">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="220" />
-                        </Grid.ColumnDefinitions>
+                    <StackPanel animation:AnimatedCollapse.IsExpanded="{Binding IsThemeSelectionVisible}"
+                                animation:AnimatedCollapse.Duration="0:0:0.18">
+                        <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+                        <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="220" />
+                            </Grid.ColumnDefinitions>
 
-                        <TextBlock Text="{x:Static res:Strings.Settings_ThemeSelectionLabel}"
-                                   Style="{StaticResource SettingsOptionTextStyle}" />
+                            <TextBlock Text="{x:Static res:Strings.Settings_ThemeSelectionLabel}"
+                                       Style="{StaticResource SettingsOptionTextStyle}" />
 
-                        <controls:AnimatedComboBox Grid.Column="1"
-                                                   ItemsSource="{Binding ThemeOptions}"
-                                                   SelectedItem="{Binding SelectedThemeOption, Mode=TwoWay}"
-                                                   ItemTemplate="{StaticResource ThemeOptionTemplate}"
-                                                   SelectionItemTemplate="{StaticResource ThemeOptionTemplate}"
-                                                   Style="{StaticResource LauncherComboBoxStyle}" />
-                    </Grid>
+                            <controls:AnimatedComboBox Grid.Column="1"
+                                                       ItemsSource="{Binding ThemeOptions}"
+                                                       SelectedItem="{Binding SelectedThemeOption, Mode=TwoWay}"
+                                                       ItemTemplate="{StaticResource ThemeOptionTemplate}"
+                                                       SelectionItemTemplate="{StaticResource ThemeOptionTemplate}"
+                                                       Style="{StaticResource LauncherComboBoxStyle}" />
+                        </Grid>
+                    </StackPanel>
                 </StackPanel>
             </Border>
         </GroupBox>
@@ -97,35 +99,37 @@
                                                    SelectionItemTemplate="{StaticResource AccentColorOptionTemplate}"
                                                    Style="{StaticResource LauncherComboBoxStyle}" />
                     </Grid>
-                    <Grid Margin="0,18,0,0"
-                          animation:AnimatedCollapse.IsExpanded="{Binding IsCustomAccentColorVisible}"
-                          animation:AnimatedCollapse.Duration="0:0:0.18">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="220" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{x:Static res:Strings.Settings_CustomAccentColorLabel}"
-                                       Style="{StaticResource SettingsOptionTextStyle}" />
-                            <TextBlock Margin="0,4,16,0"
-                                       Text="{x:Static res:Strings.Settings_CustomAccentColorFormat}"
-                                       Style="{StaticResource SettingsDescriptionTextStyle}" />
-                        </StackPanel>
-                        <Grid Grid.Column="1">
+                    <StackPanel animation:AnimatedCollapse.IsExpanded="{Binding IsCustomAccentColorVisible}"
+                                animation:AnimatedCollapse.Duration="0:0:0.18">
+                        <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+                        <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="220" />
                             </Grid.ColumnDefinitions>
-                            <TextBox Text="{Binding CustomAccentColorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     behaviors:TextBoxPlaceholder.Text="{x:Static res:Strings.Settings_CustomAccentColorPlaceholder}"
-                                     Style="{StaticResource LauncherDialogTextBoxStyle}" />
-                            <Button Grid.Column="1"
-                                    Margin="8,0,0,0"
-                                    Content="{x:Static res:Strings.Confirm_Button}"
-                                    Command="{Binding ApplyCustomAccentColorCommand}"
-                                    Style="{StaticResource LauncherPrimaryDialogButtonStyle}" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{x:Static res:Strings.Settings_CustomAccentColorLabel}"
+                                           Style="{StaticResource SettingsOptionTextStyle}" />
+                                <TextBlock Margin="0,2,16,0"
+                                           Text="{x:Static res:Strings.Settings_CustomAccentColorFormat}"
+                                           Style="{StaticResource SettingsDescriptionTextStyle}" />
+                            </StackPanel>
+                            <Grid Grid.Column="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding CustomAccentColorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         behaviors:TextBoxPlaceholder.Text="{x:Static res:Strings.Settings_CustomAccentColorPlaceholder}"
+                                         Style="{StaticResource LauncherDialogTextBoxStyle}" />
+                                <Button Grid.Column="1"
+                                        Margin="8,0,0,0"
+                                        Content="{x:Static res:Strings.Confirm_Button}"
+                                        Command="{Binding ApplyCustomAccentColorCommand}"
+                                        Style="{StaticResource LauncherPrimaryDialogButtonStyle}" />
+                            </Grid>
                         </Grid>
-                    </Grid>
+                    </StackPanel>
                 </StackPanel>
             </Border>
         </GroupBox>
@@ -151,98 +155,127 @@
                                                    Style="{StaticResource LauncherComboBoxStyle}" />
                     </Grid>
 
-                    <Grid Margin="0,18,0,0"
-                          animation:AnimatedCollapse.IsExpanded="{Binding IsBackgroundImageSelectionVisible}"
-                          animation:AnimatedCollapse.Duration="0:0:0.18">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                    <StackPanel animation:AnimatedCollapse.IsExpanded="{Binding IsBackgroundImageSelectionVisible}"
+                                animation:AnimatedCollapse.Duration="0:0:0.18">
+                        <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
 
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{x:Static res:Strings.Settings_BackgroundImageSelectionLabel}"
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{x:Static res:Strings.Settings_BackgroundImageSelectionLabel}"
+                                           Style="{StaticResource SettingsOptionTextStyle}" />
+                                <TextBlock Margin="0,2,16,0"
+                                           Text="{x:Static res:Strings.Settings_BackgroundImageSelectionDescription}"
+                                           Style="{StaticResource SettingsDescriptionTextStyle}" />
+                            </StackPanel>
+
+                            <Button Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Content="{x:Static res:Strings.Settings_BackgroundImageOpenFolderButton}"
+                                    Command="{Binding OpenLauncherBackgroundImageFolderCommand}"
+                                    Style="{StaticResource LauncherDialogButtonStyle}" />
+
+                            <Button Grid.Column="2"
+                                    Margin="10,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Content="{x:Static res:Strings.Settings_BackgroundImageRefreshButton}"
+                                    Command="{Binding RefreshLauncherBackgroundImageCommand}"
+                                    Style="{StaticResource LauncherDialogButtonStyle}" />
+
+                            <Button Grid.Column="3"
+                                    Margin="10,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Content="{x:Static res:Strings.Settings_BackgroundImageClearButton}"
+                                    Command="{Binding ClearLauncherBackgroundImagesCommand}"
+                                    Style="{StaticResource LauncherDangerDialogButtonStyle}" />
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel animation:AnimatedCollapse.IsExpanded="{Binding IsBackgroundImageSelectionVisible}"
+                                animation:AnimatedCollapse.Duration="0:0:0.18">
+                        <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{x:Static res:Strings.Settings_BackgroundImageControlBlurLabel}"
+                                           Style="{StaticResource SettingsOptionTextStyle}" />
+                                <TextBlock Margin="0,2,16,0"
+                                           Text="{x:Static res:Strings.Settings_BackgroundImageControlBlurDescription}"
+                                           Style="{StaticResource SettingsDescriptionTextStyle}" />
+                            </StackPanel>
+                            <CheckBox Grid.Column="1"
+                                      Margin="16,0,0,0"
+                                      VerticalAlignment="Center"
+                                      IsChecked="{Binding EnableImageBackgroundControlBlur, Mode=TwoWay}"
+                                      Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel animation:AnimatedCollapse.IsExpanded="{Binding IsBackgroundOpacityVisible}"
+                                animation:AnimatedCollapse.Duration="0:0:0.18">
+                        <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+                        <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="172" />
+                                <ColumnDefinition Width="48" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Text="{x:Static res:Strings.Settings_BackgroundOpacityLabel}"
                                        Style="{StaticResource SettingsOptionTextStyle}" />
-                            <TextBlock Margin="0,4,16,0"
-                                       Text="{x:Static res:Strings.Settings_BackgroundImageSelectionDescription}"
-                                       Style="{StaticResource SettingsDescriptionTextStyle}" />
-                        </StackPanel>
 
-                        <Button Grid.Column="1"
-                                VerticalAlignment="Center"
-                                Content="{x:Static res:Strings.Settings_BackgroundImageOpenFolderButton}"
-                                Command="{Binding OpenLauncherBackgroundImageFolderCommand}"
-                                Style="{StaticResource LauncherDialogButtonStyle}" />
-
-                        <Button Grid.Column="2"
-                                Margin="10,0,0,0"
-                                VerticalAlignment="Center"
-                                Content="{x:Static res:Strings.Settings_BackgroundImageRefreshButton}"
-                                Command="{Binding RefreshLauncherBackgroundImageCommand}"
-                                Style="{StaticResource LauncherDialogButtonStyle}" />
-
-                        <Button Grid.Column="3"
-                                Margin="10,0,0,0"
-                                VerticalAlignment="Center"
-                                Content="{x:Static res:Strings.Settings_BackgroundImageClearButton}"
-                                Command="{Binding ClearLauncherBackgroundImagesCommand}"
-                                Style="{StaticResource LauncherDangerDialogButtonStyle}" />
-                    </Grid>
-
-                    <Grid Margin="0,18,0,0"
-                          animation:AnimatedCollapse.IsExpanded="{Binding IsBackgroundImageSelectionVisible}"
-                          animation:AnimatedCollapse.Duration="0:0:0.18">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{x:Static res:Strings.Settings_BackgroundImageControlBlurLabel}"
-                                       Style="{StaticResource SettingsOptionTextStyle}" />
-                            <TextBlock Margin="0,4,16,0"
-                                       Text="{x:Static res:Strings.Settings_BackgroundImageControlBlurDescription}"
-                                       Style="{StaticResource SettingsDescriptionTextStyle}" />
-                        </StackPanel>
-                        <CheckBox Grid.Column="1"
-                                  Margin="16,0,0,0"
-                                  VerticalAlignment="Center"
-                                  IsChecked="{Binding EnableImageBackgroundControlBlur, Mode=TwoWay}"
-                                  Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
-                    </Grid>
-
-                    <Grid Margin="0,18,0,0"
-                          animation:AnimatedCollapse.IsExpanded="{Binding IsBackgroundOpacityVisible}"
-                          animation:AnimatedCollapse.Duration="0:0:0.18">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="172" />
-                            <ColumnDefinition Width="48" />
-                        </Grid.ColumnDefinitions>
-
-                        <TextBlock Text="{x:Static res:Strings.Settings_BackgroundOpacityLabel}"
-                                   Style="{StaticResource SettingsOptionTextStyle}" />
-
-                        <Slider Grid.Column="1"
-                                Minimum="0"
-                                Maximum="100"
-                                TickFrequency="1"
-                                SmallChange="1"
-                                LargeChange="10"
-                                IsSnapToTickEnabled="True"
-                                Value="{Binding LauncherBackgroundOpacityPercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                Style="{StaticResource LauncherSliderStyle}" />
-                        <TextBlock Grid.Column="2"
-                                   Margin="10,0,0,0"
-                                   HorizontalAlignment="Right"
-                                   Text="{Binding LauncherBackgroundOpacityText}"
-                                   TextAlignment="Right"
-                                   Style="{StaticResource ReadOnlyFieldTextStyle}"
-                                   TextWrapping="NoWrap"
-                                   VerticalAlignment="Center" />
-                    </Grid>
+                            <Slider Grid.Column="1"
+                                    Minimum="0"
+                                    Maximum="100"
+                                    TickFrequency="1"
+                                    SmallChange="1"
+                                    LargeChange="10"
+                                    IsSnapToTickEnabled="True"
+                                    Value="{Binding LauncherBackgroundOpacityPercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    Style="{StaticResource LauncherSliderStyle}" />
+                            <TextBlock Grid.Column="2"
+                                       Margin="10,0,0,0"
+                                       HorizontalAlignment="Right"
+                                       Text="{Binding LauncherBackgroundOpacityText}"
+                                       TextAlignment="Right"
+                                       Style="{StaticResource ReadOnlyFieldTextStyle}"
+                                       TextWrapping="NoWrap"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
                 </StackPanel>
+            </Border>
+        </GroupBox>
+
+        <GroupBox Margin="0,18,0,0"
+                  Header="{x:Static res:Strings.Settings_FontSection}"
+                  Style="{StaticResource LauncherContentSectionStyle}">
+            <Border Style="{StaticResource SectionFieldSurfaceStyle}">
+                <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="220" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Text="{x:Static res:Strings.Settings_FontFamilyLabel}"
+                               Style="{StaticResource SettingsOptionTextStyle}" />
+
+                    <controls:AnimatedComboBox Grid.Column="1"
+                                               ItemsSource="{Binding FontOptions}"
+                                               SelectedItem="{Binding SelectedFontOption, Mode=TwoWay}"
+                                               ItemTemplate="{StaticResource FontOptionTemplate}"
+                                               SelectionItemTemplate="{StaticResource FontOptionTemplate}"
+                                               Style="{StaticResource LauncherComboBoxStyle}" />
+                </Grid>
             </Border>
         </GroupBox>
     </StackPanel>

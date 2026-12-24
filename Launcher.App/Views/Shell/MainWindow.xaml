@@ -20,6 +20,7 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:behaviors="clr-namespace:Launcher.App.Behaviors"
         xmlns:controls="clr-namespace:Launcher.App.Controls"
         xmlns:shellViews="clr-namespace:Launcher.App.Views.Shell"
         xmlns:homeViews="clr-namespace:Launcher.App.Views.Home"
@@ -51,13 +52,13 @@
         PreviewDragOver="Window_OnPreviewDragOver"
         PreviewDragLeave="Window_OnPreviewDragLeave"
         PreviewDrop="Window_OnPreviewDrop"
-        FontFamily="Microsoft YaHei UI"
+        FontFamily="{DynamicResource LauncherFontFamily}"
         ResizeMode="CanResize"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
-        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextFormattingMode="Ideal"
         TextOptions.TextRenderingMode="ClearType"
-        TextOptions.TextHintingMode="Fixed">
+        TextOptions.TextHintingMode="Auto">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="0"
                             CornerRadius="8"
@@ -67,8 +68,6 @@
     </shell:WindowChrome.WindowChrome>
 
     <Border x:Name="WindowSurface"
-            BorderBrush="{DynamicResource Brush.Surface.WindowBorder}"
-            BorderThickness="{DynamicResource Thickness.Surface.WindowBorder}"
             SnapsToDevicePixels="True">
         <Border.Style>
             <Style TargetType="Border">
@@ -109,6 +108,24 @@
                     <RowDefinition Height="48" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
+
+                <Border Grid.Column="0"
+                        Grid.ColumnSpan="2"
+                        Grid.RowSpan="2"
+                        IsHitTestVisible="False"
+                        Background="{DynamicResource Brush.Window.AcrylicTint}"
+                        behaviors:InnerCornerRadius.Source="{Binding ElementName=WindowSurface}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Opacity" Value="1" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding LauncherBackground.IsActive}" Value="True">
+                                    <Setter Property="Opacity" Value="0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                </Border>
 
                 <shellViews:ShellNavigationView Grid.Column="0"
                                                 Grid.RowSpan="2" />
@@ -1826,6 +1843,13 @@
                                       HorizontalAlignment="Center"
                                       VerticalAlignment="Top"
                                       Margin="0,76,0,0" />
+
+            <Border BorderBrush="{DynamicResource Brush.Surface.WindowBorder}"
+                    BorderThickness="{DynamicResource Thickness.Surface.WindowBorder}"
+                    CornerRadius="{Binding CornerRadius, ElementName=WindowSurface}"
+                    IsHitTestVisible="False"
+                    Panel.ZIndex="10000"
+                    SnapsToDevicePixels="True" />
         </Grid>
     </Border>
 </Window>

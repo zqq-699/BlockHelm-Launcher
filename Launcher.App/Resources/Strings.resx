@@ -266,7 +266,7 @@
   <data name="Settings_SectionLanguage" xml:space="preserve"><value>语言</value></data>
   <data name="Settings_SectionLaunchMemory" xml:space="preserve"><value>启动与内存</value></data>
   <data name="Settings_SectionJava" xml:space="preserve"><value>Java</value></data>
-  <data name="Settings_SectionTheme" xml:space="preserve"><value>主题</value></data>
+  <data name="Settings_SectionTheme" xml:space="preserve"><value>个性化</value></data>
   <data name="Settings_SectionFeedback" xml:space="preserve"><value>建议与反馈</value></data>
   <data name="Dialog_FeedbackTitle" xml:space="preserve"><value>建议与反馈</value></data>
   <data name="Dialog_FeedbackFeatureSuggestionsButton" xml:space="preserve"><value>新功能建议</value></data>
@@ -335,6 +335,9 @@
   <data name="Status_NoOtherLauncherBackgroundImages" xml:space="preserve"><value>没有找到其他可用的背景图片。</value></data>
   <data name="Status_ReadLauncherBackgroundImagesFailed" xml:space="preserve"><value>无法读取启动器背景图片，请检查图片文件夹权限。</value></data>
   <data name="Settings_BackgroundOpacityLabel" xml:space="preserve"><value>启动器背景不透明度</value></data>
+  <data name="Settings_FontSection" xml:space="preserve"><value>字体</value></data>
+  <data name="Settings_FontFamilyLabel" xml:space="preserve"><value>界面字体</value></data>
+  <data name="Settings_FontDefaultTitle" xml:space="preserve"><value>默认</value></data>
   <data name="Settings_ThemeDarkTitle" xml:space="preserve"><value>深色</value></data>
   <data name="Settings_ThemeLightTitle" xml:space="preserve"><value>浅色</value></data>
   <data name="Settings_ControlDemoButtonsSection" xml:space="preserve"><value>按钮与导航</value></data>

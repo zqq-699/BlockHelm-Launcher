@@ -401,17 +401,29 @@
         </Setter>
     </Style>
 
+    <Style x:Key="SettingsOptionRowBaseStyle" TargetType="Grid">
+        <Setter Property="MinHeight" Value="{StaticResource LauncherCompactControlHeight}" />
+    </Style>
+
+    <Style x:Key="SettingsOptionDividerStyle" TargetType="Border">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Margin" Value="-2,6,-2,6" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Control.Separator}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+
     <Style x:Key="SectionFieldSurfaceStyle" TargetType="Border">
-        <Setter Property="Padding" Value="14,10" />
-        <Setter Property="Background" Value="{DynamicResource Brush.Card.Surface}" />
+        <Setter Property="Padding" Value="14,8" />
+        <Setter Property="Background" Value="{DynamicResource Brush.SectionCard.Surface}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Card.Border}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="CornerRadius" Value="12" />
         <Setter Property="behaviors:BackdropBlurHost.LightweightShadowEffect"
                 Value="{DynamicResource Effect.Card.Surface}" />
         <Setter Property="behaviors:BackdropBlurHost.IsApplied" Value="True" />
         <Setter Property="behaviors:BackdropBlurHost.IsBlurEnabled" Value="{DynamicResource Is.Surface.BackdropBlur.Enabled}" />
-        <Setter Property="behaviors:BackdropBlurHost.FallbackBrush" Value="{DynamicResource Brush.Card.Surface}" />
+        <Setter Property="behaviors:BackdropBlurHost.FallbackBrush" Value="{DynamicResource Brush.SectionCard.Surface}" />
         <Setter Property="behaviors:SurfaceShadow.SuppressChildShadows" Value="True" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type Border}}, Path=(behaviors:SurfaceShadow.SuppressChildShadows)}"
@@ -428,6 +440,7 @@
         <Setter Property="MinHeight" Value="{StaticResource LauncherCompactControlHeight}" />
         <Setter Property="Padding" Value="14,4" />
         <Setter Property="Background" Value="{DynamicResource Brush.Card.Surface}" />
+        <Setter Property="behaviors:BackdropBlurHost.FallbackBrush" Value="{DynamicResource Brush.Card.Surface}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Input.TextBox.Border}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>

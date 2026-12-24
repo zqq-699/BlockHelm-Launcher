@@ -110,7 +110,7 @@
     <SolidColorBrush x:Key="Brush.66808080" Color="{StaticResource Color.66808080}" />
     <Color x:Key="Color.6E6E6E">#FFE5E7EB</Color>
     <SolidColorBrush x:Key="Brush.6E6E6E" Color="{StaticResource Color.6E6E6E}" />
-    <Color x:Key="Color.70FFFFFF">#70000000</Color>
+    <Color x:Key="Color.70FFFFFF">#CC000000</Color>
     <SolidColorBrush x:Key="Brush.70FFFFFF" Color="{StaticResource Color.70FFFFFF}" />
     <Color x:Key="Color.7DFFB2">#7DFFB2</Color>
     <SolidColorBrush x:Key="Brush.7DFFB2" Color="{StaticResource Color.7DFFB2}" />
@@ -128,9 +128,9 @@
     <SolidColorBrush x:Key="Brush.8F96A3" Color="{StaticResource Color.8F96A3}" />
     <Color x:Key="Color.8FB8C7D9">#8FB8C7D9</Color>
     <SolidColorBrush x:Key="Brush.8FB8C7D9" Color="{StaticResource Color.8FB8C7D9}" />
-    <Color x:Key="Color.8FFFFFFF">#8F000000</Color>
+    <Color x:Key="Color.8FFFFFFF">#DF000000</Color>
     <SolidColorBrush x:Key="Brush.8FFFFFFF" Color="{StaticResource Color.8FFFFFFF}" />
-    <Color x:Key="Color.90FFFFFF">#90000000</Color>
+    <Color x:Key="Color.90FFFFFF">#DF000000</Color>
     <SolidColorBrush x:Key="Brush.90FFFFFF" Color="{StaticResource Color.90FFFFFF}" />
     <Color x:Key="Color.982828">#982828</Color>
     <SolidColorBrush x:Key="Brush.982828" Color="{StaticResource Color.982828}" />
@@ -138,17 +138,17 @@
     <SolidColorBrush x:Key="Brush.99000000" Color="{StaticResource Color.99000000}" />
     <Color x:Key="Color.993D3D3D">#99000000</Color>
     <SolidColorBrush x:Key="Brush.993D3D3D" Color="{StaticResource Color.993D3D3D}" />
-    <Color x:Key="Color.9FFFFFFF">#9F000000</Color>
+    <Color x:Key="Color.9FFFFFFF">#DF000000</Color>
     <SolidColorBrush x:Key="Brush.9FFFFFFF" Color="{StaticResource Color.9FFFFFFF}" />
-    <Color x:Key="Color.A8FFFFFF">#A8000000</Color>
+    <Color x:Key="Color.A8FFFFFF">#DF000000</Color>
     <SolidColorBrush x:Key="Brush.A8FFFFFF" Color="{StaticResource Color.A8FFFFFF}" />
-    <Color x:Key="Color.AFFFFFFF">#AF000000</Color>
+    <Color x:Key="Color.AFFFFFFF">#DF000000</Color>
     <SolidColorBrush x:Key="Brush.AFFFFFFF" Color="{StaticResource Color.AFFFFFFF}" />
     <Color x:Key="Color.B03D3D3D">#B0000000</Color>
     <SolidColorBrush x:Key="Brush.B03D3D3D" Color="{StaticResource Color.B03D3D3D}" />
     <Color x:Key="Color.B83232">#B83232</Color>
     <SolidColorBrush x:Key="Brush.B83232" Color="{StaticResource Color.B83232}" />
-    <Color x:Key="Color.B8FFFFFF">#B8000000</Color>
+    <Color x:Key="Color.B8FFFFFF">#DF000000</Color>
     <SolidColorBrush x:Key="Brush.B8FFFFFF" Color="{StaticResource Color.B8FFFFFF}" />
     <Color x:Key="Color.BFFFFFFF">#BF000000</Color>
     <SolidColorBrush x:Key="Brush.BFFFFFFF" Color="{StaticResource Color.BFFFFFFF}" />
@@ -223,9 +223,11 @@
     <SolidColorBrush x:Key="Brush.Text.Primary" Color="{StaticResource Color.F4F4F4}" />
     <SolidColorBrush x:Key="Brush.Text.Strong" Color="{StaticResource Color.F4FFFFFF}" />
     <SolidColorBrush x:Key="Brush.Text.Secondary" Color="{StaticResource Color.AFFFFFFF}" />
-    <SolidColorBrush x:Key="Brush.Text.Muted" Color="{StaticResource Color.8FFFFFFF}" />
+    <SolidColorBrush x:Key="Brush.Text.SectionHeader" Color="{StaticResource Color.DFFFFFFF}" />
+    <SolidColorBrush x:Key="Brush.Text.Description" Color="{StaticResource Color.DFFFFFFF}" />
+    <SolidColorBrush x:Key="Brush.Text.Muted" Color="{StaticResource Color.DFFFFFFF}" />
     <SolidColorBrush x:Key="Brush.Text.Subtle" Color="{StaticResource Color.70FFFFFF}" />
-    <SolidColorBrush x:Key="Brush.Text.Disabled" Color="{StaticResource Color.8FFFFFFF}" />
+    <SolidColorBrush x:Key="Brush.Text.Disabled" Color="#99000000" />
     <SolidColorBrush x:Key="Brush.Text.Inverse" Color="{StaticResource Color.FFFFFF}" />
     <SolidColorBrush x:Key="Brush.Text.Warning" Color="{StaticResource Color.FFFFC56D}" />
     <SolidColorBrush x:Key="Brush.Text.Danger" Color="{StaticResource Color.FFFF8A8A}" />
@@ -269,12 +271,15 @@
     <SolidColorBrush x:Key="Brush.Surface.Message" Color="{StaticResource Color.EA252A30}" />
     <SolidColorBrush x:Key="Brush.Surface.TransparentHit" Color="{StaticResource Color.01000000}" />
     <SolidColorBrush x:Key="Brush.Surface.NavigationBorder" Color="{StaticResource Color.284E4E4E}" />
-    <SolidColorBrush x:Key="Brush.Surface.WindowBorder" Color="{StaticResource Color.344E4E4E}" />
+    <Color x:Key="Color.Surface.WindowBorder">#34000000</Color>
+    <SolidColorBrush x:Key="Brush.Surface.WindowBorder" Color="{StaticResource Color.Surface.WindowBorder}" />
     <SolidColorBrush x:Key="Brush.Surface.DialogOverlay" Color="{StaticResource Color.99000000}" />
     <Color x:Key="Color.Page.Background">#EEEEF0</Color>
+    <Color x:Key="Color.Window.AcrylicTint">#00000000</Color>
     <sys:Double x:Key="Opacity.Page.Background">0.85</sys:Double>
     <Color x:Key="Color.Card.Surface">#B3FFFFFF</Color>
-    <Color x:Key="Color.Card.Border">#08000000</Color>
+    <Color x:Key="Color.SectionCard.Surface">#80FFFFFF</Color>
+    <Color x:Key="Color.Card.Border">#03000000</Color>
     <Color x:Key="Color.Field.ReadOnly.Surface">#12000000</Color>
     <Color x:Key="Color.Field.ReadOnly.Border">#16000000</Color>
     <Color x:Key="Color.Input.TextBox.Background">#12000000</Color>
@@ -294,7 +299,9 @@
     <Color x:Key="Color.List.Item.Selected">#20000000</Color>
     <Color x:Key="Color.List.Item.SelectedBorder">#882196F3</Color>
     <SolidColorBrush x:Key="Brush.Page.Background" Color="{StaticResource Color.Page.Background}" />
+    <SolidColorBrush x:Key="Brush.Window.AcrylicTint" Color="{StaticResource Color.Window.AcrylicTint}" />
     <SolidColorBrush x:Key="Brush.Card.Surface" Color="{StaticResource Color.Card.Surface}" />
+    <SolidColorBrush x:Key="Brush.SectionCard.Surface" Color="{StaticResource Color.SectionCard.Surface}" />
     <SolidColorBrush x:Key="Brush.Card.Border" Color="{StaticResource Color.Card.Border}" />
     <SolidColorBrush x:Key="Brush.Field.ReadOnly.Surface" Color="{StaticResource Color.Field.ReadOnly.Surface}" />
     <SolidColorBrush x:Key="Brush.Field.ReadOnly.Border" Color="{StaticResource Color.Field.ReadOnly.Border}" />
@@ -346,7 +353,7 @@
     <SolidColorBrush x:Key="Brush.Scroll.Track" Color="{StaticResource Color.5A4A4A4A}" />
     <SolidColorBrush x:Key="Brush.Scroll.Thumb" Color="{StaticResource Color.5CFFFFFF}" />
     <SolidColorBrush x:Key="Brush.Scroll.ThumbHover" Color="{StaticResource Color.84FFFFFF}" />
-    <SolidColorBrush x:Key="Brush.Scroll.ThumbPressed" Color="{StaticResource Color.A8FFFFFF}" />
+    <SolidColorBrush x:Key="Brush.Scroll.ThumbPressed" Color="#A8000000" />
 
     <Color x:Key="Color.Backdrop.Base">#FFFFFFFF</Color>
     <Color x:Key="Color.Backdrop.Tint">#8AFFFFFF</Color>
@@ -360,7 +367,7 @@
                       BlurRadius="17"
                       Color="{StaticResource Color.Shadow}"
                       Direction="270"
-                      Opacity="0.08"
+                      Opacity="0.05"
                       ShadowDepth="0" />
     <DropShadowEffect x:Key="Effect.ToolTip.Surface"
                       x:Shared="False"
@@ -368,6 +375,13 @@
                       Color="{StaticResource Color.Shadow}"
                       Direction="270"
                       Opacity="0.16"
+                      ShadowDepth="0" />
+    <DropShadowEffect x:Key="Effect.SecondaryMenu.Shadow"
+                      x:Shared="False"
+                      BlurRadius="34"
+                      Color="{StaticResource Color.Shadow}"
+                      Direction="270"
+                      Opacity="0.10"
                       ShadowDepth="0" />
     <Color x:Key="Color.Accent.Primary">#2196F3</Color>
 </ResourceDictionary>

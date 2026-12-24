@@ -23,13 +23,13 @@
     <Style x:Key="SettingsOptionTextStyle" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource Brush.F2F2F2}" />
         <Setter Property="FontSize" Value="14" />
-        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
     <Style x:Key="ManagementListSectionHeaderTextStyle" TargetType="TextBlock">
         <Setter Property="Margin" Value="0,0,0,10" />
-        <Setter Property="Foreground" Value="{DynamicResource Brush.A8FFFFFF}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.SectionHeader}" />
         <Setter Property="FontSize" Value="16" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="VerticalAlignment" Value="Center" />

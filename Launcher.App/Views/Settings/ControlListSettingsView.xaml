@@ -87,7 +87,7 @@
                   Style="{StaticResource LauncherContentSectionStyle}">
             <Border Style="{StaticResource SectionFieldSurfaceStyle}">
                 <StackPanel>
-                    <Grid>
+                    <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -100,7 +100,9 @@
                                   Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
                     </Grid>
 
-                    <Grid Margin="0,18,0,0">
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                    <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="220" />
@@ -119,25 +121,33 @@
                                    VerticalAlignment="Center" />
                     </Grid>
 
-                    <TextBlock Margin="0,18,0,8"
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                    <TextBlock Margin="0,0,0,8"
                                Text="{x:Static res:Strings.Settings_ControlDemoTextBoxLabel}"
                                Style="{StaticResource SettingsFieldLabelStyle}" />
                     <TextBox Text="{Binding ControlDemoInputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource LauncherDialogTextBoxStyle}" />
 
-                    <TextBlock Margin="0,18,0,8"
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                    <TextBlock Margin="0,0,0,8"
                                Text="{x:Static res:Strings.Settings_ControlDemoMultilineTextBoxLabel}"
                                Style="{StaticResource SettingsFieldLabelStyle}" />
                     <TextBox Text="{Binding ControlDemoMultilineText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource LauncherDialogWrappingTextBoxStyle}" />
 
-                    <TextBlock Margin="0,18,0,8"
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                    <TextBlock Margin="0,0,0,8"
                                Text="{x:Static res:Strings.Settings_ControlDemoSearchBoxLabel}"
                                Style="{StaticResource SettingsFieldLabelStyle}" />
                     <controls:SearchTextBox Margin="0"
                                             Text="{Binding ControlDemoSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-                    <TextBlock Margin="0,18,0,8"
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                    <TextBlock Margin="0,0,0,8"
                                Text="{x:Static res:Strings.Settings_ControlDemoReadOnlyFieldLabel}"
                                Style="{StaticResource SettingsFieldLabelStyle}" />
                     <Border Style="{StaticResource ReadOnlyFieldSurfaceStyle}">
@@ -170,7 +180,9 @@
                                                    Style="{StaticResource LauncherComboBoxStyle}" />
                     </Grid>
 
-                    <TextBlock Margin="0,18,0,8"
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                    <TextBlock Margin="0,0,0,8"
                                Text="{x:Static res:Strings.Settings_ControlDemoListBoxLabel}"
                                Style="{StaticResource SettingsFieldLabelStyle}" />
                     <ListBox MaxHeight="260"
@@ -187,7 +199,7 @@
                   Style="{StaticResource LauncherContentSectionStyle}">
             <Border Style="{StaticResource SectionFieldSurfaceStyle}">
                 <StackPanel>
-                    <Grid>
+                    <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="180" />
@@ -203,7 +215,9 @@
                                      Style="{StaticResource LauncherProgressBarStyle}" />
                     </Grid>
 
-                    <Grid Margin="0,18,0,0">
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                    <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="220" />

@@ -26,7 +26,7 @@
     <Style x:Key="SettingsOptionTextStyle" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource Brush.F2F2F2}" />
         <Setter Property="FontSize" Value="14" />
-        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
@@ -37,8 +37,9 @@
     </Style>
 
     <Style x:Key="SettingsDescriptionTextStyle" TargetType="TextBlock">
-        <Setter Property="Foreground" Value="{DynamicResource LauncherTextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Description}" />
         <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Normal" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
@@ -78,6 +79,19 @@
         <TextBlock Text="{Binding Title}"
                    Foreground="{DynamicResource Brush.F4F4F4}"
                    FontSize="13"
+                   VerticalAlignment="Center" />
+    </DataTemplate>
+
+    <DataTemplate x:Key="FontOptionTemplate"
+                  DataType="{x:Type settings:SettingsFontOption}">
+        <TextBlock Text="{Binding Title}"
+                   FontFamily="{Binding PreviewFontFamily}"
+                   Foreground="{DynamicResource Brush.F4F4F4}"
+                   FontSize="13"
+                   LineHeight="20"
+                   LineStackingStrategy="BlockLineHeight"
+                   TextTrimming="CharacterEllipsis"
+                   TextWrapping="NoWrap"
                    VerticalAlignment="Center" />
     </DataTemplate>
 

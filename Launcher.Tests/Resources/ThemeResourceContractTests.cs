@@ -4,7 +4,10 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
+using System.Windows;
+using System.Windows.Media;
 using System.Xml.Linq;
+using Launcher.App.Services;
 
 namespace Launcher.Tests.Resources;
 
@@ -39,9 +42,9 @@ public sealed class ThemeResourceContractTests
     }
 
     [Theory]
-    [InlineData("Dark.xaml")]
-    [InlineData("Light.xaml")]
-    public void ThemeDefinesSharedCardSurfaceShadow(string fileName)
+    [InlineData("Dark.xaml", "0.08")]
+    [InlineData("Light.xaml", "0.05")]
+    public void ThemeDefinesSharedCardSurfaceShadow(string fileName, string expectedOpacity)
     {
         var document = Load(fileName);
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
@@ -51,7 +54,7 @@ public sealed class ThemeResourceContractTests
 
         Assert.Equal("17", shadow.Attribute("BlurRadius")?.Value);
         Assert.Equal("270", shadow.Attribute("Direction")?.Value);
-        Assert.Equal("0.08", shadow.Attribute("Opacity")?.Value);
+        Assert.Equal(expectedOpacity, shadow.Attribute("Opacity")?.Value);
         Assert.Equal("0", shadow.Attribute("ShadowDepth")?.Value);
     }
 
@@ -69,6 +72,38 @@ public sealed class ThemeResourceContractTests
         Assert.Contains("Color.SecondaryMenu.Shadow.Medium", keys);
         Assert.Contains("Color.SecondaryMenu.Shadow.Strong", keys);
         Assert.Contains("Brush.SecondaryMenu.Shadow.Interior", keys);
+    }
+
+    [Fact]
+    public void AdaptiveSectionCardSurfaceScalesInLightModeAndClearsOtherwise()
+    {
+        var resources = new ResourceDictionary();
+
+        ThemeResourceLayerManager.ApplyAdaptiveSurfaceResources(resources, EffectiveTheme.Light, false, 0);
+        var lowOpacityBrush = Assert.IsType<SolidColorBrush>(resources[ThemeResourceLayerManager.SectionCardSurfaceBrushResourceKey]);
+        var lowMenuBrush = Assert.IsType<SolidColorBrush>(resources[ThemeResourceLayerManager.SecondaryMenuPanelBrushResourceKey]);
+        Assert.True(lowOpacityBrush.IsFrozen);
+        Assert.True(lowMenuBrush.IsFrozen);
+
+        ThemeResourceLayerManager.ApplyAdaptiveSurfaceResources(resources, EffectiveTheme.Light, false, 100);
+        var highOpacityBrush = Assert.IsType<SolidColorBrush>(resources[ThemeResourceLayerManager.SectionCardSurfaceBrushResourceKey]);
+        var highMenuBrush = Assert.IsType<SolidColorBrush>(resources[ThemeResourceLayerManager.SecondaryMenuPanelBrushResourceKey]);
+        Assert.True(highOpacityBrush.IsFrozen);
+        Assert.True(highMenuBrush.IsFrozen);
+        Assert.True(highOpacityBrush.Color.A > lowOpacityBrush.Color.A);
+        Assert.True(highMenuBrush.Color.A > lowMenuBrush.Color.A);
+
+        ThemeResourceLayerManager.ApplyAdaptiveSurfaceResources(resources, EffectiveTheme.Light, true, 50);
+        Assert.False(resources.Contains(ThemeResourceLayerManager.SectionCardSurfaceBrushResourceKey));
+        Assert.False(resources.Contains(ThemeResourceLayerManager.SecondaryMenuPanelBrushResourceKey));
+
+        ThemeResourceLayerManager.ApplyAdaptiveSurfaceResources(resources, EffectiveTheme.Light, false, 50);
+        Assert.True(resources.Contains(ThemeResourceLayerManager.SectionCardSurfaceBrushResourceKey));
+        Assert.True(resources.Contains(ThemeResourceLayerManager.SecondaryMenuPanelBrushResourceKey));
+
+        ThemeResourceLayerManager.ApplyAdaptiveSurfaceResources(resources, EffectiveTheme.Dark, false, 50);
+        Assert.False(resources.Contains(ThemeResourceLayerManager.SectionCardSurfaceBrushResourceKey));
+        Assert.False(resources.Contains(ThemeResourceLayerManager.SecondaryMenuPanelBrushResourceKey));
     }
 
     private static HashSet<string> LoadKeys(string fileName)

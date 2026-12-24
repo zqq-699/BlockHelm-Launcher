@@ -67,7 +67,8 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
         DownloadTasksPageViewModel? downloadTasksPage = null,
         ILauncherLogLevelController? logLevelController = null,
         LauncherBackgroundViewModel? launcherBackground = null,
-        SettingsPersistenceCoordinator? settingsPersistence = null)
+        SettingsPersistenceCoordinator? settingsPersistence = null,
+        ILauncherFontCatalog? fontCatalog = null)
     {
         var resolvedLogger = logger ?? NullLogger<SettingsPageViewModel>.Instance;
         persistence = settingsPersistence
@@ -105,7 +106,8 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
         Theme = new ThemeSettingsViewModel(
             persistence,
             themeService,
-            launcherBackground);
+            launcherBackground,
+            fontCatalog);
         Feedback = new SettingsFeedbackDialogViewModel(
             statusService,
             floatingMessageService,

@@ -775,7 +775,7 @@
     <value>Java</value>
   </data>
   <data name="Settings_SectionTheme" xml:space="preserve">
-    <value>主題</value>
+    <value>個人化</value>
   </data>
   <data name="Settings_SectionFeedback" xml:space="preserve">
     <value>建議與意見回饋</value>
@@ -980,6 +980,15 @@
   </data>
   <data name="Settings_BackgroundOpacityLabel" xml:space="preserve">
     <value>啟動器背景不透明度</value>
+  </data>
+  <data name="Settings_FontSection" xml:space="preserve">
+    <value>字體</value>
+  </data>
+  <data name="Settings_FontFamilyLabel" xml:space="preserve">
+    <value>介面字體</value>
+  </data>
+  <data name="Settings_FontDefaultTitle" xml:space="preserve">
+    <value>預設</value>
   </data>
   <data name="Settings_ThemeDarkTitle" xml:space="preserve">
     <value>深色</value>

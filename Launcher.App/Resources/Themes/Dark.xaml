@@ -223,6 +223,8 @@
     <SolidColorBrush x:Key="Brush.Text.Primary" Color="{StaticResource Color.F4F4F4}" />
     <SolidColorBrush x:Key="Brush.Text.Strong" Color="{StaticResource Color.F4FFFFFF}" />
     <SolidColorBrush x:Key="Brush.Text.Secondary" Color="{StaticResource Color.AFFFFFFF}" />
+    <SolidColorBrush x:Key="Brush.Text.SectionHeader" Color="{StaticResource Color.A8FFFFFF}" />
+    <SolidColorBrush x:Key="Brush.Text.Description" Color="{StaticResource Color.8FFFFFFF}" />
     <SolidColorBrush x:Key="Brush.Text.Muted" Color="{StaticResource Color.8FFFFFFF}" />
     <SolidColorBrush x:Key="Brush.Text.Subtle" Color="{StaticResource Color.70FFFFFF}" />
     <SolidColorBrush x:Key="Brush.Text.Disabled" Color="{StaticResource Color.8FFFFFFF}" />
@@ -268,13 +270,16 @@
     <SolidColorBrush x:Key="Brush.Surface.SearchBox" Color="{StaticResource Color.Surface.SearchBox}" />
     <SolidColorBrush x:Key="Brush.Surface.Message" Color="{StaticResource Color.EA252A30}" />
     <SolidColorBrush x:Key="Brush.Surface.TransparentHit" Color="{StaticResource Color.01000000}" />
-    <SolidColorBrush x:Key="Brush.Surface.NavigationBorder" Color="{StaticResource Color.284E4E4E}" />
-    <SolidColorBrush x:Key="Brush.Surface.WindowBorder" Color="{StaticResource Color.344E4E4E}" />
+    <Color x:Key="Color.Surface.WindowBorder">#14FFFFFF</Color>
+    <SolidColorBrush x:Key="Brush.Surface.NavigationBorder" Color="{StaticResource Color.Surface.WindowBorder}" />
+    <SolidColorBrush x:Key="Brush.Surface.WindowBorder" Color="{StaticResource Color.Surface.WindowBorder}" />
     <SolidColorBrush x:Key="Brush.Surface.DialogOverlay" Color="{StaticResource Color.99000000}" />
-    <Color x:Key="Color.Page.Background">#181818</Color>
+    <Color x:Key="Color.Page.Background">#151515</Color>
+    <Color x:Key="Color.Window.AcrylicTint">#30000000</Color>
     <sys:Double x:Key="Opacity.Page.Background">0.85</sys:Double>
     <Color x:Key="Color.Card.Surface">#18FFFFFF</Color>
-    <Color x:Key="Color.Card.Border">#16FFFFFF</Color>
+    <Color x:Key="Color.SectionCard.Surface">#0EFFFFFF</Color>
+    <Color x:Key="Color.Card.Border">#12FFFFFF</Color>
     <Color x:Key="Color.Field.ReadOnly.Surface">#18FFFFFF</Color>
     <Color x:Key="Color.Field.ReadOnly.Border">#16FFFFFF</Color>
     <Color x:Key="Color.Input.TextBox.Background">#22FFFFFF</Color>
@@ -294,7 +299,9 @@
     <Color x:Key="Color.List.Item.Selected">#80686868</Color>
     <Color x:Key="Color.List.Item.SelectedBorder">#882196F3</Color>
     <SolidColorBrush x:Key="Brush.Page.Background" Color="{StaticResource Color.Page.Background}" />
+    <SolidColorBrush x:Key="Brush.Window.AcrylicTint" Color="{StaticResource Color.Window.AcrylicTint}" />
     <SolidColorBrush x:Key="Brush.Card.Surface" Color="{StaticResource Color.Card.Surface}" />
+    <SolidColorBrush x:Key="Brush.SectionCard.Surface" Color="{StaticResource Color.SectionCard.Surface}" />
     <SolidColorBrush x:Key="Brush.Card.Border" Color="{StaticResource Color.Card.Border}" />
     <SolidColorBrush x:Key="Brush.Field.ReadOnly.Surface" Color="{StaticResource Color.Field.ReadOnly.Surface}" />
     <SolidColorBrush x:Key="Brush.Field.ReadOnly.Border" Color="{StaticResource Color.Field.ReadOnly.Border}" />
@@ -318,18 +325,18 @@
     <SolidColorBrush x:Key="Brush.List.Item.Hover" Color="{StaticResource Color.List.Item.Hover}" />
     <SolidColorBrush x:Key="Brush.List.Item.Selected" Color="{StaticResource Color.List.Item.Selected}" />
     <SolidColorBrush x:Key="Brush.List.Item.SelectedBorder" Color="{StaticResource Color.List.Item.SelectedBorder}" />
-    <Color x:Key="Color.SecondaryMenu.Panel">#804A4A4A</Color>
+    <Color x:Key="Color.SecondaryMenu.Panel">#73323232</Color>
     <Color x:Key="Color.SecondaryMenu.BackdropTint">#90000000</Color>
     <Color x:Key="Color.SurfaceBackdrop.ContrastOverlay">#18FFFFFF</Color>
     <Color x:Key="Color.LauncherBackground.Image.DimOverlay">#FF000000</Color>
-    <Color x:Key="Color.SecondaryMenu.Border">#24B0B0B0</Color>
-    <Color x:Key="Color.SecondaryMenu.Shadow">#52000000</Color>
+    <Color x:Key="Color.SecondaryMenu.Border">#0CFFFFFF</Color>
+    <Color x:Key="Color.SecondaryMenu.Shadow">#B8000000</Color>
     <Color x:Key="Color.SecondaryMenu.Shadow.Transparent">#00000000</Color>
-    <Color x:Key="Color.SecondaryMenu.Shadow.Faint">#07000000</Color>
+    <Color x:Key="Color.SecondaryMenu.Shadow.Faint">#14000000</Color>
     <Color x:Key="Color.SecondaryMenu.Shadow.Interior">#08000000</Color>
-    <Color x:Key="Color.SecondaryMenu.Shadow.Soft">#16000000</Color>
-    <Color x:Key="Color.SecondaryMenu.Shadow.Medium">#2B000000</Color>
-    <Color x:Key="Color.SecondaryMenu.Shadow.Strong">#42000000</Color>
+    <Color x:Key="Color.SecondaryMenu.Shadow.Soft">#33000000</Color>
+    <Color x:Key="Color.SecondaryMenu.Shadow.Medium">#61000000</Color>
+    <Color x:Key="Color.SecondaryMenu.Shadow.Strong">#94000000</Color>
     <Color x:Key="Color.SecondaryMenu.Header.Start">#D8282828</Color>
     <Color x:Key="Color.SecondaryMenu.Header.Middle">#C2282828</Color>
     <Color x:Key="Color.SecondaryMenu.Header.End">#00282828</Color>
@@ -369,5 +376,12 @@
                       Direction="270"
                       Opacity="0.16"
                       ShadowDepth="0" />
+    <DropShadowEffect x:Key="Effect.SecondaryMenu.Shadow"
+                      x:Shared="False"
+                      BlurRadius="28"
+                      Color="{StaticResource Color.Shadow}"
+                      Direction="270"
+                      Opacity="0.68"
+                      ShadowDepth="4" />
     <Color x:Key="Color.Accent.Primary">#2196F3</Color>
 </ResourceDictionary>

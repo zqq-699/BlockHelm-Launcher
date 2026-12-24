@@ -28,7 +28,7 @@
         <controls:BackdropBlurBorder Style="{StaticResource PrimaryMenuBackdropStyle}"
             IsHitTestVisible="False" />
 
-        <Border BorderBrush="{DynamicResource Brush.284E4E4E}"
+        <Border BorderBrush="{DynamicResource Brush.Surface.NavigationBorder}"
                 BorderThickness="0,0,1,0"
                 Background="Transparent"
                 ClipToBounds="True">

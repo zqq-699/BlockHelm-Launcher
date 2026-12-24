@@ -124,7 +124,7 @@
                           Style="{StaticResource LauncherContentSectionStyle}">
                     <Border Style="{StaticResource SectionFieldSurfaceStyle}">
                         <StackPanel>
-                            <Grid>
+                            <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="220" />
@@ -141,7 +141,9 @@
                                                            Style="{StaticResource LauncherComboBoxStyle}" />
                             </Grid>
 
-                            <Grid Margin="0,16,0,0">
+                            <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                            <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -155,8 +157,10 @@
                                           Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
                             </Grid>
 
-                            <Grid Margin="0,16,0,0"
-                                  IsEnabled="{Binding CanPackDisabledMods}">
+                            <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                            <Grid IsEnabled="{Binding CanPackDisabledMods}"
+                                  Style="{StaticResource SettingsOptionRowBaseStyle}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -179,7 +183,9 @@
                                           Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
                             </Grid>
 
-                            <Grid Margin="0,16,0,0">
+                            <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                            <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -193,7 +199,9 @@
                                           Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
                             </Grid>
 
-                            <Grid Margin="0,16,0,0">
+                            <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                            <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -207,7 +215,9 @@
                                           Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
                             </Grid>
 
-                            <Grid Margin="0,16,0,0">
+                            <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                            <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />

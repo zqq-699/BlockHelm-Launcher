@@ -27,7 +27,7 @@
     <Style x:Key="LauncherContentSectionStyle" TargetType="GroupBox">
         <Setter Property="Padding" Value="0" />
         <Setter Property="Margin" Value="0" />
-        <Setter Property="Foreground" Value="{DynamicResource Brush.A8FFFFFF}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.SectionHeader}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Template">
@@ -684,8 +684,9 @@
     </Style>
 
     <Style x:Key="LauncherSwitchToggleButtonStyle" TargetType="CheckBox">
-        <Setter Property="Width" Value="36" />
-        <Setter Property="Height" Value="18" />
+        <Setter Property="Width" Value="44" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Background" Value="{DynamicResource Brush.6E6E6E}" />
         <Setter Property="BorderThickness" Value="0" />
@@ -699,29 +700,29 @@
                           Background="Transparent">
                         <Border x:Name="Track"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="5.625" />
+                                CornerRadius="6.875" />
                         <Border x:Name="TrackOutline"
                                 Background="Transparent"
                                 BorderBrush="{DynamicResource Brush.1AFFFFFF}"
                                 BorderThickness="1"
-                                CornerRadius="5.625" />
+                                CornerRadius="6.875" />
                         <Border x:Name="ActiveTrack"
                                 Background="{DynamicResource Brush.Accent.Primary}"
-                                CornerRadius="5.625"
+                                CornerRadius="6.875"
                                 Opacity="0" />
                         <Border x:Name="Thumb"
-                                Width="9"
-                                Height="11.25"
-                                Margin="3.375,0"
+                                Width="11"
+                                Height="13.75"
+                                Margin="4.125,0"
                                 HorizontalAlignment="Left"
                                 VerticalAlignment="Center"
                                 Background="{DynamicResource Brush.FFFFFF}"
-                                CornerRadius="3.375">
+                                CornerRadius="4.125">
                             <Border.RenderTransform>
                                 <TranslateTransform x:Name="ThumbTranslateTransform" X="0" />
                             </Border.RenderTransform>
                             <Border.Effect>
-                                <DropShadowEffect BlurRadius="11.25"
+                                <DropShadowEffect BlurRadius="13.75"
                                                   Color="{DynamicResource Color.20000000}"
                                                   Opacity="0.2"
                                                   ShadowDepth="0" />
@@ -736,7 +737,7 @@
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="Thumb"
                                                          Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
-                                                         To="20.25"
+                                                         To="24.75"
                                                          Duration="0:0:0.14">
                                             <DoubleAnimation.EasingFunction>
                                                 <CubicEase EasingMode="EaseOut" />

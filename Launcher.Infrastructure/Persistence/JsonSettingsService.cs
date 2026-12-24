@@ -405,6 +405,16 @@ public sealed partial class JsonSettingsService : ISettingsService
         }
 
         settings.AccentColor = normalizedAccentColor;
+        var normalizedFontFamily = LauncherFontFamilies.Normalize(settings.LauncherFontFamily);
+        if (!string.IsNullOrWhiteSpace(settings.LauncherFontFamily)
+            && !string.Equals(settings.LauncherFontFamily.Trim(), normalizedFontFamily, StringComparison.Ordinal))
+        {
+            logger.LogWarning(
+                "Invalid launcher font family preference encountered in settings. FallingBackToDefault={FallbackFontFamily}",
+                LauncherFontFamilies.FallbackFontFamilyName);
+        }
+
+        settings.LauncherFontFamily = normalizedFontFamily;
         var backgroundEffect = LauncherBackgroundEffects.Normalize(settings.LauncherBackgroundEffect);
         if (!string.IsNullOrWhiteSpace(settings.LauncherBackgroundEffect)
             && !string.Equals(settings.LauncherBackgroundEffect, backgroundEffect, StringComparison.OrdinalIgnoreCase))

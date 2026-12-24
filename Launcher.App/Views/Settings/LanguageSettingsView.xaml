@@ -70,7 +70,7 @@
                   Header="{x:Static res:Strings.Settings_GameLanguageSection}"
                   Style="{StaticResource LauncherContentSectionStyle}">
             <Border Style="{StaticResource SectionFieldSurfaceStyle}">
-                <Grid>
+                <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />

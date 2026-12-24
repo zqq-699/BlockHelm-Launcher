@@ -27,14 +27,14 @@
              x:Name="Root"
              Focusable="False">
     <UserControl.Resources>
-        <Style x:Key="SettingsOptionRowStyle" TargetType="Grid">
-            <Setter Property="Margin" Value="0,0,0,14" />
-        </Style>
+        <Style x:Key="SettingsOptionRowStyle"
+               TargetType="Grid"
+               BasedOn="{StaticResource SettingsOptionRowBaseStyle}" />
 
         <Style x:Key="SettingsOptionTextStyle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource Brush.F2F2F2}" />
             <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="FontWeight" Value="Medium" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
 
@@ -82,7 +82,6 @@
             <TextBlock Text="{Binding Title}"
                        Foreground="{DynamicResource Brush.F4F4F4}"
                        FontSize="13"
-                       FontWeight="Normal"
                        VerticalAlignment="Center" />
         </DataTemplate>
 
@@ -90,7 +89,6 @@
             <TextBlock Text="{Binding Title}"
                        Foreground="{DynamicResource Brush.F4F4F4}"
                        FontSize="13"
-                       FontWeight="Normal"
                        VerticalAlignment="Center" />
         </DataTemplate>
 
@@ -98,7 +96,6 @@
             <TextBlock Text="{Binding Title}"
                        Foreground="{DynamicResource Brush.F4F4F4}"
                        FontSize="13"
-                       FontWeight="Normal"
                        VerticalAlignment="Center" />
         </DataTemplate>
 
@@ -169,6 +166,8 @@
                                   Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
                     </Grid>
 
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
                     <Grid Style="{StaticResource SettingsOptionRowStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -184,6 +183,8 @@
                                   Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
                     </Grid>
 
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
                     <Grid Style="{StaticResource SettingsOptionRowStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -198,6 +199,8 @@
                                   IsEnabled="{Binding AreLaunchSettingsOverridesEnabled, ElementName=Root}"
                                   Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
                     </Grid>
+
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
 
                     <Grid Style="{StaticResource SettingsOptionRowStyle}">
                         <Grid.ColumnDefinitions>
@@ -217,7 +220,10 @@
                                                    Style="{StaticResource LauncherComboBoxStyle}" />
                     </Grid>
 
-                    <Grid Margin="0">
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                    <Grid Margin="0"
+                          Style="{StaticResource SettingsOptionRowBaseStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="220" />
@@ -263,42 +269,46 @@
                                                    Style="{StaticResource LauncherComboBoxStyle}" />
                     </Grid>
 
-                    <Grid Margin="0,0,0,14"
-                          animation:AnimatedCollapse.IsExpanded="{Binding IsMemorySliderVisible, ElementName=Root}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="220" />
-                        </Grid.ColumnDefinitions>
-
-                        <TextBlock Text="{x:Static res:Strings.Settings_MaxMemoryLabel}"
-                                   Style="{StaticResource SettingsOptionTextStyle}" />
-
-                        <Grid Grid.Column="1"
-                              Width="220"
-                              HorizontalAlignment="Left">
+                    <StackPanel animation:AnimatedCollapse.IsExpanded="{Binding IsMemorySliderVisible, ElementName=Root}">
+                        <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+                        <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="68" />
+                                <ColumnDefinition Width="220" />
                             </Grid.ColumnDefinitions>
 
-                            <Slider Grid.Column="0"
-                                    Minimum="{Binding MemoryMinimumMb, ElementName=Root}"
-                                    Maximum="{Binding MemoryMaximumMb, ElementName=Root}"
-                                    Value="{Binding MemoryMb, ElementName=Root, Mode=TwoWay}"
-                                    IsEnabled="{Binding IsMemorySliderEnabled, ElementName=Root}"
-                                    Style="{StaticResource LauncherSliderStyle}" />
+                            <TextBlock Text="{x:Static res:Strings.Settings_MaxMemoryLabel}"
+                                       Style="{StaticResource SettingsOptionTextStyle}" />
 
-                            <TextBlock Grid.Column="1"
-                                       Margin="10,0,0,0"
-                                       HorizontalAlignment="Right"
-                                       Text="{Binding MemoryValueText, ElementName=Root}"
-                                       Foreground="{DynamicResource Brush.CFFFFFFF}"
-                                       FontSize="13"
-                                       VerticalAlignment="Center"
-                                       TextAlignment="Right"
-                                       TextWrapping="NoWrap" />
+                            <Grid Grid.Column="1"
+                                  Width="220"
+                                  HorizontalAlignment="Left">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="68" />
+                                </Grid.ColumnDefinitions>
+
+                                <Slider Grid.Column="0"
+                                        Minimum="{Binding MemoryMinimumMb, ElementName=Root}"
+                                        Maximum="{Binding MemoryMaximumMb, ElementName=Root}"
+                                        Value="{Binding MemoryMb, ElementName=Root, Mode=TwoWay}"
+                                        IsEnabled="{Binding IsMemorySliderEnabled, ElementName=Root}"
+                                        Style="{StaticResource LauncherSliderStyle}" />
+
+                                <TextBlock Grid.Column="1"
+                                           Margin="10,0,0,0"
+                                           HorizontalAlignment="Right"
+                                           Text="{Binding MemoryValueText, ElementName=Root}"
+                                           Foreground="{DynamicResource Brush.CFFFFFFF}"
+                                           FontSize="13"
+                                           VerticalAlignment="Center"
+                                           TextAlignment="Right"
+                                           TextWrapping="NoWrap" />
+                            </Grid>
                         </Grid>
-                    </Grid>
+                    </StackPanel>
+
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
 
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -397,7 +407,9 @@
                         <TextBox Style="{StaticResource AdvancedLaunchGlobalTextBoxStyle}" />
                     </Grid>
 
-                    <Grid Margin="0,14,0,0">
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                    <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -412,9 +424,11 @@
                                   Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
                     </Grid>
 
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
                     <TextBlock Text="{x:Static res:Strings.GameSettings_PostExitCommandOption}"
                                Style="{StaticResource SettingsOptionTextStyle}"
-                               Margin="0,16,0,8" />
+                               Margin="0,0,0,8" />
                     <Grid>
                         <TextBox Text="{Binding LaunchPostExitCommand, ElementName=Root, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  IsEnabled="{Binding AreLaunchSettingsOverridesEnabled, ElementName=Root}"
@@ -422,9 +436,11 @@
                         <TextBox Style="{StaticResource AdvancedLaunchGlobalTextBoxStyle}" />
                     </Grid>
 
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
                     <TextBlock Text="{x:Static res:Strings.GameSettings_CustomJvmArgumentsOption}"
                                Style="{StaticResource SettingsOptionTextStyle}"
-                               Margin="0,16,0,8" />
+                               Margin="0,0,0,8" />
                     <Grid>
                         <TextBox Text="{Binding LaunchJvmArguments, ElementName=Root, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  IsEnabled="{Binding AreLaunchSettingsOverridesEnabled, ElementName=Root}"
@@ -432,9 +448,11 @@
                         <TextBox Style="{StaticResource AdvancedLaunchGlobalTextBoxStyle}" />
                     </Grid>
 
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
                     <TextBlock Text="{x:Static res:Strings.GameSettings_CustomGameArgumentsOption}"
                                Style="{StaticResource SettingsOptionTextStyle}"
-                               Margin="0,16,0,8" />
+                               Margin="0,0,0,8" />
                     <Grid>
                         <TextBox Text="{Binding LaunchGameArguments, ElementName=Root, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  IsEnabled="{Binding AreLaunchSettingsOverridesEnabled, ElementName=Root}"

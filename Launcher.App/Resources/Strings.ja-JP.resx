@@ -775,7 +775,7 @@
     <value>Java</value>
   </data>
   <data name="Settings_SectionTheme" xml:space="preserve">
-    <value>テーマ</value>
+    <value>個人用設定</value>
   </data>
   <data name="Settings_SectionFeedback" xml:space="preserve">
     <value>提案とフィードバック</value>
@@ -980,6 +980,15 @@
   </data>
   <data name="Settings_BackgroundOpacityLabel" xml:space="preserve">
     <value>ランチャー背景の不透明度</value>
+  </data>
+  <data name="Settings_FontSection" xml:space="preserve">
+    <value>フォント</value>
+  </data>
+  <data name="Settings_FontFamilyLabel" xml:space="preserve">
+    <value>インターフェースフォント</value>
+  </data>
+  <data name="Settings_FontDefaultTitle" xml:space="preserve">
+    <value>デフォルト</value>
   </data>
   <data name="Settings_ThemeDarkTitle" xml:space="preserve">
     <value>ダーク</value>

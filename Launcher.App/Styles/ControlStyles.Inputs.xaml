@@ -209,6 +209,7 @@
         <Setter Property="MinHeight" Value="38" />
         <Setter Property="Padding" Value="10,6" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.F4F4F4}" />
+        <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Template">
             <Setter.Value>
@@ -313,6 +314,7 @@
         <Setter Property="MinHeight" Value="38" />
         <Setter Property="Padding" Value="10,6" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.F4F4F4}" />
+        <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Template">
             <Setter.Value>
@@ -429,6 +431,7 @@
         <Setter Property="MinWidth" Value="160" />
         <Setter Property="Padding" Value="12,0,34,0" />
         <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.F4F4F4}" />
         <Setter Property="Background" Value="{DynamicResource Brush.Card.Surface}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Input.TextBox.Border}" />
@@ -506,6 +509,7 @@
                                         CornerRadius="9" />
                                 <ListBox x:Name="PART_DropDownList"
                                          Margin="5"
+                                         FontWeight="{TemplateBinding FontWeight}"
                                          Style="{StaticResource LauncherComboBoxDropDownListStyle}"
                                          ItemsSource="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Items}"
                                          ItemTemplate="{TemplateBinding ItemTemplate}"
@@ -950,7 +954,7 @@
     </Style>
 
     <Style x:Key="LauncherSliderStyle" TargetType="Slider">
-        <Setter Property="Height" Value="28" />
+        <Setter Property="Height" Value="{StaticResource LauncherCompactControlHeight}" />
         <Setter Property="Minimum" Value="0" />
         <Setter Property="Maximum" Value="100" />
         <Setter Property="IsMoveToPointEnabled" Value="True" />

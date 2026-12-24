@@ -36,7 +36,8 @@ public sealed partial class ThemeSettingsViewModel : SettingsSectionViewModelBas
     internal ThemeSettingsViewModel(
         SettingsPersistenceCoordinator persistence,
         IThemeService themeService,
-        LauncherBackgroundViewModel? launcherBackground)
+        LauncherBackgroundViewModel? launcherBackground,
+        ILauncherFontCatalog? fontCatalog = null)
         : base(persistence)
     {
         this.themeService = themeService;
@@ -64,19 +65,23 @@ public sealed partial class ThemeSettingsViewModel : SettingsSectionViewModelBas
             new(LauncherBackgroundEffects.Acrylic, Strings.Settings_BackgroundEffectAcrylicTitle),
             new(LauncherBackgroundEffects.Image, Strings.Settings_BackgroundEffectImageTitle)
         ];
+        FontOptions = BuildFontOptions(fontCatalog);
         selectedThemeOption = ThemeOptions[0];
         selectedAccentColorOption = AccentColorOptions[0];
         selectedBackgroundEffectOption = BackgroundEffectOptions[1];
+        selectedFontOption = FontOptions[0];
     }
 
     public ObservableCollection<SettingsThemeOption> ThemeOptions { get; }
     public ObservableCollection<SettingsAccentColorOption> AccentColorOptions { get; }
     public ObservableCollection<SettingsBackgroundEffectOption> BackgroundEffectOptions { get; }
+    public ObservableCollection<SettingsFontOption> FontOptions { get; }
 
     [ObservableProperty] private SettingsThemeOption? selectedThemeOption;
     [ObservableProperty] private SettingsAccentColorOption? selectedAccentColorOption;
     [ObservableProperty] private string customAccentColorText = string.Empty;
     [ObservableProperty] private SettingsBackgroundEffectOption? selectedBackgroundEffectOption;
+    [ObservableProperty] private SettingsFontOption? selectedFontOption;
     [ObservableProperty] private bool followSystemTheme = true;
     [ObservableProperty] private int launcherBackgroundOpacityPercent = LauncherDefaults.DefaultLauncherBackgroundOpacityPercent;
     [ObservableProperty] private bool enableImageBackgroundControlBlur = LauncherDefaults.DefaultEnableImageBackgroundControlBlur;
@@ -105,6 +110,9 @@ public sealed partial class ThemeSettingsViewModel : SettingsSectionViewModelBas
                 string.Equals(option.Id, backgroundEffect, StringComparison.Ordinal));
             LauncherBackgroundOpacityPercent = Math.Clamp(settings.LauncherBackgroundOpacityPercent, 0, 100);
             EnableImageBackgroundControlBlur = settings.EnableImageBackgroundControlBlur;
+            var fontFamily = LauncherFontFamilies.Normalize(settings.LauncherFontFamily);
+            SelectedFontOption = FontOptions.FirstOrDefault(option =>
+                string.Equals(option.Id, fontFamily, StringComparison.OrdinalIgnoreCase)) ?? FontOptions[0];
         });
         ApplyCustomAccentColorCommand.NotifyCanExecuteChanged();
     }
@@ -237,6 +245,47 @@ public sealed partial class ThemeSettingsViewModel : SettingsSectionViewModelBas
         {
             settings.LauncherBackgroundEffect = newValue.Id;
         });
+    }
+
+    partial void OnSelectedFontOptionChanged(
+        SettingsFontOption? oldValue,
+        SettingsFontOption? newValue)
+    {
+        if (newValue is null)
+        {
+            LoadState(() => SelectedFontOption = oldValue ?? FontOptions[0]);
+            return;
+        }
+
+        if (!CanPersist)
+            return;
+
+        var fontFamily = LauncherFontFamilies.Normalize(newValue.Id);
+        themeService.ApplyFontFamily(fontFamily);
+        Persist(settings => settings.LauncherFontFamily = fontFamily);
+    }
+
+    private static ObservableCollection<SettingsFontOption> BuildFontOptions(ILauncherFontCatalog? fontCatalog)
+    {
+        var options = new ObservableCollection<SettingsFontOption>
+        {
+            new(LauncherFontFamilies.Default, Strings.Settings_FontDefaultTitle)
+        };
+
+        if (fontCatalog is null)
+            return options;
+
+        foreach (var font in fontCatalog.GetAvailableFonts())
+        {
+            var id = LauncherFontFamilies.Normalize(font.Id);
+            if (string.IsNullOrEmpty(id))
+                continue;
+
+            var title = string.IsNullOrWhiteSpace(font.DisplayName) ? id : font.DisplayName.Trim();
+            options.Add(new SettingsFontOption(id, title));
+        }
+
+        return options;
     }
 
     private void ApplyPreferenceAndPersist()

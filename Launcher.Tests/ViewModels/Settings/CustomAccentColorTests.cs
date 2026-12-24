@@ -135,5 +135,6 @@ public sealed class CustomAccentColorTests
         public void ApplyPreference(string? theme, bool followSystem, int backgroundOpacityPercent) { }
         public void ApplyBackgroundOpacity(int opacityPercent) { }
         public void ApplyBackgroundEffect(string? backgroundEffect, bool enableImageControlBlur) { }
+        public void ApplyFontFamily(string? fontFamily) { }
     }
 }

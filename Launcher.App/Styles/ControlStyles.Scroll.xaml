@@ -29,14 +29,7 @@
         <Setter Property="Width" Value="224" />
         <Setter Property="Margin" Value="24,24,0,24" />
         <Setter Property="HorizontalAlignment" Value="Left" />
-        <Setter Property="Effect">
-            <Setter.Value>
-                <DropShadowEffect BlurRadius="34"
-                                  Color="{DynamicResource Color.SecondaryMenu.Shadow}"
-                                  Opacity="0.1"
-                                  ShadowDepth="0" />
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Effect" Value="{DynamicResource Effect.SecondaryMenu.Shadow}" />
     </Style>
 
     <Style x:Key="SecondaryMenuPanelStyle" TargetType="Border">
@@ -99,7 +92,7 @@
                             <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.84FFFFFF}" />
                         </Trigger>
                         <Trigger Property="IsDragging" Value="True">
-                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.A8FFFFFF}" />
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.Scroll.ThumbPressed}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

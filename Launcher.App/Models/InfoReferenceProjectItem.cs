@@ -13,4 +13,8 @@ public sealed record InfoReferenceProjectItem(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("copyrightNotice")] string CopyrightNotice,
     [property: JsonPropertyName("projectUrl")] string ProjectUrl,
-    [property: JsonPropertyName("licenseText")] string LicenseText);
+    [property: JsonPropertyName("licenseText")] string LicenseText)
+{
+    [JsonIgnore]
+    public bool IsFirst { get; init; }
+}

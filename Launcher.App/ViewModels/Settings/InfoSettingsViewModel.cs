@@ -70,7 +70,10 @@ public sealed partial class InfoSettingsViewModel : SettingsSectionViewModelBase
         this.applicationExitService = applicationExitService;
         this.logger = logger ?? NullLogger<InfoSettingsViewModel>.Instance;
         LauncherVersionText = ResolveLauncherVersion();
-        ReferenceProjects = referenceProjectCatalog.GetProjects();
+        ReferenceProjects = referenceProjectCatalog
+            .GetProjects()
+            .Select((project, index) => project with { IsFirst = index == 0 })
+            .ToArray();
         UpdateChannelOptions =
         [
             new(LauncherUpdateChannel.Release, Strings.Settings_UpdateChannelReleaseTitle),

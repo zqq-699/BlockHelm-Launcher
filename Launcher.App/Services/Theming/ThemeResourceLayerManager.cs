@@ -5,6 +5,7 @@
  */
 
 using System.Windows;
+using System.Windows.Media;
 using Launcher.Domain.Models;
 
 namespace Launcher.App.Services;
@@ -12,6 +13,14 @@ namespace Launcher.App.Services;
 internal sealed class ThemeResourceLayerManager
 {
     internal const string PageBackgroundOpacityResourceKey = "Opacity.Page.Background";
+    internal const string LauncherFontFamilyResourceKey = "LauncherFontFamily";
+    internal const string SectionCardSurfaceBrushResourceKey = "Brush.SectionCard.Surface";
+    internal const string SecondaryMenuPanelBrushResourceKey = "Brush.SecondaryMenu.Panel";
+
+    private const byte LightSectionCardSurfaceMinAlpha = 0x66;
+    private const byte LightSectionCardSurfaceMaxAlpha = 0xEB;
+    private const byte LightSecondaryMenuPanelMinAlpha = 0x80;
+    private const byte LightSecondaryMenuPanelMaxAlpha = 0xEB;
 
     private const string DarkThemeSource =
         "pack://application:,,,/BlockHelm_Launcher_x64;component/Resources/Themes/Dark.xaml";
@@ -99,6 +108,67 @@ internal sealed class ThemeResourceLayerManager
     {
         ArgumentNullException.ThrowIfNull(applicationResources);
         applicationResources[PageBackgroundOpacityResourceKey] = Math.Clamp(opacityPercent, 0, 100) / 100d;
+    }
+
+    public static void ApplyAdaptiveSurfaceResources(
+        ResourceDictionary applicationResources,
+        EffectiveTheme theme,
+        bool imageBackgroundEnabled,
+        int pageBackgroundOpacityPercent)
+    {
+        ArgumentNullException.ThrowIfNull(applicationResources);
+
+        if (theme is not EffectiveTheme.Light || imageBackgroundEnabled)
+        {
+            applicationResources.Remove(SectionCardSurfaceBrushResourceKey);
+            applicationResources.Remove(SecondaryMenuPanelBrushResourceKey);
+            return;
+        }
+
+        var clampedOpacity = Math.Clamp(pageBackgroundOpacityPercent, 0, 100);
+        ApplyAdaptiveWhiteBrush(
+            applicationResources,
+            SectionCardSurfaceBrushResourceKey,
+            LightSectionCardSurfaceMinAlpha,
+            LightSectionCardSurfaceMaxAlpha,
+            clampedOpacity);
+        ApplyAdaptiveWhiteBrush(
+            applicationResources,
+            SecondaryMenuPanelBrushResourceKey,
+            LightSecondaryMenuPanelMinAlpha,
+            LightSecondaryMenuPanelMaxAlpha,
+            clampedOpacity);
+    }
+
+    private static void ApplyAdaptiveWhiteBrush(
+        ResourceDictionary applicationResources,
+        string resourceKey,
+        byte minAlpha,
+        byte maxAlpha,
+        int clampedOpacityPercent)
+    {
+        var alpha = (byte)Math.Round(
+            minAlpha + ((maxAlpha - minAlpha) * (clampedOpacityPercent / 100d)));
+        var color = Color.FromArgb(alpha, 0xFF, 0xFF, 0xFF);
+        if (applicationResources.Contains(resourceKey)
+            && applicationResources[resourceKey] is SolidColorBrush existing
+            && existing.Color == color)
+        {
+            return;
+        }
+
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        applicationResources[resourceKey] = brush;
+    }
+
+    public static void ApplyFontFamily(
+        ResourceDictionary applicationResources,
+        string? fontFamily)
+    {
+        ArgumentNullException.ThrowIfNull(applicationResources);
+        var resolvedSource = LauncherFontFamilies.ResolveEffectiveFontFamilySource(fontFamily);
+        applicationResources[LauncherFontFamilyResourceKey] = new FontFamily(resolvedSource);
     }
 
     internal static string GetThemeSource(EffectiveTheme theme) =>

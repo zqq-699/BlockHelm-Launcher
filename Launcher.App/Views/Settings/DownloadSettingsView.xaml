@@ -55,7 +55,9 @@
                                                    Style="{StaticResource LauncherComboBoxStyle}" />
                     </Grid>
 
-                    <Grid Margin="0,18,0,0">
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                    <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="220" />
@@ -93,7 +95,9 @@
                         </Grid>
                     </Grid>
 
-                    <Grid Margin="0,18,0,0">
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                    <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="220" />

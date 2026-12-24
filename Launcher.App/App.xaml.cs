@@ -148,6 +148,7 @@ public partial class App : System.Windows.Application
                 serviceProvider.GetRequiredService<ILogger<SettingsPersistenceCoordinator>>()));
             services.AddSingleton(_ => new UiThreadStallMonitor(Dispatcher));
             services.AddSingleton<IThemeService, ThemeService>();
+            services.AddSingleton<ILauncherFontCatalog, SystemLauncherFontCatalog>();
             services.AddSingleton<IHomePageViewModelFactory, HomePageViewModelFactory>();
             services.AddSingleton<LauncherSessionCoordinator>();
             services.AddSingleton<LauncherStateSyncService>();
@@ -238,6 +239,7 @@ public partial class App : System.Windows.Application
             themeService.ApplyBackgroundEffect(
                 mainViewModel.Settings.LauncherBackgroundEffect,
                 mainViewModel.Settings.EnableImageBackgroundControlBlur);
+            themeService.ApplyFontFamily(mainViewModel.Settings.LauncherFontFamily);
             var windowRequestedAt = Stopwatch.GetTimestamp();
             var mainWindow = serviceProvider.GetRequiredService<MainWindow>();
             var windowResolvedAt = Stopwatch.GetTimestamp();

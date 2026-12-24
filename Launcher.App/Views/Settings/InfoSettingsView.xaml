@@ -45,32 +45,45 @@
              VirtualizingPanel.IsVirtualizingWhenGrouping="True">
         <ListBox.ItemTemplate>
             <DataTemplate>
-                <Grid Margin="0,0,0,18"
-                      HorizontalAlignment="Stretch">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <Border>
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource SettingsOptionDividerStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsFirst}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                    </Border>
 
-                    <StackPanel>
-                        <TextBlock Text="{Binding Name}"
-                                   Style="{StaticResource SettingsOptionTextStyle}" />
-                        <TextBlock Margin="0,4,0,0"
-                                   Text="{Binding CopyrightNotice}"
-                                   Style="{StaticResource SettingsDescriptionTextStyle}" />
-                        <TextBlock Margin="0,2,0,0"
-                                   Text="{Binding LicenseText}"
-                                   Style="{StaticResource SettingsDescriptionTextStyle}" />
-                    </StackPanel>
+                    <Grid HorizontalAlignment="Stretch">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-                    <Button Grid.Column="1"
-                            Margin="20,0,0,0"
-                            VerticalAlignment="Center"
-                            Content="{x:Static res:Strings.Settings_ViewLegalDocumentButton}"
-                            Command="{Binding DataContext.OpenReferenceProjectCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
-                            CommandParameter="{Binding}"
-                            Style="{StaticResource LauncherDialogButtonStyle}" />
-                </Grid>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Name}"
+                                       Style="{StaticResource SettingsOptionTextStyle}" />
+                            <TextBlock Margin="0,2,0,0"
+                                       Text="{Binding CopyrightNotice}"
+                                       Style="{StaticResource SettingsDescriptionTextStyle}" />
+                            <TextBlock Margin="0,2,0,0"
+                                       Text="{Binding LicenseText}"
+                                       Style="{StaticResource SettingsDescriptionTextStyle}" />
+                        </StackPanel>
+
+                        <Button Grid.Column="1"
+                                Margin="20,0,0,0"
+                                VerticalAlignment="Center"
+                                Content="{x:Static res:Strings.Settings_ViewLegalDocumentButton}"
+                                Command="{Binding DataContext.OpenReferenceProjectCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource LauncherDialogButtonStyle}" />
+                    </Grid>
+                </StackPanel>
             </DataTemplate>
         </ListBox.ItemTemplate>
         <ListBox.ItemsPanel>
@@ -157,7 +170,7 @@
                                                   Style="{StaticResource LauncherContentSectionStyle}">
                                             <Border Style="{StaticResource SectionFieldSurfaceStyle}">
                                                 <StackPanel>
-                                                    <Grid Margin="0,0,0,20">
+                                                    <Grid>
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="*" />
                                                             <ColumnDefinition Width="Auto" />
@@ -166,7 +179,7 @@
                                                         <StackPanel VerticalAlignment="Center">
                                                             <TextBlock Text="{x:Static res:Strings.Settings_CopyrightNotice}"
                                                                        Style="{StaticResource SettingsOptionTextStyle}" />
-                                                            <TextBlock Margin="0,4,16,0"
+                                                            <TextBlock Margin="0,2,16,0"
                                                                        Text="{x:Static res:Strings.Settings_CopyrightNoticeDescription}"
                                                                        Style="{StaticResource SettingsDescriptionTextStyle}" />
                                                         </StackPanel>
@@ -178,7 +191,9 @@
                                                                 Style="{StaticResource LauncherDialogButtonStyle}" />
                                                     </Grid>
 
-                                                    <Grid Margin="0,0,0,20">
+                                                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                                                    <Grid>
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="*" />
                                                             <ColumnDefinition Width="Auto" />
@@ -187,7 +202,7 @@
                                                         <StackPanel VerticalAlignment="Center">
                                                             <TextBlock Text="{x:Static res:Strings.Settings_OpenSourceLicense}"
                                                                        Style="{StaticResource SettingsOptionTextStyle}" />
-                                                            <TextBlock Margin="0,4,16,0"
+                                                            <TextBlock Margin="0,2,16,0"
                                                                        Text="{x:Static res:Strings.Settings_OpenSourceLicenseDescription}"
                                                                        Style="{StaticResource SettingsDescriptionTextStyle}" />
                                                         </StackPanel>
@@ -199,6 +214,8 @@
                                                                 Style="{StaticResource LauncherDialogButtonStyle}" />
                                                     </Grid>
 
+                                                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
                                                     <Grid>
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="*" />
@@ -208,7 +225,7 @@
                                                         <StackPanel VerticalAlignment="Center">
                                                             <TextBlock Text="{x:Static res:Strings.Settings_UserAgreement}"
                                                                        Style="{StaticResource SettingsOptionTextStyle}" />
-                                                            <TextBlock Margin="0,4,16,0"
+                                                            <TextBlock Margin="0,2,16,0"
                                                                        Text="{x:Static res:Strings.Settings_UserAgreementDescription}"
                                                                        Style="{StaticResource SettingsDescriptionTextStyle}" />
                                                         </StackPanel>
