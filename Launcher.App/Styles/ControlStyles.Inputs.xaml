@@ -259,7 +259,7 @@
                             <ContentPresenter Margin="{Binding Padding, RelativeSource={RelativeSource AncestorType=ComboBox}}"
                                               HorizontalAlignment="Stretch"
                                               VerticalAlignment="Center" />
-                            <TextBlock Margin="0,0,12,0"
+                            <TextBlock x:Name="ToggleChevron" Margin="0,0,12,0"
                                        HorizontalAlignment="Right"
                                        VerticalAlignment="Center"
                                        FontFamily="{DynamicResource LauncherIconFontFamily}"
@@ -297,9 +297,6 @@
                                 </Storyboard>
                             </BeginStoryboard>
                         </EventTrigger>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Brush.Input.ComboBox.BorderExpanded}" />
-                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.165A5A5A}" />
                             <Setter Property="Opacity" Value="0.58" />
@@ -311,26 +308,40 @@
     </Style>
 
     <Style x:Key="LauncherComboBoxDropDownItemStyle" TargetType="ListBoxItem">
-        <Setter Property="MinHeight" Value="38" />
-        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="Padding" Value="8,0" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.F4F4F4}" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
-                    <Border x:Name="Root"
-                            Padding="{TemplateBinding Padding}"
-                            Background="Transparent"
-                            CornerRadius="7">
-                        <ContentPresenter />
-                    </Border>
+                    <Grid>
+                        <Border x:Name="HoverBackground"
+                                Background="{DynamicResource Brush.List.Item.Hover}"
+                                CornerRadius="6"
+                                Opacity="0" />
+                        <Border x:Name="SelectedBackground"
+                                Background="{DynamicResource Brush.List.Item.Selected}"
+                                CornerRadius="6"
+                                Opacity="0" />
+                        <Border Padding="{TemplateBinding Padding}"
+                                Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.List.Item.Hover}" />
+                            <Setter TargetName="HoverBackground"
+                                    Property="Opacity"
+                                    Value="{Binding Path=(controls:AnimatedComboBox.ItemSelectionOpacity), RelativeSource={RelativeSource TemplatedParent}}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.List.Item.Selected}" />
+                            <Setter TargetName="SelectedBackground"
+                                    Property="Opacity"
+                                    Value="{Binding Path=(controls:AnimatedComboBox.ItemSelectionOpacity), RelativeSource={RelativeSource TemplatedParent}}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45" />
@@ -363,10 +374,14 @@
         <Setter Property="Opacity" Value="0" />
         <Setter Property="IsHitTestVisible" Value="False" />
         <Style.Triggers>
-            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Value="True">
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Value="True" />
+                    <Condition Binding="{Binding Path=(controls:AnimatedComboBox.IsDropDownScrollBarAllowed), RelativeSource={RelativeSource Self}}" Value="True" />
+                </MultiDataTrigger.Conditions>
                 <Setter Property="Opacity" Value="1" />
                 <Setter Property="IsHitTestVisible" Value="True" />
-            </DataTrigger>
+            </MultiDataTrigger>
         </Style.Triggers>
     </Style>
 
@@ -426,6 +441,90 @@
         </Setter>
     </Style>
 
+    <LinearGradientBrush x:Key="ComboBoxPopupShadowTopBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0.00" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.30" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="0.56" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.78" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.92" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="1.00" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="ComboBoxPopupShadowBottomBrush" StartPoint="0,1" EndPoint="0,0">
+        <GradientStop Offset="0.00" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.30" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="0.56" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.78" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.92" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="1.00" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="ComboBoxPopupShadowLeftBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0.00" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.30" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="0.56" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.78" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.92" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="1.00" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="ComboBoxPopupShadowRightBrush" StartPoint="1,0" EndPoint="0,0">
+        <GradientStop Offset="0.00" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.30" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="0.56" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.78" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.92" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="1.00" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
+    </LinearGradientBrush>
+
+    <RadialGradientBrush x:Key="ComboBoxPopupShadowCornerTopLeftBrush"
+                         Center="1,1" GradientOrigin="1,1" RadiusX="1" RadiusY="1">
+        <GradientStop Offset="0.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2221" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2222" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
+        <GradientStop Offset="0.2844" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="0.3933" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.5644" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.7667" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="1.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+    </RadialGradientBrush>
+
+    <RadialGradientBrush x:Key="ComboBoxPopupShadowCornerTopRightBrush"
+                         Center="0,1" GradientOrigin="0,1" RadiusX="1" RadiusY="1">
+        <GradientStop Offset="0.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2221" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2222" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
+        <GradientStop Offset="0.2844" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="0.3933" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.5644" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.7667" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="1.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+    </RadialGradientBrush>
+
+    <RadialGradientBrush x:Key="ComboBoxPopupShadowCornerBottomLeftBrush"
+                         Center="1,0" GradientOrigin="1,0" RadiusX="1" RadiusY="1">
+        <GradientStop Offset="0.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2221" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2222" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
+        <GradientStop Offset="0.2844" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="0.3933" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.5644" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.7667" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="1.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+    </RadialGradientBrush>
+
+    <RadialGradientBrush x:Key="ComboBoxPopupShadowCornerBottomRightBrush"
+                         Center="0,0" GradientOrigin="0,0" RadiusX="1" RadiusY="1">
+        <GradientStop Offset="0.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2221" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2222" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
+        <GradientStop Offset="0.2844" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="0.3933" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.5644" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.7667" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="1.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
+    </RadialGradientBrush>
+
     <Style x:Key="LauncherComboBoxStyle" TargetType="controls:AnimatedComboBox">
         <Setter Property="Height" Value="{StaticResource LauncherCompactControlHeight}" />
         <Setter Property="MinWidth" Value="160" />
@@ -438,7 +537,7 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="behaviors:BackdropBlurHost.LightweightShadowEffect"
                 Value="{DynamicResource Effect.Card.Surface}" />
-        <Setter Property="MaxDropDownHeight" Value="260" />
+        <Setter Property="MaxDropDownHeight" Value="418" />
         <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
         <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
         <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
@@ -480,49 +579,169 @@
                                Focusable="False"
                                IsOpen="{TemplateBinding IsPopupOpen}"
                                PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
-                               Placement="Bottom"
+                               Placement="Relative"
                                HorizontalOffset="0"
-                               VerticalOffset="-8"
+                               VerticalOffset="{TemplateBinding PopupVerticalOffset}"
                                PopupAnimation="None">
                             <Grid x:Name="PopupSurface"
+                                  Margin="28"
                                   Opacity="0"
-                                  Margin="14"
                                   Background="Transparent"
-                                  MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
-                                  MaxHeight="{TemplateBinding MaxDropDownHeight}">
-                                <Border Background="Transparent"
-                                        CornerRadius="9"
+                                  SnapsToDevicePixels="True"
+                                  MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                                <Grid x:Name="PopupShadowHost"
+                                      Opacity="0"
+                                      IsHitTestVisible="False">
+                                    <Border x:Name="PopupShadowLeftBar"
+                                            Width="28"
+                                            HorizontalAlignment="Left"
+                                            Margin="-28,8,0,8"
+                                            Background="{StaticResource ComboBoxPopupShadowLeftBrush}"
+                                            RenderTransformOrigin="0,0">
+                                        <Border.RenderTransform>
+                                            <TransformGroup>
+                                                <ScaleTransform x:Name="PopupShadowLeftScale" ScaleY="1" />
+                                                <TranslateTransform x:Name="PopupShadowLeftTranslate" />
+                                            </TransformGroup>
+                                        </Border.RenderTransform>
+                                    </Border>
+
+                                    <Border x:Name="PopupShadowRightBar"
+                                            Width="28"
+                                            HorizontalAlignment="Right"
+                                            Margin="0,8,-28,8"
+                                            Background="{StaticResource ComboBoxPopupShadowRightBrush}"
+                                            RenderTransformOrigin="1,0">
+                                        <Border.RenderTransform>
+                                            <TransformGroup>
+                                                <ScaleTransform x:Name="PopupShadowRightScale" ScaleY="1" />
+                                                <TranslateTransform x:Name="PopupShadowRightTranslate" />
+                                            </TransformGroup>
+                                        </Border.RenderTransform>
+                                    </Border>
+
+                                    <Grid x:Name="PopupShadowTopGroup">
+                                        <Grid.RenderTransform>
+                                            <TranslateTransform x:Name="PopupShadowTopTranslate" />
+                                        </Grid.RenderTransform>
+                                        <Border Width="36" Height="36"
+                                                HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                Margin="-28,-28,0,0"
+                                                Background="{StaticResource ComboBoxPopupShadowCornerTopLeftBrush}" />
+                                        <Border Height="28"
+                                                VerticalAlignment="Top"
+                                                Margin="8,-28,8,0"
+                                                Background="{StaticResource ComboBoxPopupShadowTopBrush}" />
+                                        <Border Width="36" Height="36"
+                                                HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                Margin="0,-28,-28,0"
+                                                Background="{StaticResource ComboBoxPopupShadowCornerTopRightBrush}" />
+                                    </Grid>
+
+                                    <Grid x:Name="PopupShadowBottomGroup">
+                                        <Grid.RenderTransform>
+                                            <TranslateTransform x:Name="PopupShadowBottomTranslate" />
+                                        </Grid.RenderTransform>
+                                        <Border Width="36" Height="36"
+                                                HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                                Margin="-28,0,0,-28"
+                                                Background="{StaticResource ComboBoxPopupShadowCornerBottomLeftBrush}" />
+                                        <Border Height="28"
+                                                VerticalAlignment="Bottom"
+                                                Margin="8,0,8,-28"
+                                                Background="{StaticResource ComboBoxPopupShadowBottomBrush}" />
+                                        <Border Width="36" Height="36"
+                                                HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                Margin="0,0,-28,-28"
+                                                Background="{StaticResource ComboBoxPopupShadowCornerBottomRightBrush}" />
+                                    </Grid>
+                                </Grid>
+
+                                <Border x:Name="PopupMorphCard"
+                                        VerticalAlignment="Top"
+                                        Background="Transparent"
+                                        BorderBrush="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}}"
+                                        BorderThickness="{Binding BorderThickness, RelativeSource={RelativeSource TemplatedParent}}"
+                                        CornerRadius="8"
                                         IsHitTestVisible="False">
-                                    <Border.Effect>
-                                        <DropShadowEffect BlurRadius="22"
-                                                          Color="{DynamicResource Color.000000}"
-                                                          Opacity="0.36"
-                                                          ShadowDepth="0" />
-                                    </Border.Effect>
+                                    <Border.RenderTransform>
+                                        <TranslateTransform x:Name="PopupMorphCardTranslate" />
+                                    </Border.RenderTransform>
+                                    <Grid>
+                                        <Border x:Name="PopupBlurSurface"
+                                                Background="{DynamicResource Brush.Surface.Flyout}"
+                                                behaviors:InnerCornerRadius.Source="{Binding ElementName=PopupMorphCard}" />
+
+                                        <Border x:Name="PopupCollapsedSurfaceOverlay"
+                                                Background="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}"
+                                                behaviors:InnerCornerRadius.Source="{Binding ElementName=PopupMorphCard}" />
+
+                                        <Border x:Name="PopupCollapsedHoverOverlay"
+                                                Background="{DynamicResource Brush.Button.Secondary.Hover}"
+                                                behaviors:InnerCornerRadius.Source="{Binding ElementName=PopupMorphCard}"
+                                                Opacity="0" />
+                                    </Grid>
                                 </Border>
-                                <!-- 这层没有子元素，Border 自己画的圆角已经是抗锯齿的；
-                                     再加一层硬边的 RoundedClip 只会啃掉圆角的抗锯齿像素。 -->
-                                <Border x:Name="PopupBlurSurface"
-                                        Background="{DynamicResource Brush.Surface.Flyout}"
-                                        BorderBrush="{DynamicResource Brush.14FFFFFF}"
-                                        BorderThickness="1"
-                                        CornerRadius="9" />
-                                <ListBox x:Name="PART_DropDownList"
-                                         Margin="5"
-                                         FontWeight="{TemplateBinding FontWeight}"
-                                         Style="{StaticResource LauncherComboBoxDropDownListStyle}"
-                                         ItemsSource="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Items}"
-                                         ItemTemplate="{TemplateBinding ItemTemplate}"
-                                         ItemTemplateSelector="{TemplateBinding ItemTemplateSelector}"
-                                         ItemStringFormat="{TemplateBinding ItemStringFormat}"
-                                         ItemContainerStyle="{TemplateBinding DropDownItemContainerStyle}"
-                                         ItemsPanel="{TemplateBinding ItemsPanel}"
-                                         DisplayMemberPath="{TemplateBinding DisplayMemberPath}"
-                                         SelectedValuePath="{TemplateBinding SelectedValuePath}"
-                                         HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                         VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                                         SelectedItem="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=SelectedItem, Mode=OneWay}"
-                                         SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+
+                                <Canvas x:Name="PopupListClipHost"
+                                        Margin="1"
+                                        VerticalAlignment="Top"
+                                        ClipToBounds="True">
+                                    <Canvas.RenderTransform>
+                                        <TranslateTransform x:Name="PopupListClipTranslate" />
+                                    </Canvas.RenderTransform>
+                                    <Grid x:Name="PopupViewport"
+                                          VerticalAlignment="Top">
+                                        <Grid.RenderTransform>
+                                            <TranslateTransform x:Name="PopupViewportCounterTranslate" />
+                                        </Grid.RenderTransform>
+                                        <ListBox x:Name="PART_DropDownList"
+                                                 Margin="4"
+                                                 FontWeight="{TemplateBinding FontWeight}"
+                                                 controls:AnimatedComboBox.ItemSelectionOpacity="{TemplateBinding DropDownSelectionOpacity}"
+                                                 controls:AnimatedComboBox.IsDropDownScrollBarAllowed="{TemplateBinding IsDropDownInteractive}"
+                                                 Style="{StaticResource LauncherComboBoxDropDownListStyle}"
+                                                 ItemsSource="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Items}"
+                                                 ItemTemplate="{TemplateBinding ItemTemplate}"
+                                                 ItemTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                                 ItemStringFormat="{TemplateBinding ItemStringFormat}"
+                                                 ItemContainerStyle="{TemplateBinding DropDownItemContainerStyle}"
+                                                 ItemsPanel="{TemplateBinding ItemsPanel}"
+                                                 DisplayMemberPath="{TemplateBinding DisplayMemberPath}"
+                                                 SelectedValuePath="{TemplateBinding SelectedValuePath}"
+                                                 HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                 VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                 SelectedItem="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=SelectedItem, Mode=OneWay}"
+                                                 SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}">
+                                            <ListBox.RenderTransform>
+                                                <TranslateTransform x:Name="PopupListTranslate" />
+                                            </ListBox.RenderTransform>
+                                        </ListBox>
+                                    </Grid>
+                                </Canvas>
+
+                                <Border x:Name="PopupChevronHost"
+                                        Height="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}}"
+                                        BorderThickness="{Binding BorderThickness, RelativeSource={RelativeSource TemplatedParent}}"
+                                        BorderBrush="Transparent"
+                                        VerticalAlignment="Top"
+                                        IsHitTestVisible="False">
+                                    <Border.RenderTransform>
+                                        <TranslateTransform x:Name="PopupChevronHostTranslate" />
+                                    </Border.RenderTransform>
+                                    <TextBlock x:Name="PopupChevron"
+                                               Margin="0,0,12,0"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
+                                               FontFamily="{DynamicResource LauncherIconFontFamily}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource Brush.CFFFFFFF}"
+                                               Text="&#xE70D;">
+                                        <TextBlock.RenderTransform>
+                                            <TranslateTransform x:Name="PopupChevronTranslate" />
+                                        </TextBlock.RenderTransform>
+                                    </TextBlock>
+                                </Border>
                             </Grid>
                         </Popup>
                     </Grid>
@@ -533,362 +752,18 @@
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{DynamicResource Brush.A8FFFFFF}" />
                         </Trigger>
-                        <Trigger Property="SelectionItemTemplate" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </Trigger>
-                        <Trigger Property="SelectionItemTemplate" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </Trigger>
-                        <Trigger Property="SelectionItemTemplateSelector" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </Trigger>
-                        <MultiTrigger>
-                            <MultiTrigger.Conditions>
-                                <Condition Property="SelectionItemTemplate" Value="{x:Null}" />
-                                <Condition Property="SelectionItemTemplateSelector" Value="{x:Null}" />
-                            </MultiTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiTrigger>
-                        <Trigger Property="SelectionItemTemplate" Value="{x:Null}">
-                            <Setter TargetName="SelectionContentPresenter" Property="ContentTemplate" Value="{x:Null}" />
-                        </Trigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </DataTrigger>
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
                                 <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
                                 <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
                             </MultiDataTrigger.Conditions>
                             <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </DataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <Trigger Property="SelectionItemTemplate" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </Trigger>
-                        <Trigger Property="SelectionItemTemplateSelector" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </Trigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </DataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
                             <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
                         </MultiDataTrigger>
                         <DataTrigger Binding="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
                             <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
                             <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </DataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                        <Trigger Property="SelectionItemTemplate" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </Trigger>
-                        <Trigger Property="SelectionItemTemplateSelector" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </Trigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </MultiDataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </DataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                        </DataTrigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
                         <Trigger Property="IsDropDownClosing" Value="True">
                             <Setter TargetName="PopupSurface" Property="IsHitTestVisible" Value="False" />
                         </Trigger>
@@ -902,7 +777,6 @@
             </Trigger>
         </Style.Triggers>
     </Style>
-
     <Style x:Key="LauncherSliderTrackButtonStyle" TargetType="RepeatButton">
         <Setter Property="Height" Value="20" />
         <Setter Property="Focusable" Value="False" />
