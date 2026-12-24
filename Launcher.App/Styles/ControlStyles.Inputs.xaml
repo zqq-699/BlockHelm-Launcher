@@ -33,6 +33,7 @@
         <Setter Property="Height" Value="{StaticResource LauncherCompactControlHeight}" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Normal" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.F4F4F4}" />
         <Setter Property="Background" Value="{DynamicResource Brush.Card.Surface}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Input.TextBox.Border}" />
@@ -115,6 +116,11 @@
                             <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Brush.Input.TextBox.BorderFocused}" />
                             <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.Card.Surface}" />
                         </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.Input.Disabled.Background}" />
+                            <Setter TargetName="Root" Property="behaviors:BackdropBlurHost.FallbackBrush" Value="{DynamicResource Brush.Input.Disabled.Background}" />
+                            <Setter Property="Opacity" Value="0.58" />
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -130,6 +136,7 @@
         <Setter Property="Height" Value="{StaticResource LauncherCompactControlHeight}" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Normal" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.F4F4F4}" />
         <Setter Property="Background" Value="{DynamicResource Brush.Card.Surface}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Input.TextBox.Border}" />
@@ -193,6 +200,11 @@
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Brush.Input.TextBox.BorderFocused}" />
                             <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.Card.Surface}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.Input.Disabled.Background}" />
+                            <Setter TargetName="Root" Property="behaviors:BackdropBlurHost.FallbackBrush" Value="{DynamicResource Brush.Input.Disabled.Background}" />
+                            <Setter Property="Opacity" Value="0.58" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -298,7 +310,8 @@
                             </BeginStoryboard>
                         </EventTrigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.165A5A5A}" />
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.Input.Disabled.Background}" />
+                            <Setter TargetName="Root" Property="behaviors:BackdropBlurHost.FallbackBrush" Value="{DynamicResource Brush.Input.Disabled.Background}" />
                             <Setter Property="Opacity" Value="0.58" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -748,9 +761,6 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="HasItems" Value="False">
                             <Setter TargetName="PART_Popup" Property="MinHeight" Value="0" />
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Foreground" Value="{DynamicResource Brush.A8FFFFFF}" />
                         </Trigger>
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>

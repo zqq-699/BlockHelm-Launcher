@@ -219,15 +219,17 @@
                         </Button.Style>
                     </Button>
 
-                    <Image Grid.Column="1"
-                           Width="28"
-                           Height="28"
-                           Margin="0,0,10,0"
-                           RenderOptions.BitmapScalingMode="NearestNeighbor"
-                           SnapsToDevicePixels="True"
-                           Source="{Binding ResolvedTitleIconSource, ElementName=Root}">
-                        <Image.Style>
-                            <Style TargetType="Image">
+                    <Border Grid.Column="1"
+                            Width="28"
+                            Height="28"
+                            Margin="0,0,10,0"
+                            VerticalAlignment="Center"
+                            Background="Transparent"
+                            CornerRadius="6"
+                            ClipToBounds="True"
+                            behaviors:RoundedClip.Radius="6">
+                        <Border.Style>
+                            <Style TargetType="Border">
                                 <Setter Property="Visibility" Value="Visible" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding ResolvedTitleIconSource, ElementName=Root}" Value="{x:Null}">
@@ -235,8 +237,14 @@
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </Image.Style>
-                    </Image>
+                        </Border.Style>
+                        <Image HorizontalAlignment="Stretch"
+                               VerticalAlignment="Stretch"
+                               Stretch="UniformToFill"
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               SnapsToDevicePixels="True"
+                               Source="{Binding ResolvedTitleIconSource, ElementName=Root}" />
+                    </Border>
 
                     <TextBlock Grid.Column="2"
                                Text="{Binding Title, ElementName=Root}">

@@ -357,18 +357,25 @@
                     </Style>
                 </Grid.Style>
                 <Grid x:Name="InstallTargetStep"
-                      Tag="InstallTargetStep">
+                      Tag="InstallTargetStep"
+                      ClipToBounds="True">
                     <Grid.RenderTransform>
                         <TranslateTransform />
                     </Grid.RenderTransform>
 
-                    <ScrollViewer Margin="0,0,12,0"
-                                  VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled"
-                                  Style="{StaticResource ListPageScrollViewerStyle}"
-                                  behaviors:SmoothScrollBehavior.IsEnabled="True"
-                                  behaviors:SmoothScrollBehavior.ScrollAmount="92"
-                                  behaviors:SmoothScrollBehavior.WheelAnimationDurationMilliseconds="130">
+                    <Grid x:Name="InstallTargetContent">
+                        <Grid.RenderTransform>
+                            <TranslateTransform />
+                        </Grid.RenderTransform>
+
+                        <ScrollViewer x:Name="InstallTargetScrollViewer"
+                                      Margin="0,0,12,0"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Style="{StaticResource ListPageScrollViewerStyle}"
+                                      behaviors:SmoothScrollBehavior.IsEnabled="True"
+                                      behaviors:SmoothScrollBehavior.ScrollAmount="92"
+                                      behaviors:SmoothScrollBehavior.WheelAnimationDurationMilliseconds="130">
                         <StackPanel MaxWidth="{StaticResource DetailPageContentMaxWidth}"
                                     HorizontalAlignment="Stretch"
                                     Margin="12,82,0,64">
@@ -639,7 +646,20 @@
                         </StackPanel>
                     </GroupBox>
                         </StackPanel>
-                    </ScrollViewer>
+                        </ScrollViewer>
+                    </Grid>
+
+                    <Image x:Name="InstallTargetOutgoingSnapshot"
+                           HorizontalAlignment="Left"
+                           VerticalAlignment="Top"
+                           Stretch="None"
+                           IsHitTestVisible="False"
+                           Opacity="0"
+                           Visibility="Collapsed">
+                        <Image.RenderTransform>
+                            <TranslateTransform />
+                        </Image.RenderTransform>
+                    </Image>
                 </Grid>
 
                 <Grid x:Name="ProjectVersionsStep"

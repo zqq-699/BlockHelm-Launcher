@@ -35,10 +35,13 @@ public partial class ResourcesModPageView : UserControl
     private static readonly TimeSpan CollapseExitOverlap = TimeSpan.FromMilliseconds(300);
     private readonly SlidingContentTransitionCoordinator stepTransition;
     private readonly SlidingContentTransitionCoordinator detailsTransition;
+    private readonly SnapshotSlideTransitionCoordinator dependencyTransition;
     private ScrollViewer? scrollViewer;
     private ScrollViewer? versionScrollViewer;
     private INotifyPropertyChanged? currentViewModelNotifier;
+    private ResourcesProjectDetailsViewModel? currentDetailsViewModel;
     private INotifyPropertyChanged? currentVersionsNotifier;
+    private ResourcesModPageStep lastObservedStep = ResourcesModPageStep.ProjectList;
     private bool isVersionAutoLoadQueued;
 
     public ResourcesModPageView()
@@ -55,12 +58,19 @@ public partial class ResourcesModPageView : UserControl
             DetailsStepHost,
             InstallTargetStep,
             ProjectVersionsStep);
+        dependencyTransition = new SnapshotSlideTransitionCoordinator(
+            this,
+            InstallTargetStep,
+            InstallTargetContent,
+            InstallTargetOutgoingSnapshot);
 
         Loaded += (_, _) =>
         {
             if (currentViewModelNotifier is null)
                 AttachViewModelNotifier(DataContext);
             AttachScrollViewers();
+            lastObservedStep = GetCurrentStep();
+            dependencyTransition.Reset();
             stepTransition.Sync(IsProjectContentStep());
             detailsTransition.Sync(IsProjectVersionsStep());
         };
@@ -93,6 +103,8 @@ public partial class ResourcesModPageView : UserControl
         DetachViewModelNotifier();
         AttachViewModelNotifier(e.NewValue);
 
+        lastObservedStep = GetCurrentStep();
+        dependencyTransition.Reset();
         stepTransition.Sync(IsProjectContentStep());
         detailsTransition.Sync(IsProjectVersionsStep());
     }
@@ -105,6 +117,10 @@ public partial class ResourcesModPageView : UserControl
 
         if (dataContext is ResourcesModPageViewModel viewModel)
         {
+            currentDetailsViewModel = viewModel.Details;
+            currentDetailsViewModel.ProjectTransitionStarting += Details_OnProjectTransitionStarting;
+            currentDetailsViewModel.ProjectTransitioned += Details_OnProjectTransitioned;
+
             currentVersionsNotifier = viewModel.Versions;
             currentVersionsNotifier.PropertyChanged += ResourcesProjectVersionsViewModel_OnPropertyChanged;
             viewModel.Versions.IsGroupExpansionStagingEnabled = true;
@@ -125,6 +141,13 @@ public partial class ResourcesModPageView : UserControl
         if (currentViewModelNotifier is not null)
             currentViewModelNotifier.PropertyChanged -= ResourcesModPageViewModel_OnPropertyChanged;
 
+        if (currentDetailsViewModel is not null)
+        {
+            currentDetailsViewModel.ProjectTransitionStarting -= Details_OnProjectTransitionStarting;
+            currentDetailsViewModel.ProjectTransitioned -= Details_OnProjectTransitioned;
+            currentDetailsViewModel = null;
+        }
+
         if (currentVersionsNotifier is not null)
             currentVersionsNotifier.PropertyChanged -= ResourcesProjectVersionsViewModel_OnPropertyChanged;
 
@@ -140,9 +163,20 @@ public partial class ResourcesModPageView : UserControl
 
     private void ResourcesModPageViewModel_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ResourcesModPageViewModel.CurrentStep)
-            && sender is ResourcesModPageViewModel viewModel)
+        if (sender is not ResourcesModPageViewModel viewModel)
+            return;
+
+        if (e.PropertyName is nameof(ResourcesModPageViewModel.CurrentStep))
         {
+            var previousStep = lastObservedStep;
+            lastObservedStep = viewModel.CurrentStep;
+            dependencyTransition.Reset();
+            if (previousStep is ResourcesModPageStep.ProjectList
+                && viewModel.CurrentStep is ResourcesModPageStep.ProjectDetails)
+            {
+                InstallTargetScrollViewer.ScrollToVerticalOffset(0);
+            }
+
             stepTransition.AnimateTo(viewModel.CurrentStep is not ResourcesModPageStep.ProjectList);
             detailsTransition.AnimateTo(viewModel.CurrentStep is ResourcesModPageStep.ProjectVersions);
             if (viewModel.CurrentStep is ResourcesModPageStep.ProjectVersions)
@@ -151,7 +185,30 @@ public partial class ResourcesModPageView : UserControl
                 QueueVersionAutoLoadIfNeeded();
             }
         }
+        else if (e.PropertyName is nameof(ResourcesModPageViewModel.IsProjectDetailsLoading)
+                 && viewModel.IsProjectDetailsLoading)
+        {
+            dependencyTransition.Reset();
+        }
+    }
 
+    private void Details_OnProjectTransitionStarting(ResourcesProjectTransitionDirection direction)
+    {
+        if (DataContext is not ResourcesModPageViewModel viewModel
+            || viewModel.CurrentStep is not ResourcesModPageStep.ProjectDetails
+            || viewModel.IsProjectDetailsLoading)
+        {
+            return;
+        }
+
+        dependencyTransition.PrepareTransition(
+            isForward: direction is ResourcesProjectTransitionDirection.Forward);
+    }
+
+    private void Details_OnProjectTransitioned(ResourcesProjectTransitionDirection direction)
+    {
+        InstallTargetScrollViewer.ScrollToVerticalOffset(0);
+        dependencyTransition.CommitTransition();
     }
 
     private void ResourcesProjectVersionsViewModel_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -379,6 +436,13 @@ public partial class ResourcesModPageView : UserControl
         ResourcesModVersionListBox.UpdateLayout();
         if (versionScrollViewer.ScrollableHeight <= 0)
             viewModel.BeginLoadMoreAvailableVersions();
+    }
+
+    private ResourcesModPageStep GetCurrentStep()
+    {
+        return DataContext is ResourcesModPageViewModel viewModel
+            ? viewModel.CurrentStep
+            : ResourcesModPageStep.ProjectList;
     }
 
     private bool IsProjectContentStep()

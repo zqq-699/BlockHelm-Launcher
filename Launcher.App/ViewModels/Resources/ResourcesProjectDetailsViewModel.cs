@@ -28,6 +28,13 @@ using Microsoft.Extensions.Logging;
 
 namespace Launcher.App.ViewModels.Resources;
 
+public enum ResourcesProjectTransitionDirection
+{
+    None,
+    Forward,
+    Backward
+}
+
 public sealed partial class ResourcesProjectDetailsViewModel : ObservableObject, IDisposable
 {
     private readonly Stack<ResourcesModProjectItemViewModel> backStack = new();
@@ -53,6 +60,10 @@ public sealed partial class ResourcesProjectDetailsViewModel : ObservableObject,
     }
 
     public event Action<ResourcesModProjectItemViewModel>? ProjectChanged;
+
+    public event Action<ResourcesProjectTransitionDirection>? ProjectTransitionStarting;
+
+    public event Action<ResourcesProjectTransitionDirection>? ProjectTransitioned;
 
     [ObservableProperty]
     private ResourcesModProjectItemViewModel? currentProject;
@@ -82,7 +93,7 @@ public sealed partial class ResourcesProjectDetailsViewModel : ObservableObject,
     public void SelectRoot(ResourcesModProjectItemViewModel project)
     {
         backStack.Clear();
-        SelectCore(project);
+        SelectCore(project, ResourcesProjectTransitionDirection.None);
     }
 
     [RelayCommand]
@@ -93,7 +104,7 @@ public sealed partial class ResourcesProjectDetailsViewModel : ObservableObject,
 
         if (CurrentProject is not null)
             backStack.Push(CurrentProject);
-        SelectCore(project);
+        SelectCore(project, ResourcesProjectTransitionDirection.Forward);
         logger?.LogDebug(
             "Resource dependency project selected. Kind={Kind} Source={Source} ProjectId={ProjectId}",
             options.Kind,
@@ -106,7 +117,7 @@ public sealed partial class ResourcesProjectDetailsViewModel : ObservableObject,
         if (!backStack.TryPop(out project) || project is null)
             return false;
 
-        SelectCore(project);
+        SelectCore(project, ResourcesProjectTransitionDirection.Backward);
         return true;
     }
 
@@ -128,14 +139,22 @@ public sealed partial class ResourcesProjectDetailsViewModel : ObservableObject,
         CancelRelatedWebsiteLoad();
     }
 
-    private void SelectCore(ResourcesModProjectItemViewModel project)
+    private void SelectCore(
+        ResourcesModProjectItemViewModel project,
+        ResourcesProjectTransitionDirection transitionDirection)
     {
+        if (transitionDirection is not ResourcesProjectTransitionDirection.None)
+            ProjectTransitionStarting?.Invoke(transitionDirection);
+
         CancelRelatedWebsiteLoad();
         RelatedWebsite = null;
         CurrentProject = project;
         RequiredDependencies.Clear();
         NotifyStateChanged();
         ProjectChanged?.Invoke(project);
+        if (transitionDirection is not ResourcesProjectTransitionDirection.None)
+            ProjectTransitioned?.Invoke(transitionDirection);
+
         _ = LoadDependenciesAsync(project);
         _ = LoadRelatedWebsiteAsync(project);
     }

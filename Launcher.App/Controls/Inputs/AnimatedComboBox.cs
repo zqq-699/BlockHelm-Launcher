@@ -1272,7 +1272,7 @@ public class AnimatedComboBox : ComboBox
     private void RestoreToggleButtonVisibility()
     {
         if (toggleButton is not null)
-            toggleButton.Opacity = 1;
+            toggleButton.ClearValue(OpacityProperty);
     }
 
     private double GetControlTopDip()

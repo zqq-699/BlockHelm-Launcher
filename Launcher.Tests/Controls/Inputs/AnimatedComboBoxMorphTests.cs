@@ -272,6 +272,10 @@ public sealed class AnimatedComboBoxMorphTests
                 host.Children.Add(comboBox);
                 PumpDispatcher(DispatcherPriority.Loaded);
 
+                // ToggleButton 不应被本地 Opacity=1 覆盖，否则禁用态触发器的 Opacity=0.58 会失效。
+                var toggleButton = Assert.IsType<ToggleButton>(comboBox.Template.FindName("ToggleButton", comboBox));
+                Assert.Equal(DependencyProperty.UnsetValue, toggleButton.ReadLocalValue(UIElement.OpacityProperty));
+
                 comboBox.IsDropDownOpen = true;
                 PumpDispatcher(DispatcherPriority.Loaded);
                 PumpDispatcher(DispatcherPriority.Render);

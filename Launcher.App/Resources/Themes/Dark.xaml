@@ -286,6 +286,7 @@
     <Color x:Key="Color.Input.TextBox.BackgroundFocused">#2AFFFFFF</Color>
     <Color x:Key="Color.Input.TextBox.Border">#00FFFFFF</Color>
     <Color x:Key="Color.Input.TextBox.BorderFocused">#662196F3</Color>
+    <Color x:Key="Color.Input.Disabled.Background">#1AFFFFFF</Color>
     <Color x:Key="Color.Input.ComboBox.Background">#24FFFFFF</Color>
     <Color x:Key="Color.Input.ComboBox.Hover">#22FFFFFF</Color>
     <Color x:Key="Color.Input.ComboBox.Border">#20FFFFFF</Color>
@@ -309,6 +310,7 @@
     <SolidColorBrush x:Key="Brush.Input.TextBox.BackgroundFocused" Color="{StaticResource Color.Input.TextBox.BackgroundFocused}" />
     <SolidColorBrush x:Key="Brush.Input.TextBox.Border" Color="{StaticResource Color.Input.TextBox.Border}" />
     <SolidColorBrush x:Key="Brush.Input.TextBox.BorderFocused" Color="{StaticResource Color.Input.TextBox.BorderFocused}" />
+    <SolidColorBrush x:Key="Brush.Input.Disabled.Background" Color="{StaticResource Color.Input.Disabled.Background}" />
     <SolidColorBrush x:Key="Brush.Input.ComboBox.Background" Color="{StaticResource Color.Input.ComboBox.Background}" />
     <SolidColorBrush x:Key="Brush.Input.ComboBox.Hover" Color="{StaticResource Color.Input.ComboBox.Hover}" />
     <SolidColorBrush x:Key="Brush.Input.ComboBox.Border" Color="{StaticResource Color.Input.ComboBox.Border}" />
