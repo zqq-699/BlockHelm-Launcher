@@ -69,66 +69,88 @@ public async Task<GameInstance> CreateInstanceAsync(
         logger.LogInformation("Game instance saved. InstanceDirectory={InstanceDirectory} VersionName={VersionName}", instance.InstanceDirectory, instance.VersionName);
     }
 
-    public async Task RecordInstanceLaunchAsync(GameInstance instance, CancellationToken cancellationToken = default)
+    public Task RecordInstanceLaunchAsync(
+        GameInstance instance,
+        CancellationToken cancellationToken = default,
+        string? minecraftDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(instance);
 
-        instance.LaunchCount = Math.Max(0, instance.LaunchCount) + 1;
-        try
-        {
-            await SaveInstanceAsync(instance, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-        catch (GameInstanceMutationConflictException)
-        {
-            var settings = await settingsService.LoadAsync(cancellationToken).ConfigureAwait(false);
-            var stored = await repository.GetAllAsync(settings.MinecraftDirectory, cancellationToken).ConfigureAwait(false);
-            var latest = stored.FirstOrDefault(candidate =>
-                MinecraftDirectoryPath.Equals(candidate.InstanceDirectory, instance.InstanceDirectory));
-            if (latest is null)
-                return;
-
-            latest.LaunchCount = Math.Max(0, latest.LaunchCount) + 1;
-            latest.UpdatedAt = DateTimeOffset.UtcNow;
-            await repository.UpdateInstanceAsync(settings.MinecraftDirectory, latest, cancellationToken)
-                .ConfigureAwait(false);
-            instance.LaunchCount = latest.LaunchCount;
-            instance.UpdatedAt = latest.UpdatedAt;
-        }
+        return RecordInstanceStatisticsAsync(
+            instance,
+            minecraftDirectory,
+            static target => target.LaunchCount = Math.Max(0, target.LaunchCount) + 1,
+            cancellationToken);
     }
 
-    public async Task RecordInstancePlayTimeAsync(
+    public Task RecordInstancePlayTimeAsync(
         GameInstance instance,
         TimeSpan duration,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? minecraftDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(instance);
 
         var elapsedSeconds = (long)Math.Floor(duration.TotalSeconds);
         if (elapsedSeconds <= 0L)
-            return;
+            return Task.CompletedTask;
 
-        instance.TotalPlayTimeSeconds = Math.Max(0L, instance.TotalPlayTimeSeconds) + elapsedSeconds;
-        try
+        return RecordInstanceStatisticsAsync(
+            instance,
+            minecraftDirectory,
+            target => target.TotalPlayTimeSeconds = Math.Max(0L, target.TotalPlayTimeSeconds) + elapsedSeconds,
+            cancellationToken);
+    }
+
+    private async Task RecordInstanceStatisticsAsync(
+        GameInstance instance,
+        string? minecraftDirectory,
+        Action<GameInstance> applyDelta,
+        CancellationToken cancellationToken)
+    {
+        const int maxConflictAttempts = 3;
+        var resolvedMinecraftDirectory = string.IsNullOrWhiteSpace(minecraftDirectory)
+            ? (await settingsService.LoadAsync(cancellationToken).ConfigureAwait(false)).MinecraftDirectory
+            : minecraftDirectory;
+
+        for (var attempt = 1; attempt <= maxConflictAttempts; attempt++)
         {
-            await SaveInstanceAsync(instance, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-        catch (GameInstanceMutationConflictException)
-        {
-            var settings = await settingsService.LoadAsync(cancellationToken).ConfigureAwait(false);
-            var stored = await repository.GetAllAsync(settings.MinecraftDirectory, cancellationToken).ConfigureAwait(false);
+            var stored = await repository.GetAllAsync(resolvedMinecraftDirectory, cancellationToken)
+                .ConfigureAwait(false);
             var latest = stored.FirstOrDefault(candidate =>
                 MinecraftDirectoryPath.Equals(candidate.InstanceDirectory, instance.InstanceDirectory));
             if (latest is null)
                 return;
 
-            latest.TotalPlayTimeSeconds = Math.Max(0L, latest.TotalPlayTimeSeconds) + elapsedSeconds;
+            var canSyncCallerSnapshot = repository.CanReuseSettingsSnapshot(instance, latest);
+
+            // 外部发现且尚未生成 instance-settings.json 的实例在 GetAllAsync 中仅含空壳元数据，写盘前先从当前实例补齐。
+            if (string.IsNullOrWhiteSpace(latest.MinecraftVersion)
+                && !string.IsNullOrWhiteSpace(instance.MinecraftVersion))
+            {
+                latest.MinecraftVersion = instance.MinecraftVersion;
+                latest.Loader = instance.Loader;
+                latest.LoaderVersion = instance.LoaderVersion;
+                latest.VersionType = instance.VersionType;
+            }
+
+            applyDelta(latest);
             latest.UpdatedAt = DateTimeOffset.UtcNow;
-            await repository.UpdateInstanceAsync(settings.MinecraftDirectory, latest, cancellationToken)
-                .ConfigureAwait(false);
-            instance.TotalPlayTimeSeconds = latest.TotalPlayTimeSeconds;
-            instance.UpdatedAt = latest.UpdatedAt;
+
+            try
+            {
+                await repository.UpdateInstanceAsync(resolvedMinecraftDirectory, latest, cancellationToken)
+                    .ConfigureAwait(false);
+                instance.LaunchCount = latest.LaunchCount;
+                instance.TotalPlayTimeSeconds = latest.TotalPlayTimeSeconds;
+                instance.UpdatedAt = latest.UpdatedAt;
+                if (canSyncCallerSnapshot)
+                    repository.AdoptSettingsSnapshot(instance, latest);
+                return;
+            }
+            catch (GameInstanceMutationConflictException) when (attempt < maxConflictAttempts)
+            {
+            }
         }
     }
 

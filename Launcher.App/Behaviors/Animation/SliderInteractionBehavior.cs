@@ -145,8 +145,11 @@ public static class SliderInteractionBehavior
             return;
 
         var state = GetOrCreateState(slider);
+        state.AnimationVersion++;
         state.ResetPointerState();
         SetIsThumbPressed(slider, false);
+        if (slider.IsMouseCaptured)
+            slider.ReleaseMouseCapture();
         slider.BeginAnimation(AnimatedValueProperty, null);
     }
 
@@ -190,7 +193,8 @@ public static class SliderInteractionBehavior
         state.IsTrackPointerCaptured = slider.CaptureMouse();
         state.IsTrackDragging = false;
         state.TrackPressPoint = e.GetPosition(slider);
-        SetIsThumbPressed(slider, true);
+        if (state.IsTrackPointerCaptured)
+            SetIsThumbPressed(slider, true);
 
         var targetValue = ResolveValueFromTrackPoint(slider, track, e.GetPosition(track));
         UpdateSliderValue(slider, targetValue, animate: true);
@@ -340,7 +344,7 @@ public static class SliderInteractionBehavior
             To = clampedTarget,
             Duration = TimeSpan.FromMilliseconds(durationMilliseconds),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-            FillBehavior = FillBehavior.Stop
+            FillBehavior = FillBehavior.HoldEnd
         };
 
         animation.Completed += (_, _) =>
@@ -348,8 +352,8 @@ public static class SliderInteractionBehavior
             if (state.AnimationVersion != version)
                 return;
 
-            slider.BeginAnimation(AnimatedValueProperty, null);
             SetAnimatedValue(slider, clampedTarget);
+            slider.BeginAnimation(AnimatedValueProperty, null);
         };
 
         slider.BeginAnimation(AnimatedValueProperty, animation, HandoffBehavior.SnapshotAndReplace);
@@ -433,6 +437,7 @@ public static class SliderInteractionBehavior
 
         public void ResetPointerState()
         {
+            IsThumbDragging = false;
             IsTrackPointerCaptured = false;
             IsTrackDragging = false;
         }

@@ -28,9 +28,10 @@ public sealed partial class SettingsJavaRuntimeItem : ObservableObject
     [ObservableProperty]
     private bool isAutoSelected;
 
-    public SettingsJavaRuntimeItem(JavaRuntimeInfo runtime)
+    public SettingsJavaRuntimeItem(JavaRuntimeInfo runtime, bool isAutomaticSelectionCandidate = true)
     {
         Runtime = runtime;
+        IsAutomaticSelectionCandidate = isAutomaticSelectionCandidate;
         DisplayName = runtime.DisplayName;
         VersionText = string.IsNullOrWhiteSpace(runtime.Version)
             ? Strings.Settings_JavaVersionUnknown
@@ -43,6 +44,8 @@ public sealed partial class SettingsJavaRuntimeItem : ObservableObject
     }
 
     public JavaRuntimeInfo Runtime { get; }
+
+    internal bool IsAutomaticSelectionCandidate { get; set; }
 
     public string DisplayName { get; }
 

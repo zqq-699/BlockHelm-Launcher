@@ -54,12 +54,13 @@
         <Grid Margin="0,18,0,0"
               HorizontalAlignment="Left">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
             <TextBlock Text="{Binding InstanceName}"
                        VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
                        Style="{StaticResource PageTitleTextStyle}" />
 
             <Button Grid.Column="1"
@@ -95,20 +96,21 @@
             <GroupBox Margin="0,26,0,0"
                       Header="{x:Static res:Strings.GameSettings_GeneralInstanceDirectorySection}"
                       Style="{StaticResource LauncherContentSectionStyle}">
-                <StackPanel Orientation="Horizontal">
-                    <Button HorizontalAlignment="Left"
+                <WrapPanel Margin="0,0,0,-8">
+                    <Button Margin="0,0,12,8"
+                            HorizontalAlignment="Left"
                             Content="{x:Static res:Strings.GameSettings_GeneralOpenInstanceDirectoryButton}"
                             Command="{Binding OpenInstanceDirectoryCommand}"
                             Style="{StaticResource LauncherDialogButtonStyle}" />
-                    <Button Margin="12,0,0,0"
+                    <Button Margin="0,0,12,8"
                             Content="{x:Static res:Strings.GameSettings_CleanupButton}"
                             Command="{Binding RequestCleanupCommand}"
                             Style="{StaticResource LauncherDialogButtonStyle}" />
-                    <Button Margin="12,0,0,0"
+                    <Button Margin="0,0,0,8"
                             Content="{x:Static res:Strings.GameSettings_DeleteGameButton}"
                             Command="{Binding RequestDeleteInstanceCommand}"
                             Style="{StaticResource LauncherDangerDialogButtonStyle}" />
-                </StackPanel>
+                </WrapPanel>
             </GroupBox>
 
             <GroupBox Margin="0,26,0,0"

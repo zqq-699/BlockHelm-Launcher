@@ -39,19 +39,33 @@ public sealed class FileTreeState : ObservableObject
 
     public ObservableCollection<FileTreeNode> VisibleNodes { get; } = [];
 
+    internal bool IsBatchUpdating { get; private set; }
+
+    internal event EventHandler? VisibleNodesReset;
+
     public void SetRoots(IEnumerable<FileTreeNode> rootNodes)
     {
         ArgumentNullException.ThrowIfNull(rootNodes);
-        roots.Clear();
-        VisibleNodes.Clear();
-
-        foreach (var root in rootNodes)
+        IsBatchUpdating = true;
+        try
         {
-            root.AttachCheckedCallback(OnNodeUserCheckedChanged);
-            SyncDirectoryCheckedStateBottomUp(root);
-            roots.Add(root);
-            AppendVisibleSubtree(root);
+            roots.Clear();
+            VisibleNodes.Clear();
+
+            foreach (var root in rootNodes)
+            {
+                root.AttachCheckedCallback(OnNodeUserCheckedChanged);
+                SyncDirectoryCheckedStateBottomUp(root);
+                roots.Add(root);
+                AppendVisibleSubtree(root);
+            }
         }
+        finally
+        {
+            IsBatchUpdating = false;
+        }
+
+        VisibleNodesReset?.Invoke(this, EventArgs.Empty);
     }
 
     public void ToggleExpand(FileTreeNode? node)
@@ -74,6 +88,10 @@ public sealed class FileTreeState : ObservableObject
 
         if (isExpanded)
         {
+            // 若该节点正处于收起动画等待期（后代仍在 VisibleNodes 中），避免重复插入。
+            if (GetVisibleDescendants(node).Count > 0)
+                return;
+
             var insertIndex = index + 1;
             InsertVisibleDescendants(node, ref insertIndex);
         }
@@ -290,9 +308,19 @@ public sealed class FileTreeState : ObservableObject
 
     private void RebuildVisibleNodes()
     {
-        VisibleNodes.Clear();
-        foreach (var root in roots)
-            AppendVisibleSubtree(root);
+        IsBatchUpdating = true;
+        try
+        {
+            VisibleNodes.Clear();
+            foreach (var root in roots)
+                AppendVisibleSubtree(root);
+        }
+        finally
+        {
+            IsBatchUpdating = false;
+        }
+
+        VisibleNodesReset?.Invoke(this, EventArgs.Empty);
     }
 
     private static void SetExpandedRecursive(FileTreeNode node, bool isExpanded)

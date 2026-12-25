@@ -36,6 +36,7 @@
             <Setter Property="FontSize" Value="14" />
             <Setter Property="FontWeight" Value="Medium" />
             <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
         <Style x:Key="AdvancedLaunchTextBoxStyle"
@@ -208,7 +209,8 @@
                             <ColumnDefinition Width="220" />
                         </Grid.ColumnDefinitions>
 
-                        <TextBlock Text="{x:Static res:Strings.GameSettings_AfterLaunchLauncherActionOption}"
+                        <TextBlock Margin="0,0,16,0"
+                                   Text="{x:Static res:Strings.GameSettings_AfterLaunchLauncherActionOption}"
                                    Style="{StaticResource SettingsOptionTextStyle}" />
 
                         <controls:AnimatedComboBox Grid.Column="1"
@@ -229,7 +231,8 @@
                             <ColumnDefinition Width="220" />
                         </Grid.ColumnDefinitions>
 
-                        <TextBlock Text="{x:Static res:Strings.GameSettings_LaunchAutoJoinServerOption}"
+                        <TextBlock Margin="0,0,16,0"
+                                   Text="{x:Static res:Strings.GameSettings_LaunchAutoJoinServerOption}"
                                    Style="{StaticResource SettingsOptionTextStyle}" />
 
                         <TextBox Grid.Column="1"

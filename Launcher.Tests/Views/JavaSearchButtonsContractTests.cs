@@ -35,9 +35,13 @@ public sealed class JavaSearchButtonsContractTests
 
         Assert.Equal("{x:Static res:Strings.Settings_JavaDeepSearchButton}",
             deepSearchButton.Attribute("Content")?.Value);
-        Assert.True(
-            int.Parse(deepSearchButton.Attribute("Grid.Column")!.Value)
-            < int.Parse(automaticSearchButton.Attribute("Grid.Column")!.Value));
+
+        var deepColumn = deepSearchButton.Attribute("Grid.Column")?.Value;
+        var autoColumn = automaticSearchButton.Attribute("Grid.Column")?.Value;
+        if (deepColumn is not null && autoColumn is not null)
+            Assert.True(int.Parse(deepColumn) < int.Parse(autoColumn));
+        else
+            Assert.True(buttons.IndexOf(deepSearchButton) < buttons.IndexOf(automaticSearchButton));
     }
 
     private static XElement FindButton(IEnumerable<XElement> buttons, string commandName) =>

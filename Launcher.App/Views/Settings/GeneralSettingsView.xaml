@@ -81,21 +81,24 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <TextBlock Text="{x:Static res:Strings.Settings_LauncherLogDirectoryDescription}"
+                        <TextBlock Margin="0,0,16,0"
+                                   Text="{x:Static res:Strings.Settings_LauncherLogDirectoryDescription}"
+                                   TextWrapping="Wrap"
                                    Style="{StaticResource SettingsOptionTextStyle}" />
 
-                        <Button Grid.Column="1"
-                                Margin="16,0,10,0"
-                                Content="{x:Static res:Strings.Settings_OpenLauncherLogDirectoryButton}"
-                                Command="{Binding OpenLauncherLogDirectoryCommand}"
-                                Style="{StaticResource LauncherDialogButtonStyle}" />
-                        <Button Grid.Column="2"
-                                Content="{x:Static res:Strings.Settings_ClearLauncherLogsButton}"
-                                Command="{Binding RequestClearLauncherLogsCommand}"
-                                Style="{StaticResource LauncherDialogButtonStyle}" />
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <Button Margin="0,0,10,0"
+                                    Content="{x:Static res:Strings.Settings_OpenLauncherLogDirectoryButton}"
+                                    Command="{Binding OpenLauncherLogDirectoryCommand}"
+                                    Style="{StaticResource LauncherDialogButtonStyle}" />
+                            <Button Content="{x:Static res:Strings.Settings_ClearLauncherLogsButton}"
+                                    Command="{Binding RequestClearLauncherLogsCommand}"
+                                    Style="{StaticResource LauncherDialogButtonStyle}" />
+                        </StackPanel>
                     </Grid>
 
                     <Border Margin="0,10,0,0"

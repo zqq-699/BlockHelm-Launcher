@@ -21,6 +21,8 @@ internal readonly record struct InstanceCatalogEntrySnapshot(
     LoaderKind Loader,
     string? LoaderVersion,
     string? IconSource,
+    int LaunchCount,
+    long TotalPlayTimeSeconds,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     string InstanceDirectory)
@@ -35,6 +37,8 @@ internal readonly record struct InstanceCatalogEntrySnapshot(
             instance.Loader,
             instance.LoaderVersion,
             instance.IconSource,
+            instance.LaunchCount,
+            instance.TotalPlayTimeSeconds,
             instance.CreatedAt,
             instance.UpdatedAt,
             instance.InstanceDirectory);

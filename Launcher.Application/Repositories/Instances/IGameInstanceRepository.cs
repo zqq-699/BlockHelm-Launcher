@@ -25,6 +25,10 @@ public interface IGameInstanceRepository
 {
     bool CanReuseSettingsSnapshot(GameInstance previous, GameInstance current, bool allowOlderRead = false) => ReferenceEquals(previous, current);
 
+    void AdoptSettingsSnapshot(GameInstance target, GameInstance source)
+    {
+    }
+
     Task<IReadOnlyList<GameInstance>> GetAllAsync(CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<GameInstance>> GetAllAsync(string minecraftDirectory, CancellationToken cancellationToken = default);

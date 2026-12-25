@@ -455,90 +455,6 @@
         </Setter>
     </Style>
 
-    <LinearGradientBrush x:Key="ComboBoxPopupShadowTopBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Offset="0.00" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-        <GradientStop Offset="0.30" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
-        <GradientStop Offset="0.56" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
-        <GradientStop Offset="0.78" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
-        <GradientStop Offset="0.92" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
-        <GradientStop Offset="1.00" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
-    </LinearGradientBrush>
-
-    <LinearGradientBrush x:Key="ComboBoxPopupShadowBottomBrush" StartPoint="0,1" EndPoint="0,0">
-        <GradientStop Offset="0.00" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-        <GradientStop Offset="0.30" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
-        <GradientStop Offset="0.56" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
-        <GradientStop Offset="0.78" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
-        <GradientStop Offset="0.92" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
-        <GradientStop Offset="1.00" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
-    </LinearGradientBrush>
-
-    <LinearGradientBrush x:Key="ComboBoxPopupShadowLeftBrush" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Offset="0.00" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-        <GradientStop Offset="0.30" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
-        <GradientStop Offset="0.56" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
-        <GradientStop Offset="0.78" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
-        <GradientStop Offset="0.92" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
-        <GradientStop Offset="1.00" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
-    </LinearGradientBrush>
-
-    <LinearGradientBrush x:Key="ComboBoxPopupShadowRightBrush" StartPoint="1,0" EndPoint="0,0">
-        <GradientStop Offset="0.00" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-        <GradientStop Offset="0.30" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
-        <GradientStop Offset="0.56" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
-        <GradientStop Offset="0.78" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
-        <GradientStop Offset="0.92" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
-        <GradientStop Offset="1.00" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
-    </LinearGradientBrush>
-
-    <RadialGradientBrush x:Key="ComboBoxPopupShadowCornerTopLeftBrush"
-                         Center="1,1" GradientOrigin="1,1" RadiusX="1" RadiusY="1">
-        <GradientStop Offset="0.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-        <GradientStop Offset="0.2221" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-        <GradientStop Offset="0.2222" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
-        <GradientStop Offset="0.2844" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
-        <GradientStop Offset="0.3933" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
-        <GradientStop Offset="0.5644" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
-        <GradientStop Offset="0.7667" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
-        <GradientStop Offset="1.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-    </RadialGradientBrush>
-
-    <RadialGradientBrush x:Key="ComboBoxPopupShadowCornerTopRightBrush"
-                         Center="0,1" GradientOrigin="0,1" RadiusX="1" RadiusY="1">
-        <GradientStop Offset="0.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-        <GradientStop Offset="0.2221" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-        <GradientStop Offset="0.2222" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
-        <GradientStop Offset="0.2844" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
-        <GradientStop Offset="0.3933" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
-        <GradientStop Offset="0.5644" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
-        <GradientStop Offset="0.7667" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
-        <GradientStop Offset="1.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-    </RadialGradientBrush>
-
-    <RadialGradientBrush x:Key="ComboBoxPopupShadowCornerBottomLeftBrush"
-                         Center="1,0" GradientOrigin="1,0" RadiusX="1" RadiusY="1">
-        <GradientStop Offset="0.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-        <GradientStop Offset="0.2221" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-        <GradientStop Offset="0.2222" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
-        <GradientStop Offset="0.2844" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
-        <GradientStop Offset="0.3933" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
-        <GradientStop Offset="0.5644" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
-        <GradientStop Offset="0.7667" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
-        <GradientStop Offset="1.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-    </RadialGradientBrush>
-
-    <RadialGradientBrush x:Key="ComboBoxPopupShadowCornerBottomRightBrush"
-                         Center="0,0" GradientOrigin="0,0" RadiusX="1" RadiusY="1">
-        <GradientStop Offset="0.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-        <GradientStop Offset="0.2221" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-        <GradientStop Offset="0.2222" Color="{DynamicResource Color.SecondaryMenu.Shadow}" />
-        <GradientStop Offset="0.2844" Color="{DynamicResource Color.SecondaryMenu.Shadow.Strong}" />
-        <GradientStop Offset="0.3933" Color="{DynamicResource Color.SecondaryMenu.Shadow.Medium}" />
-        <GradientStop Offset="0.5644" Color="{DynamicResource Color.SecondaryMenu.Shadow.Soft}" />
-        <GradientStop Offset="0.7667" Color="{DynamicResource Color.SecondaryMenu.Shadow.Faint}" />
-        <GradientStop Offset="1.0000" Color="{DynamicResource Color.SecondaryMenu.Shadow.Transparent}" />
-    </RadialGradientBrush>
-
     <Style x:Key="LauncherComboBoxStyle" TargetType="controls:AnimatedComboBox">
         <Setter Property="Height" Value="{StaticResource LauncherCompactControlHeight}" />
         <Setter Property="MinWidth" Value="160" />
@@ -610,7 +526,7 @@
                                             Width="28"
                                             HorizontalAlignment="Left"
                                             Margin="-28,8,0,8"
-                                            Background="{StaticResource ComboBoxPopupShadowLeftBrush}"
+                                            Background="{DynamicResource ComboBoxPopupShadowLeftBrush}"
                                             RenderTransformOrigin="0,0">
                                         <Border.RenderTransform>
                                             <TransformGroup>
@@ -624,7 +540,7 @@
                                             Width="28"
                                             HorizontalAlignment="Right"
                                             Margin="0,8,-28,8"
-                                            Background="{StaticResource ComboBoxPopupShadowRightBrush}"
+                                            Background="{DynamicResource ComboBoxPopupShadowRightBrush}"
                                             RenderTransformOrigin="1,0">
                                         <Border.RenderTransform>
                                             <TransformGroup>
@@ -641,15 +557,15 @@
                                         <Border Width="36" Height="36"
                                                 HorizontalAlignment="Left" VerticalAlignment="Top"
                                                 Margin="-28,-28,0,0"
-                                                Background="{StaticResource ComboBoxPopupShadowCornerTopLeftBrush}" />
+                                                Background="{DynamicResource ComboBoxPopupShadowCornerTopLeftBrush}" />
                                         <Border Height="28"
                                                 VerticalAlignment="Top"
                                                 Margin="8,-28,8,0"
-                                                Background="{StaticResource ComboBoxPopupShadowTopBrush}" />
+                                                Background="{DynamicResource ComboBoxPopupShadowTopBrush}" />
                                         <Border Width="36" Height="36"
                                                 HorizontalAlignment="Right" VerticalAlignment="Top"
                                                 Margin="0,-28,-28,0"
-                                                Background="{StaticResource ComboBoxPopupShadowCornerTopRightBrush}" />
+                                                Background="{DynamicResource ComboBoxPopupShadowCornerTopRightBrush}" />
                                     </Grid>
 
                                     <Grid x:Name="PopupShadowBottomGroup">
@@ -659,15 +575,15 @@
                                         <Border Width="36" Height="36"
                                                 HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                                 Margin="-28,0,0,-28"
-                                                Background="{StaticResource ComboBoxPopupShadowCornerBottomLeftBrush}" />
+                                                Background="{DynamicResource ComboBoxPopupShadowCornerBottomLeftBrush}" />
                                         <Border Height="28"
                                                 VerticalAlignment="Bottom"
                                                 Margin="8,0,8,-28"
-                                                Background="{StaticResource ComboBoxPopupShadowBottomBrush}" />
+                                                Background="{DynamicResource ComboBoxPopupShadowBottomBrush}" />
                                         <Border Width="36" Height="36"
                                                 HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                 Margin="0,0,-28,-28"
-                                                Background="{StaticResource ComboBoxPopupShadowCornerBottomRightBrush}" />
+                                                Background="{DynamicResource ComboBoxPopupShadowCornerBottomRightBrush}" />
                                     </Grid>
                                 </Grid>
 
@@ -763,18 +679,18 @@
                         <Trigger Property="HasItems" Value="False">
                             <Setter TargetName="PART_Popup" Property="MinHeight" Value="0" />
                         </Trigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding SelectionItemTemplate, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                                <Condition Binding="{Binding SelectionItemTemplateSelector, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}" />
-                            </MultiDataTrigger.Conditions>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="SelectionItemTemplate" Value="{x:Null}" />
+                                <Condition Property="SelectionItemTemplateSelector" Value="{x:Null}" />
+                            </MultiTrigger.Conditions>
                             <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
                             <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </MultiDataTrigger>
-                        <DataTrigger Binding="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
+                        </MultiTrigger>
+                        <Trigger Property="SelectedItem" Value="{x:Null}">
                             <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
                             <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
+                        </Trigger>
                         <Trigger Property="IsDropDownClosing" Value="True">
                             <Setter TargetName="PopupSurface" Property="IsHitTestVisible" Value="False" />
                         </Trigger>

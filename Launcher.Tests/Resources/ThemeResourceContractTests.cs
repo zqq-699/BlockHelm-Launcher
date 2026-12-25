@@ -72,6 +72,48 @@ public sealed class ThemeResourceContractTests
         Assert.Contains("Color.SecondaryMenu.Shadow.Medium", keys);
         Assert.Contains("Color.SecondaryMenu.Shadow.Strong", keys);
         Assert.Contains("Brush.SecondaryMenu.Shadow.Interior", keys);
+        Assert.Contains("ComboBoxPopupShadowTopBrush", keys);
+        Assert.Contains("ComboBoxPopupShadowBottomBrush", keys);
+        Assert.Contains("ComboBoxPopupShadowLeftBrush", keys);
+        Assert.Contains("ComboBoxPopupShadowRightBrush", keys);
+        Assert.Contains("ComboBoxPopupShadowCornerTopLeftBrush", keys);
+        Assert.Contains("ComboBoxPopupShadowCornerTopRightBrush", keys);
+        Assert.Contains("ComboBoxPopupShadowCornerBottomLeftBrush", keys);
+        Assert.Contains("ComboBoxPopupShadowCornerBottomRightBrush", keys);
+    }
+
+    [Fact]
+    public void AllPresetAccentsAndCustomAccentExposeIdenticalKeys()
+    {
+        var accentsDirectory = Path.Combine(
+            FindRepositoryRoot().FullName,
+            "Launcher.App",
+            "Resources",
+            "Themes",
+            "Accents");
+        var presetFiles = Directory.GetFiles(accentsDirectory, "*.xaml")
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        Assert.NotEmpty(presetFiles);
+
+        var customPalette = CustomAccentResourceFactory.Create("#2196F3");
+        var customKeys = customPalette.Keys
+            .OfType<string>()
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        foreach (var presetFile in presetFiles)
+        {
+            var presetKeys = XDocument.Load(presetFile)
+                .Descendants()
+                .Select(element => element.Attribute(xaml + "Key")?.Value)
+                .Where(key => !string.IsNullOrWhiteSpace(key))
+                .Cast<string>()
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+            Assert.Equal(customKeys, presetKeys);
+        }
     }
 
     [Fact]

@@ -130,7 +130,10 @@ public sealed partial class InstanceJavaSettingsViewModel : GameSettingsDetailsS
 
     public void SetSelectedInstance(GameInstance? instance)
     {
+        var switchedInstance = !ReferenceEquals(selectedInstance, instance);
         selectedInstance = instance;
+        if (switchedInstance)
+            ApplyAutomaticSelectionHighlight(null);
         if (!persistence.HasPendingSave("java"))
             LoadEditorFromInstance();
         else
@@ -324,9 +327,21 @@ public sealed partial class InstanceJavaSettingsViewModel : GameSettingsDetailsS
         }
 
         var settingsSnapshot = globalSettings;
-        var runtimesSnapshot = InstanceJavaRuntimes.Select(item => item.Runtime).ToArray();
+        var runtimesSnapshot = InstanceJavaRuntimes
+            .Where(item => item.IsAutomaticSelectionCandidate)
+            .Select(item => item.Runtime)
+            .ToArray();
+        if (runtimesSnapshot.Length == 0)
+        {
+            ApplyAutomaticSelectionHighlight(null);
+            return Task.CompletedTask;
+        }
+
         var cancellationTokenSource = new CancellationTokenSource();
-        autoSelectionPreviewCancellationTokenSource = cancellationTokenSource;
+        var previousCancellationTokenSource = Interlocked.Exchange(
+            ref autoSelectionPreviewCancellationTokenSource,
+            cancellationTokenSource);
+        DisposeCancellationTokenSource(previousCancellationTokenSource);
 
         return ResolveAutomaticSelectionPreviewCoreAsync(
             previewVersion,
@@ -387,23 +402,40 @@ public sealed partial class InstanceJavaSettingsViewModel : GameSettingsDetailsS
         }
         finally
         {
-            if (ReferenceEquals(autoSelectionPreviewCancellationTokenSource, cancellationTokenSource))
+            if (Interlocked.CompareExchange(
+                    ref autoSelectionPreviewCancellationTokenSource,
+                    null,
+                    cancellationTokenSource) == cancellationTokenSource)
             {
                 cancellationTokenSource.Dispose();
-                autoSelectionPreviewCancellationTokenSource = null;
             }
         }
     }
 
     private void CancelAutomaticSelectionPreview()
     {
-        var previousCancellationTokenSource = autoSelectionPreviewCancellationTokenSource;
-        autoSelectionPreviewCancellationTokenSource = null;
-        if (previousCancellationTokenSource is null)
+        var previousCancellationTokenSource = Interlocked.Exchange(
+            ref autoSelectionPreviewCancellationTokenSource,
+            null);
+        DisposeCancellationTokenSource(previousCancellationTokenSource);
+    }
+
+    private static void DisposeCancellationTokenSource(CancellationTokenSource? cancellationTokenSource)
+    {
+        if (cancellationTokenSource is null)
             return;
 
-        previousCancellationTokenSource.Cancel();
-        previousCancellationTokenSource.Dispose();
+        try
+        {
+            cancellationTokenSource.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+        finally
+        {
+            cancellationTokenSource.Dispose();
+        }
     }
 
     private void ApplyAutomaticSelectionHighlight(string? matchedExecutablePath)

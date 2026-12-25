@@ -98,6 +98,8 @@ public partial class SecondaryMenuFrame : UserControl
     private FrameworkElement? observedHost;
     private IInputElement? dragCoordinateOrigin;
     private bool isDraggingWidth;
+    private bool hasMutatedSharedWidthDuringDrag;
+    private double dragStartSharedWidth;
     private double dragStartWidth;
     private double dragCurrentWidth;
     private double dragStartPointerX;
@@ -186,10 +188,7 @@ public partial class SecondaryMenuFrame : UserControl
 
     internal void ResetPanelWidthToDefault()
     {
-        var targetWidth = CalculateEffectivePanelWidth(
-            LauncherDefaults.DefaultSecondaryMenuWidth,
-            GetHostWidth());
-        ApplyPanelWidthChange(targetWidth, commit: true);
+        ApplyPanelWidthChange(LauncherDefaults.DefaultSecondaryMenuWidth, commit: true);
     }
 
     private static void OnSharedPanelWidthChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -211,7 +210,11 @@ public partial class SecondaryMenuFrame : UserControl
 
     private void SecondaryMenuFrame_OnUnloaded(object sender, RoutedEventArgs e)
     {
+        if (isDraggingWidth && hasMutatedSharedWidthDuringDrag)
+            RollbackPanelWidthOnUnload(dragStartSharedWidth);
+
         isDraggingWidth = false;
+        hasMutatedSharedWidthDuringDrag = false;
         dragCoordinateOrigin = null;
         DetachHostSizeObserver();
     }
@@ -272,6 +275,8 @@ public partial class SecondaryMenuFrame : UserControl
     private void ResizeThumb_OnDragStarted(object sender, DragStartedEventArgs e)
     {
         isDraggingWidth = true;
+        hasMutatedSharedWidthDuringDrag = false;
+        dragStartSharedWidth = GetSharedPanelWidth(this);
         dragStartWidth = EffectivePanelWidth;
         dragCurrentWidth = dragStartWidth;
         dragCoordinateOrigin = Window.GetWindow(this) ?? (IInputElement?)ResolveHostElement();
@@ -294,6 +299,7 @@ public partial class SecondaryMenuFrame : UserControl
             return;
 
         dragCurrentWidth = nextWidth;
+        hasMutatedSharedWidthDuringDrag = true;
         ApplyPanelWidthChange(nextWidth, commit: false);
     }
 
@@ -302,18 +308,31 @@ public partial class SecondaryMenuFrame : UserControl
         if (!isDraggingWidth)
             return;
 
+        var hadMutation = hasMutatedSharedWidthDuringDrag;
         isDraggingWidth = false;
+        hasMutatedSharedWidthDuringDrag = false;
         dragCoordinateOrigin = null;
 
         if (e.Canceled)
         {
-            if (Math.Abs(dragCurrentWidth - dragStartWidth) >= 0.5d)
-                ApplyPanelWidthChange(dragStartWidth, commit: false);
+            if (hadMutation)
+                ApplyPanelWidthChange(dragStartSharedWidth, commit: false);
             return;
         }
 
         if (Math.Abs(dragCurrentWidth - dragStartWidth) >= 0.5d)
             ApplyPanelWidthChange(dragCurrentWidth, commit: true);
+        else if (hadMutation)
+            ApplyPanelWidthChange(dragStartSharedWidth, commit: false);
+    }
+
+    private void RollbackPanelWidthOnUnload(double width)
+    {
+        var changedArgs = new SecondaryMenuWidthChangedEventArgs(PanelWidthChangedEvent, this, width);
+        if (dragCoordinateOrigin is UIElement originElement && !ReferenceEquals(originElement, this))
+            originElement.RaiseEvent(changedArgs);
+        else
+            RaiseEvent(changedArgs);
     }
 
     private void ApplyPanelWidthChange(double width, bool commit)

@@ -188,6 +188,66 @@ public sealed class InstanceJavaAutoSelectionHighlightTests
         }
     }
 
+    [Fact]
+    public async Task UnrecordedManualPortableJavaIsNotHighlightedAfterSwitchingBackToAuto()
+    {
+        var portableJava21 = new JavaRuntimeInfo(
+            "Java 21",
+            "21.0.99",
+            21,
+            "x64",
+            @"E:\Portable\jdk-21\bin\java.exe",
+            @"E:\Portable\jdk-21",
+            "Custom");
+        var discovery = new PortableFallbackDiscoveryService([Java17], portableJava21);
+        var selection = new JavaRuntimeSelectionService(discovery);
+        var viewModel = CreateViewModel(discovery, selection);
+
+        var instance = new GameInstance
+        {
+            Name = "MC 1.21.1",
+            VersionName = "1.21.1",
+            MinecraftVersion = "1.21.1",
+            Loader = LoaderKind.Fabric,
+            LoaderVersion = "0.16.10",
+            InstanceDirectory = @"D:\Games\MC\.minecraft\versions\1.21.1",
+            JavaSettingsMode = LaunchSettingsMode.PerInstance,
+            JavaSelectionMode = JavaSelectionMode.Manual,
+            SelectedJavaExecutablePath = portableJava21.ExecutablePath
+        };
+
+        viewModel.SetSelectedInstance(instance);
+        await viewModel.OnSectionActivatedAsync();
+
+        // 手动模式下应展示探测出的便携 Java 21
+        Assert.Equal(portableJava21.ExecutablePath, viewModel.SelectedInstanceJavaRuntime?.ExecutablePath);
+
+        // 切回自动选择时，未入库的便携 Java 21 不应被误高亮（实际启动 DiscoverAsync 不会找到它）
+        viewModel.SelectedInstanceJavaSelectionOption = viewModel.InstanceJavaSelectionOptions[0];
+        await viewModel.RefreshAutomaticSelectionPreviewAsync();
+        AssertAutoHighlightedPath(viewModel, expectedPath: null);
+    }
+
+    private sealed class PortableFallbackDiscoveryService(
+        IReadOnlyList<JavaRuntimeInfo> discoveredRuntimes,
+        JavaRuntimeInfo portableRuntime) : IJavaRuntimeDiscoveryService
+    {
+        public Task<IReadOnlyList<JavaRuntimeInfo>> DiscoverAsync(
+            string? minecraftDirectory,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(discoveredRuntimes);
+
+        public Task<IReadOnlyList<JavaRuntimeInfo>> SearchAllAsync(
+            string? minecraftDirectory,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(discoveredRuntimes);
+
+        public Task<JavaRuntimeInfo> DiscoverExecutableAsync(
+            string executablePath,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(portableRuntime);
+    }
+
     private static InstanceJavaSettingsViewModel CreateViewModel(
         IJavaRuntimeDiscoveryService discoveryService,
         IJavaRuntimeSelectionService selectionService)

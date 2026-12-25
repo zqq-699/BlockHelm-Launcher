@@ -54,18 +54,15 @@ internal sealed class InstanceDiskUsageService(ILogger<InstanceDiskUsageService>
             cancellationToken.ThrowIfCancellationRequested();
             var current = pendingDirectories.Pop();
 
-            if (!current.Exists)
-                continue;
-
-            // 跳过重解析点/符号链接，避免目录环或跨目录重复累计。
-            if (!string.Equals(current.FullName, fullRootPath, StringComparison.OrdinalIgnoreCase)
-                && (current.Attributes & FileAttributes.ReparsePoint) != 0)
-            {
-                continue;
-            }
-
             try
             {
+                if (!current.Exists)
+                    continue;
+
+                // 跳过重解析点/符号链接（含根目录本身），避免目录环或跨目录遍历。
+                if ((current.Attributes & FileAttributes.ReparsePoint) != 0)
+                    continue;
+
                 foreach (var entry in current.EnumerateFileSystemInfos())
                 {
                     cancellationToken.ThrowIfCancellationRequested();

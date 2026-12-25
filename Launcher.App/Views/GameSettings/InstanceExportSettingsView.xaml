@@ -57,11 +57,11 @@
                             </Grid.RowDefinitions>
 
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="2*" MinWidth="220" />
+                                <ColumnDefinition Width="2*" MinWidth="160" />
                                 <ColumnDefinition Width="16" />
-                                <ColumnDefinition Width="*" MinWidth="120" />
+                                <ColumnDefinition Width="*" MinWidth="96" />
                                 <ColumnDefinition Width="16" />
-                                <ColumnDefinition Width="*" MinWidth="120" />
+                                <ColumnDefinition Width="*" MinWidth="96" />
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Grid.Column="0">
@@ -130,7 +130,8 @@
                                     <ColumnDefinition Width="220" />
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Text="{x:Static res:Strings.GameSettings_ExportModpackTypeLabel}"
+                                <TextBlock Margin="0,0,16,0"
+                                           Text="{x:Static res:Strings.GameSettings_ExportModpackTypeLabel}"
                                            Style="{StaticResource SettingsOptionTextStyle}" />
 
                                 <controls:AnimatedComboBox Grid.Column="1"

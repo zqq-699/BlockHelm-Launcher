@@ -97,6 +97,9 @@ public sealed class JsonGameInstanceRepository : IGameInstanceRepository
     public bool CanReuseSettingsSnapshot(GameInstance previous, GameInstance current, bool allowOlderRead = false) =>
         InstanceSettingsFingerprint.CanReuseSnapshot(previous, current, allowOlderRead);
 
+    public void AdoptSettingsSnapshot(GameInstance target, GameInstance source) =>
+        InstanceSettingsFingerprint.AdoptObservation(target, source);
+
     public async Task<IReadOnlyList<GameInstance>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         var settings = await settingsService.LoadAsync(cancellationToken);

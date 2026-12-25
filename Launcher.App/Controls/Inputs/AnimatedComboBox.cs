@@ -17,7 +17,6 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
-using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -133,7 +132,6 @@ public class AnimatedComboBox : ComboBox
             typeof(AnimatedComboBox),
             new PropertyMetadata(null));
 
-    private readonly DependencyPropertyDescriptor dropDownDescriptor;
     private ToggleButton? toggleButton;
     private Popup? popup;
     private ListBox? popupListBox;
@@ -165,7 +163,6 @@ public class AnimatedComboBox : ComboBox
     private InputManager? popupInputManager;
     private Window? attachedHostWindow;
     private bool opensAbove;
-    private bool isDropDownDescriptorAttached;
     private bool hasPointerPressedInsideList;
     private bool openedFromPointerHover;
     private double currentCollapsedHeight = DefaultCollapsedHeight;
@@ -179,6 +176,10 @@ public class AnimatedComboBox : ComboBox
 
     static AnimatedComboBox()
     {
+        IsDropDownOpenProperty.OverrideMetadata(
+            typeof(AnimatedComboBox),
+            new FrameworkPropertyMetadata(OnIsDropDownOpenPropertyChanged));
+
         // Popup 与宿主页面属于不同的路由树；在 ScrollViewer 类处理器处提供最后一道外层滚动隔离。
         EventManager.RegisterClassHandler(
             typeof(ScrollViewer),
@@ -189,8 +190,6 @@ public class AnimatedComboBox : ComboBox
 
     public AnimatedComboBox()
     {
-        dropDownDescriptor = DependencyPropertyDescriptor.FromProperty(IsDropDownOpenProperty, typeof(ComboBox));
-        AttachDropDownDescriptor();
         Loaded += AnimatedComboBox_Loaded;
         Unloaded += AnimatedComboBox_Unloaded;
     }
@@ -271,9 +270,6 @@ public class AnimatedComboBox : ComboBox
         ResolvePopupContentParts();
 
         AttachPopup();
-        AttachPopupSurface();
-        AttachPopupListBox();
-        UpdateSelectionPresenterMode();
 
         if (IsPopupOpen)
         {
@@ -379,7 +375,13 @@ public class AnimatedComboBox : ComboBox
         return (opensAbove, clampedHeight);
     }
 
-    private void OnDropDownOpenChanged(object? sender, EventArgs e)
+    private static void OnIsDropDownOpenPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is AnimatedComboBox comboBox)
+            comboBox.OnDropDownOpenChanged();
+    }
+
+    private void OnDropDownOpenChanged()
     {
         if (IsDropDownOpen)
         {
@@ -1398,6 +1400,12 @@ public class AnimatedComboBox : ComboBox
         if (popupListBox is null)
             return;
 
+        popupListBox.SelectionChanged -= PopupListBox_SelectionChanged;
+        popupListBox.PreviewMouseLeftButtonDown -= PopupListBox_PreviewMouseLeftButtonDown;
+        popupListBox.PreviewMouseLeftButtonUp -= PopupListBox_PreviewMouseLeftButtonUp;
+        popupListBox.PreviewKeyDown -= PopupListBox_PreviewKeyDown;
+        popupListBox.PreviewMouseWheel -= PopupDropDown_PreviewMouseWheel;
+
         popupListBox.SelectionChanged += PopupListBox_SelectionChanged;
         popupListBox.PreviewMouseLeftButtonDown += PopupListBox_PreviewMouseLeftButtonDown;
         popupListBox.PreviewMouseLeftButtonUp += PopupListBox_PreviewMouseLeftButtonUp;
@@ -1409,6 +1417,9 @@ public class AnimatedComboBox : ComboBox
     {
         if (popupSurface is null)
             return;
+
+        popupSurface.Loaded -= PopupSurface_Loaded;
+        popupSurface.PreviewMouseWheel -= PopupDropDown_PreviewMouseWheel;
 
         popupSurface.Loaded += PopupSurface_Loaded;
         popupSurface.PreviewMouseWheel += PopupDropDown_PreviewMouseWheel;
@@ -1439,22 +1450,16 @@ public class AnimatedComboBox : ComboBox
 
     private void AnimatedComboBox_Loaded(object sender, RoutedEventArgs e)
     {
-        AttachDropDownDescriptor();
         ResolvePopupContentParts();
+        AttachPopup();
     }
 
     private void AnimatedComboBox_Unloaded(object sender, RoutedEventArgs e)
     {
-        animationGeneration++;
-        StopAllMorphAnimations();
-        RestoreToggleButtonVisibility();
+        ForceCloseImmediate();
         DetachPopupListBox();
         DetachPopupSurface();
-        DeactivatePopupWheelIsolation();
-        DetachPopupInputGuard();
-        DetachHostWindowGuard();
         DetachPopup();
-        DetachDropDownDescriptor();
     }
 
     private void AttachHostWindowGuard()
@@ -1487,24 +1492,6 @@ public class AnimatedComboBox : ComboBox
             ForceCloseImmediate();
     }
 
-    private void AttachDropDownDescriptor()
-    {
-        if (isDropDownDescriptorAttached)
-            return;
-
-        dropDownDescriptor.AddValueChanged(this, OnDropDownOpenChanged);
-        isDropDownDescriptorAttached = true;
-    }
-
-    private void DetachDropDownDescriptor()
-    {
-        if (!isDropDownDescriptorAttached)
-            return;
-
-        dropDownDescriptor.RemoveValueChanged(this, OnDropDownOpenChanged);
-        isDropDownDescriptorAttached = false;
-    }
-
     private void DetachPopupSurface()
     {
         if (popupSurface is null)
@@ -1525,6 +1512,9 @@ public class AnimatedComboBox : ComboBox
     {
         if (popup is null)
             return;
+
+        popup.Opened -= Popup_Opened;
+        popup.Closed -= Popup_Closed;
 
         popup.Opened += Popup_Opened;
         popup.Closed += Popup_Closed;
@@ -1569,14 +1559,14 @@ public class AnimatedComboBox : ComboBox
     private void PopupListBox_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         // 只响应在列表内按下的点击，避免 ToggleButton ClickMode=Press 展开后同一次抬手立即把菜单关掉。
-        if (!IsDropDownOpen || !hasPointerPressedInsideList || sender is not ListBox listBox || e.OriginalSource is not DependencyObject source)
+        var pressedInsideList = hasPointerPressedInsideList;
+        hasPointerPressedInsideList = false;
+
+        if (!IsDropDownOpen || !pressedInsideList || sender is not ListBox listBox || e.OriginalSource is not DependencyObject source)
             return;
 
         if (ItemsControl.ContainerFromElement(listBox, source) is ListBoxItem { IsEnabled: true })
-        {
-            hasPointerPressedInsideList = false;
             IsDropDownOpen = false;
-        }
     }
 
     private void PopupListBox_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -1722,24 +1712,25 @@ public class AnimatedComboBox : ComboBox
 
     private bool IsCursorOverPopupSurface()
     {
-        if (popupSurface is null || !GetCursorPos(out var cursor))
+        if (popupSurface is not { IsLoaded: true, ActualWidth: > 0, ActualHeight: > 0 }
+            || PresentationSource.FromVisual(popupSurface) is null
+            || !GetCursorPos(out var cursor))
+        {
             return false;
+        }
 
-        var point = popupSurface.PointFromScreen(new Point(cursor.X, cursor.Y));
-        return point.X >= 0
-            && point.Y >= 0
-            && point.X <= popupSurface.ActualWidth
-            && point.Y <= popupSurface.ActualHeight;
-    }
-
-    private void UpdateSelectionPresenterMode()
-    {
-        if (selectionTextBlock is null || selectionContentPresenter is null)
-            return;
-
-        var useSelectionTemplate = SelectionItemTemplate is not null || SelectionItemTemplateSelector is not null;
-        selectionTextBlock.Visibility = useSelectionTemplate ? Visibility.Collapsed : Visibility.Visible;
-        selectionContentPresenter.Visibility = useSelectionTemplate ? Visibility.Visible : Visibility.Collapsed;
+        try
+        {
+            var point = popupSurface.PointFromScreen(new Point(cursor.X, cursor.Y));
+            return point.X >= 0
+                && point.Y >= 0
+                && point.X <= popupSurface.ActualWidth
+                && point.Y <= popupSurface.ActualHeight;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     private void StopPopupScrollAnimation()

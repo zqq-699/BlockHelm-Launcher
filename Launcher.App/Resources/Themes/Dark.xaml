@@ -386,5 +386,81 @@
                       Direction="270"
                       Opacity="0.68"
                       ShadowDepth="4" />
+    <LinearGradientBrush x:Key="ComboBoxPopupShadowTopBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0.00" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.30" Color="{StaticResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="0.56" Color="{StaticResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.78" Color="{StaticResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.92" Color="{StaticResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="1.00" Color="{StaticResource Color.SecondaryMenu.Shadow}" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="ComboBoxPopupShadowBottomBrush" StartPoint="0,1" EndPoint="0,0">
+        <GradientStop Offset="0.00" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.30" Color="{StaticResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="0.56" Color="{StaticResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.78" Color="{StaticResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.92" Color="{StaticResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="1.00" Color="{StaticResource Color.SecondaryMenu.Shadow}" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="ComboBoxPopupShadowLeftBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0.00" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.30" Color="{StaticResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="0.56" Color="{StaticResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.78" Color="{StaticResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.92" Color="{StaticResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="1.00" Color="{StaticResource Color.SecondaryMenu.Shadow}" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="ComboBoxPopupShadowRightBrush" StartPoint="1,0" EndPoint="0,0">
+        <GradientStop Offset="0.00" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.30" Color="{StaticResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="0.56" Color="{StaticResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.78" Color="{StaticResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.92" Color="{StaticResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="1.00" Color="{StaticResource Color.SecondaryMenu.Shadow}" />
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="ComboBoxPopupShadowCornerTopLeftBrush"
+                         Center="1,1" GradientOrigin="1,1" RadiusX="1" RadiusY="1">
+        <GradientStop Offset="0.0000" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2221" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2222" Color="{StaticResource Color.SecondaryMenu.Shadow}" />
+        <GradientStop Offset="0.2844" Color="{StaticResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="0.3933" Color="{StaticResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.5644" Color="{StaticResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.7667" Color="{StaticResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="1.0000" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="ComboBoxPopupShadowCornerTopRightBrush"
+                         Center="0,1" GradientOrigin="0,1" RadiusX="1" RadiusY="1">
+        <GradientStop Offset="0.0000" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2221" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2222" Color="{StaticResource Color.SecondaryMenu.Shadow}" />
+        <GradientStop Offset="0.2844" Color="{StaticResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="0.3933" Color="{StaticResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.5644" Color="{StaticResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.7667" Color="{StaticResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="1.0000" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="ComboBoxPopupShadowCornerBottomLeftBrush"
+                         Center="1,0" GradientOrigin="1,0" RadiusX="1" RadiusY="1">
+        <GradientStop Offset="0.0000" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2221" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2222" Color="{StaticResource Color.SecondaryMenu.Shadow}" />
+        <GradientStop Offset="0.2844" Color="{StaticResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="0.3933" Color="{StaticResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.5644" Color="{StaticResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.7667" Color="{StaticResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="1.0000" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="ComboBoxPopupShadowCornerBottomRightBrush"
+                         Center="0,0" GradientOrigin="0,0" RadiusX="1" RadiusY="1">
+        <GradientStop Offset="0.0000" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2221" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+        <GradientStop Offset="0.2222" Color="{StaticResource Color.SecondaryMenu.Shadow}" />
+        <GradientStop Offset="0.2844" Color="{StaticResource Color.SecondaryMenu.Shadow.Strong}" />
+        <GradientStop Offset="0.3933" Color="{StaticResource Color.SecondaryMenu.Shadow.Medium}" />
+        <GradientStop Offset="0.5644" Color="{StaticResource Color.SecondaryMenu.Shadow.Soft}" />
+        <GradientStop Offset="0.7667" Color="{StaticResource Color.SecondaryMenu.Shadow.Faint}" />
+        <GradientStop Offset="1.0000" Color="{StaticResource Color.SecondaryMenu.Shadow.Transparent}" />
+    </RadialGradientBrush>
     <Color x:Key="Color.Accent.Primary">#2196F3</Color>
 </ResourceDictionary>

@@ -26,6 +26,7 @@
         <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
     <Style x:Key="ManagementListSectionHeaderTextStyle" TargetType="TextBlock">
@@ -87,18 +88,29 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="{Binding DisplayName}"
+            <Grid HorizontalAlignment="Left"
+                  Margin="0,0,12,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0"
+                           Text="{Binding DisplayName}"
                            Foreground="{DynamicResource Brush.F4F4F4}"
                            FontSize="13"
                            FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center" />
-                <TextBlock Text="{Binding VersionText}"
+                <TextBlock Grid.Column="1"
+                           Text="{Binding VersionText}"
                            Margin="10,0,0,0"
                            Foreground="{DynamicResource LauncherTextSecondaryBrush}"
                            FontSize="12"
                            VerticalAlignment="Center" />
-                <Border Margin="8,0,0,0"
+                <Border Grid.Column="2"
+                        Margin="8,0,0,0"
                         MinWidth="24"
                         Padding="6,1,6,1"
                         VerticalAlignment="Center"
@@ -112,7 +124,7 @@
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center" />
                 </Border>
-            </StackPanel>
+            </Grid>
 
             <TextBlock Grid.Column="1"
                        Text="{Binding Architecture}"

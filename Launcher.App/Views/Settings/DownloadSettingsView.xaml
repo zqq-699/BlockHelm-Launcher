@@ -63,7 +63,8 @@
                             <ColumnDefinition Width="220" />
                         </Grid.ColumnDefinitions>
 
-                        <TextBlock Text="{x:Static res:Strings.Settings_MaximumDownloadThreadsLabel}"
+                        <TextBlock Margin="0,0,16,0"
+                                   Text="{x:Static res:Strings.Settings_MaximumDownloadThreadsLabel}"
                                    Style="{StaticResource SettingsOptionTextStyle}" />
 
                         <Grid Grid.Column="1"

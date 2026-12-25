@@ -51,6 +51,17 @@ internal static class InstanceSettingsFingerprint
 
     internal static bool IsObserved(GameInstance instance) => Snapshots.TryGetValue(instance, out _);
 
+    internal static void AdoptObservation(GameInstance target, GameInstance source)
+    {
+        if (!Snapshots.TryGetValue(source, out var snapshot)
+            || !MinecraftDirectoryPath.Equals(snapshot.Directory, target.InstanceDirectory))
+        {
+            return;
+        }
+
+        Observe(target, snapshot.SettingsDigest);
+    }
+
     internal static void EnsureCurrent(GameInstance instance)
     {
         if (!Snapshots.TryGetValue(instance, out var snapshot)

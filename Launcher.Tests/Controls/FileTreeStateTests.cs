@@ -76,4 +76,46 @@ public sealed class FileTreeStateTests
         Assert.False(config.IsChecked);
         Assert.Empty(tree.GetCheckedRelativePaths());
     }
+
+    [Fact]
+    public void BulkOperationsBatchVisibleNodesUpdatesAndRaiseSingleReset()
+    {
+        var tree = new FileTreeState();
+        var resetCount = 0;
+        var nonBatchCollectionChanges = 0;
+        tree.VisibleNodesReset += (_, _) => resetCount++;
+        tree.VisibleNodes.CollectionChanged += (_, _) =>
+        {
+            if (!tree.IsBatchUpdating)
+                nonBatchCollectionChanges++;
+        };
+
+        var root = new FileTreeNode("config", "config", isDirectory: true, isExpanded: false);
+        for (var i = 0; i < 20; i++)
+            root.AddChild(new FileTreeNode($"file-{i}.toml", $"config/file-{i}.toml", isDirectory: false));
+
+        tree.SetRoots([root]);
+        tree.ExpandAll();
+        tree.CollapseAll();
+
+        Assert.Equal(3, resetCount);
+        Assert.Equal(0, nonBatchCollectionChanges);
+        Assert.Equal(["config"], tree.VisibleNodes.Select(node => node.Name));
+    }
+
+    [Fact]
+    public void SetExpandedTrueWhileDescendantsStillVisibleDoesNotDuplicateNodes()
+    {
+        var folder = new FileTreeNode("config", "config", isDirectory: true, isExpanded: true);
+        folder.AddChild(new FileTreeNode("a.toml", "config/a.toml", isDirectory: false));
+        folder.AddChild(new FileTreeNode("b.toml", "config/b.toml", isDirectory: false));
+        var tree = new FileTreeState([folder]);
+
+        // 模拟收起退场动画等待期：节点先置 IsExpanded=false，但后代尚未从 VisibleNodes 移除。
+        folder.IsExpanded = false;
+        tree.SetExpanded(folder, true);
+
+        Assert.True(folder.IsExpanded);
+        Assert.Equal(["config", "a.toml", "b.toml"], tree.VisibleNodes.Select(node => node.Name));
+    }
 }

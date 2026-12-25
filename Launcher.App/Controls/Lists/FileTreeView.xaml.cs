@@ -20,6 +20,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -46,15 +47,19 @@ public partial class FileTreeView : UserControl
     private readonly Dictionary<FileTreeNode, int> nodeTransitionGenerations = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<FileTreeNode, FileTreeCollapseSpacer> activeSpacers = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<FileTreeNode> pendingEntranceNodes = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<FrameworkElement, int> rowAnimationGenerations = new(ReferenceEqualityComparer.Instance);
+    private readonly List<FileTreeNode> pendingCollapseNodes = [];
+    private readonly ConditionalWeakTable<FrameworkElement, StrongBox<int>> rowAnimationGenerations = new();
+    private readonly ConditionalWeakTable<Border, FileTreeCollapseSpacer> animatedSpacersByBorder = new();
     private readonly List<ActiveLayoutShift> activeLayoutShifts = [];
     private FileTreeState? subscribedTree;
+    private bool isTreeEventsSubscribed;
     private bool isSyncingDisplayItems;
     private int treeRevision;
 
     public FileTreeView()
     {
         InitializeComponent();
+        Loaded += FileTreeView_Loaded;
         Unloaded += FileTreeView_Unloaded;
     }
 
@@ -72,18 +77,30 @@ public partial class FileTreeView : UserControl
             view.AttachTree(e.NewValue as FileTreeState);
     }
 
+    private void FileTreeView_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (subscribedTree is not null && !isTreeEventsSubscribed)
+        {
+            SubscribeTreeEvents(subscribedTree);
+            RebuildDisplayItemsFromTree();
+        }
+    }
+
     private void FileTreeView_Unloaded(object sender, RoutedEventArgs e)
     {
+        CommitPendingCollapses();
         treeRevision++;
         CancelLayoutShifts();
         pendingEntranceNodes.Clear();
+        nodeTransitionGenerations.Clear();
         ClearAllSpacers();
+        UnsubscribeTreeEvents();
     }
 
     private void AttachTree(FileTreeState? nextTree)
     {
-        if (subscribedTree is not null)
-            subscribedTree.VisibleNodes.CollectionChanged -= VisibleNodes_CollectionChanged;
+        CommitPendingCollapses();
+        UnsubscribeTreeEvents();
 
         subscribedTree = nextTree;
         treeRevision++;
@@ -95,16 +112,75 @@ public partial class FileTreeView : UserControl
         RebuildDisplayItemsFromTree();
 
         if (subscribedTree is not null)
-            subscribedTree.VisibleNodes.CollectionChanged += VisibleNodes_CollectionChanged;
+            SubscribeTreeEvents(subscribedTree);
     }
 
-    private void VisibleNodes_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    private void SubscribeTreeEvents(FileTreeState tree)
+    {
+        if (isTreeEventsSubscribed)
+            return;
+
+        tree.VisibleNodes.CollectionChanged += VisibleNodes_CollectionChanged;
+        tree.VisibleNodesReset += Tree_VisibleNodesReset;
+        isTreeEventsSubscribed = true;
+    }
+
+    private void UnsubscribeTreeEvents()
+    {
+        if (!isTreeEventsSubscribed || subscribedTree is null)
+            return;
+
+        subscribedTree.VisibleNodes.CollectionChanged -= VisibleNodes_CollectionChanged;
+        subscribedTree.VisibleNodesReset -= Tree_VisibleNodesReset;
+        isTreeEventsSubscribed = false;
+    }
+
+    private void Tree_VisibleNodesReset(object? sender, EventArgs e)
     {
         if (isSyncingDisplayItems)
             return;
 
-        // 外部代码直接调用 ExpandAll/CollapseAll/SetRoots 时同步视图集合。
+        ResetAndRebuildDisplayItems();
+    }
+
+    private void VisibleNodes_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (isSyncingDisplayItems || subscribedTree is null || subscribedTree.IsBatchUpdating)
+            return;
+
+        // 外部单次增量变更（如代码直接调用 SetExpanded）尽量避免全量重建。
+        if (e.Action is NotifyCollectionChangedAction.Add && e.NewItems is { Count: > 0 } && activeSpacers.Count == 0)
+        {
+            var insertIndex = Math.Clamp(e.NewStartingIndex, 0, DisplayItems.Count);
+            foreach (var item in e.NewItems)
+            {
+                if (item is not null)
+                    DisplayItems.Insert(insertIndex++, item);
+            }
+
+            return;
+        }
+
+        if (e.Action is NotifyCollectionChangedAction.Remove && e.OldItems is { Count: > 0 } && activeSpacers.Count == 0)
+        {
+            foreach (var item in e.OldItems)
+            {
+                if (item is not null)
+                    DisplayItems.Remove(item);
+            }
+
+            return;
+        }
+
+        CommitPendingCollapses();
+        ResetAndRebuildDisplayItems();
+    }
+
+    private void ResetAndRebuildDisplayItems()
+    {
         treeRevision++;
+        pendingCollapseNodes.Clear();
+        nodeTransitionGenerations.Clear();
         CancelLayoutShifts();
         pendingEntranceNodes.Clear();
         activeSpacers.Clear();
@@ -119,6 +195,37 @@ public partial class FileTreeView : UserControl
 
         foreach (var node in subscribedTree.VisibleNodes)
             DisplayItems.Add(node);
+    }
+
+    private void CommitPendingCollapses()
+    {
+        if (pendingCollapseNodes.Count == 0 || subscribedTree is null)
+        {
+            pendingCollapseNodes.Clear();
+            return;
+        }
+
+        var nodes = pendingCollapseNodes.ToArray();
+        pendingCollapseNodes.Clear();
+
+        isSyncingDisplayItems = true;
+        try
+        {
+            foreach (var node in nodes)
+            {
+                if (node.IsExpanded)
+                    continue;
+
+                var descendants = subscribedTree.GetVisibleDescendants(node);
+                subscribedTree.CommitCollapse(node);
+                if (descendants.Count > 0)
+                    RemoveNodesFromDisplay(descendants);
+            }
+        }
+        finally
+        {
+            isSyncingDisplayItems = false;
+        }
     }
 
     private void ExpandButton_Click(object sender, RoutedEventArgs e)
@@ -165,11 +272,12 @@ public partial class FileTreeView : UserControl
 
         var generation = NextNodeGeneration(node);
         var revision = treeRevision;
+        pendingCollapseNodes.Remove(node);
 
         CancelLayoutShifts();
         var previousTops = CaptureContainerTops();
 
-        // 若该目录正处于收起占位收缩期，先清掉占位项再无缝插入子节点。
+        // 先清掉该目录自身残留占位项；后续展开节点集合内的嵌套占位项一并清理。
         RemoveSpacerForNode(node);
 
         IReadOnlyList<FileTreeNode> insertedNodes;
@@ -178,7 +286,12 @@ public partial class FileTreeView : UserControl
         {
             insertedNodes = subscribedTree.ExpandAndCollectInsertedNodes(node);
             foreach (var child in insertedNodes)
+            {
+                if (child.IsExpanded)
+                    pendingCollapseNodes.Remove(child);
+                RemoveSpacerForNode(child);
                 pendingEntranceNodes.Add(child);
+            }
 
             InsertMissingNodesIntoDisplay(node, insertedNodes);
         }
@@ -194,11 +307,19 @@ public partial class FileTreeView : UserControl
         foreach (var child in insertedNodes)
         {
             if (PART_TreeListBox.ItemContainerGenerator.ContainerFromItem(child) is ListBoxItem container
-                && IsContainerInViewport(container)
                 && FindRowContent(container) is { } rowContent)
             {
-                HoldRowPendingVisual(rowContent);
-                entranceRows.Add((child, rowContent));
+                if (IsContainerInViewport(container))
+                {
+                    HoldRowPendingVisual(rowContent);
+                    entranceRows.Add((child, rowContent));
+                }
+                else
+                {
+                    // 已实现但在视口外的行（如收起中途滚动出视口又被重新展开），必须立刻复位可见度。
+                    pendingEntranceNodes.Remove(child);
+                    ResetRowVisual(rowContent);
+                }
             }
             else
             {
@@ -242,6 +363,9 @@ public partial class FileTreeView : UserControl
         if (descendants.Count == 0)
             return;
 
+        if (!pendingCollapseNodes.Contains(node))
+            pendingCollapseNodes.Add(node);
+
         foreach (var child in descendants)
             pendingEntranceNodes.Remove(child);
 
@@ -279,8 +403,11 @@ public partial class FileTreeView : UserControl
             || node.IsExpanded
             || subscribedTree is null)
         {
+            pendingCollapseNodes.Remove(node);
             return;
         }
+
+        pendingCollapseNodes.Remove(node);
 
         var collapseHeight = visibleRows.Count > 0
             ? visibleRows.Sum(item => item.Height)
@@ -292,8 +419,10 @@ public partial class FileTreeView : UserControl
         isSyncingDisplayItems = true;
         try
         {
+            // 等待退场动画期间，用户可能展开了某个子节点；此处需重新快照当前可见后代再统一清理。
+            var currentDescendants = subscribedTree.GetVisibleDescendants(node);
             subscribedTree.CommitCollapse(node);
-            RemoveNodesFromDisplay(descendants);
+            RemoveNodesFromDisplay(currentDescendants);
 
             var parentDisplayIndex = DisplayItems.IndexOf(node);
             if (parentDisplayIndex >= 0 && collapseHeight > 0.5)
@@ -330,16 +459,29 @@ public partial class FileTreeView : UserControl
         if (parentDisplayIndex < 0)
             return;
 
+        var existingSet = new HashSet<object>(DisplayItems, ReferenceEqualityComparer.Instance);
         var insertIndex = parentDisplayIndex + 1;
         foreach (var child in nodes)
         {
+            while (insertIndex < DisplayItems.Count && DisplayItems[insertIndex] is FileTreeCollapseSpacer)
+                insertIndex++;
+
             if (insertIndex < DisplayItems.Count && ReferenceEquals(DisplayItems[insertIndex], child))
             {
                 insertIndex++;
                 continue;
             }
 
+            if (existingSet.Contains(child))
+            {
+                var existingIndex = DisplayItems.IndexOf(child);
+                if (existingIndex >= 0)
+                    insertIndex = existingIndex + 1;
+                continue;
+            }
+
             DisplayItems.Insert(insertIndex++, child);
+            existingSet.Add(child);
         }
     }
 
@@ -387,8 +529,31 @@ public partial class FileTreeView : UserControl
 
     private void CollapseSpacer_Loaded(object sender, RoutedEventArgs e)
     {
-        if (sender is not Border { DataContext: FileTreeCollapseSpacer spacer } border)
+        if (sender is Border border)
+            StartCollapseSpacerAnimationIfNeeded(border);
+    }
+
+    private void CollapseSpacer_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is Border border)
+            StartCollapseSpacerAnimationIfNeeded(border);
+    }
+
+    private void StartCollapseSpacerAnimationIfNeeded(Border border)
+    {
+        if (border.DataContext is not FileTreeCollapseSpacer spacer)
+        {
+            border.BeginAnimation(HeightProperty, null);
+            animatedSpacersByBorder.Remove(border);
             return;
+        }
+
+        if (animatedSpacersByBorder.TryGetValue(border, out var previous) && ReferenceEquals(previous, spacer))
+            return;
+
+        animatedSpacersByBorder.AddOrUpdate(border, spacer);
+        border.BeginAnimation(HeightProperty, null);
+        border.Height = spacer.Height;
 
         var animation = new DoubleAnimation(spacer.Height, 0, spacer.Duration)
         {
@@ -406,7 +571,21 @@ public partial class FileTreeView : UserControl
     private void RowContent_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (sender is FrameworkElement row)
+        {
+            ClearRecycledContainerLayoutShift(row);
             SyncRowInitialVisual(row);
+        }
+    }
+
+    private void ClearRecycledContainerLayoutShift(FrameworkElement row)
+    {
+        var container = FindAncestor<ListBoxItem>(row);
+        if (container is null)
+            return;
+
+        var removed = activeLayoutShifts.RemoveAll(shift => ReferenceEquals(shift.Container, container));
+        if (removed > 0)
+            container.RenderTransform = null;
     }
 
     private void SyncRowInitialVisual(FrameworkElement row)
@@ -417,9 +596,18 @@ public partial class FileTreeView : UserControl
             ResetRowVisual(row);
     }
 
+    private int IncrementRowAnimationGeneration(FrameworkElement row)
+    {
+        var box = rowAnimationGenerations.GetOrCreateValue(row);
+        return ++box.Value;
+    }
+
+    private int GetRowAnimationGeneration(FrameworkElement row) =>
+        rowAnimationGenerations.TryGetValue(row, out var box) ? box.Value : 0;
+
     private void HoldRowPendingVisual(FrameworkElement row)
     {
-        rowAnimationGenerations[row] = rowAnimationGenerations.GetValueOrDefault(row) + 1;
+        IncrementRowAnimationGeneration(row);
         row.BeginAnimation(OpacityProperty, null);
         row.Opacity = 0;
         row.RenderTransform = null;
@@ -427,7 +615,7 @@ public partial class FileTreeView : UserControl
 
     private void ResetRowVisual(FrameworkElement row)
     {
-        rowAnimationGenerations[row] = rowAnimationGenerations.GetValueOrDefault(row) + 1;
+        IncrementRowAnimationGeneration(row);
         row.BeginAnimation(OpacityProperty, null);
         row.Opacity = 1;
         row.RenderTransform = null;
@@ -454,8 +642,7 @@ public partial class FileTreeView : UserControl
         row.BeginAnimation(OpacityProperty, null);
         row.Opacity = 0;
 
-        var generation = rowAnimationGenerations.GetValueOrDefault(row) + 1;
-        rowAnimationGenerations[row] = generation;
+        var generation = IncrementRowAnimationGeneration(row);
 
         var fade = new DoubleAnimation(0, 1, duration)
         {
@@ -464,7 +651,7 @@ public partial class FileTreeView : UserControl
         };
         fade.Completed += (_, _) =>
         {
-            if (rowAnimationGenerations.GetValueOrDefault(row) == generation)
+            if (GetRowAnimationGeneration(row) == generation)
                 ResetRowVisual(row);
         };
         row.BeginAnimation(OpacityProperty, fade);
@@ -507,7 +694,7 @@ public partial class FileTreeView : UserControl
         row.BeginAnimation(OpacityProperty, null);
         row.Opacity = opacity;
 
-        rowAnimationGenerations[row] = rowAnimationGenerations.GetValueOrDefault(row) + 1;
+        IncrementRowAnimationGeneration(row);
 
         row.BeginAnimation(
             OpacityProperty,

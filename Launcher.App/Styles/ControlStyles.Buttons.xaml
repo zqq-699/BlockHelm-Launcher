@@ -853,6 +853,7 @@
                             <Setter TargetName="Track" Property="Background" Value="{DynamicResource Brush.434343}" />
                             <Setter TargetName="TrackOutline" Property="BorderBrush" Value="{DynamicResource Brush.Accent.Border}" />
                             <Setter TargetName="ActiveTrack" Property="Background" Value="{DynamicResource Brush.Accent.Border}" />
+                            <Setter TargetName="ActiveTrack" Property="Opacity" Value="1" />
                             <Setter TargetName="ThumbVisual" Property="Background" Value="{DynamicResource Brush.FFFFFF}" />
                             <Setter TargetName="Thumb" Property="Opacity" Value="0.82" />
                         </MultiTrigger>

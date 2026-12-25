@@ -81,6 +81,8 @@ public partial class HomeLaunchGameListView : UserControl
     private DispatcherTimer? collapseDelayTimer;
     private IInputElement? dragCoordinateOrigin;
     private bool isDraggingWidth;
+    private bool hasMutatedSharedWidthDuringDrag;
+    private double dragStartSharedWidth;
     private double dragStartWidth;
     private double dragCurrentWidth;
     private double dragStartPointerX;
@@ -249,7 +251,11 @@ public partial class HomeLaunchGameListView : UserControl
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        if (isDraggingWidth && hasMutatedSharedWidthDuringDrag)
+            RollbackPanelWidthOnUnload(dragStartSharedWidth);
+
         isDraggingWidth = false;
+        hasMutatedSharedWidthDuringDrag = false;
         dragCoordinateOrigin = null;
         isProgressiveBlurActive = false;
         VerticalEdgeOpacityMask.SetIsEnabled(HomeLaunchProgressiveBlurLayer, false);
@@ -532,10 +538,7 @@ public partial class HomeLaunchGameListView : UserControl
         if (e.ClickCount == 2)
         {
             e.Handled = true;
-            var targetWidth = SecondaryMenuFrame.CalculateEffectivePanelWidth(
-                LauncherDefaults.DefaultSecondaryMenuWidth,
-                GetHostWidth());
-            ApplyPanelWidthChange(targetWidth, commit: true);
+            ApplyPanelWidthChange(LauncherDefaults.DefaultSecondaryMenuWidth, commit: true);
         }
     }
 
@@ -543,6 +546,8 @@ public partial class HomeLaunchGameListView : UserControl
     {
         collapseDelayTimer?.Stop();
         isDraggingWidth = true;
+        hasMutatedSharedWidthDuringDrag = false;
+        dragStartSharedWidth = SecondaryMenuFrame.GetSharedPanelWidth(this);
         dragStartWidth = GetEffectivePanelWidth();
         dragCurrentWidth = dragStartWidth;
         dragCoordinateOrigin = Window.GetWindow(this) ?? (IInputElement?)HomeLaunchFloatingLayer;
@@ -564,6 +569,7 @@ public partial class HomeLaunchGameListView : UserControl
             return;
 
         dragCurrentWidth = nextWidth;
+        hasMutatedSharedWidthDuringDrag = true;
         ApplyPanelWidthChange(nextWidth, commit: false);
     }
 
@@ -572,21 +578,39 @@ public partial class HomeLaunchGameListView : UserControl
         if (!isDraggingWidth)
             return;
 
+        var hadMutation = hasMutatedSharedWidthDuringDrag;
         isDraggingWidth = false;
+        hasMutatedSharedWidthDuringDrag = false;
         dragCoordinateOrigin = null;
 
         if (e.Canceled)
         {
-            if (Math.Abs(dragCurrentWidth - dragStartWidth) >= 0.5d)
-                ApplyPanelWidthChange(dragStartWidth, commit: false);
+            if (hadMutation)
+                ApplyPanelWidthChange(dragStartSharedWidth, commit: false);
         }
         else if (Math.Abs(dragCurrentWidth - dragStartWidth) >= 0.5d)
         {
             ApplyPanelWidthChange(dragCurrentWidth, commit: true);
         }
+        else if (hadMutation)
+        {
+            ApplyPanelWidthChange(dragStartSharedWidth, commit: false);
+        }
 
         if (isPointerExpanded && !IsPointerOverMenu())
             SetPointerExpanded(false);
+    }
+
+    private void RollbackPanelWidthOnUnload(double width)
+    {
+        var changedArgs = new SecondaryMenuWidthChangedEventArgs(
+            SecondaryMenuFrame.PanelWidthChangedEvent,
+            this,
+            width);
+        if (dragCoordinateOrigin is UIElement originElement && !ReferenceEquals(originElement, this))
+            originElement.RaiseEvent(changedArgs);
+        else
+            RaiseEvent(changedArgs);
     }
 
     private void ApplyPanelWidthChange(double width, bool commit)
@@ -769,16 +793,19 @@ public partial class HomeLaunchGameListView : UserControl
 
     private double GetEmptyStateTextHeight()
     {
-        if (HomeLaunchEmptyStateText.ActualHeight > 0)
-            return HomeLaunchEmptyStateText.ActualHeight;
-
         var availableWidth = Math.Max(
             0,
             GetEffectivePanelWidth()
             - HomeLaunchEmptyStateText.Margin.Left
             - HomeLaunchEmptyStateText.Margin.Right);
-        HomeLaunchEmptyStateText.Measure(new Size(availableWidth, double.PositiveInfinity));
-        return HomeLaunchEmptyStateText.DesiredSize.Height;
+        if (availableWidth > 0)
+        {
+            HomeLaunchEmptyStateText.Measure(new Size(availableWidth, double.PositiveInfinity));
+            if (HomeLaunchEmptyStateText.DesiredSize.Height > 0)
+                return HomeLaunchEmptyStateText.DesiredSize.Height;
+        }
+
+        return HomeLaunchEmptyStateText.ActualHeight;
     }
 
     private FrameworkElement? GetSelectedItemContainer(HomeLaunchInstanceItem selectedItem)

@@ -162,37 +162,38 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{x:Static res:Strings.Settings_BackgroundImageSelectionLabel}"
+                                <TextBlock Margin="0,0,16,0"
+                                           Text="{x:Static res:Strings.Settings_BackgroundImageSelectionLabel}"
+                                           TextWrapping="Wrap"
                                            Style="{StaticResource SettingsOptionTextStyle}" />
                                 <TextBlock Margin="0,2,16,0"
                                            Text="{x:Static res:Strings.Settings_BackgroundImageSelectionDescription}"
                                            Style="{StaticResource SettingsDescriptionTextStyle}" />
                             </StackPanel>
 
-                            <Button Grid.Column="1"
-                                    VerticalAlignment="Center"
-                                    Content="{x:Static res:Strings.Settings_BackgroundImageOpenFolderButton}"
-                                    Command="{Binding OpenLauncherBackgroundImageFolderCommand}"
-                                    Style="{StaticResource LauncherDialogButtonStyle}" />
+                            <StackPanel Grid.Column="1"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Center">
+                                <Button Margin="0,0,10,0"
+                                        VerticalAlignment="Center"
+                                        Content="{x:Static res:Strings.Settings_BackgroundImageOpenFolderButton}"
+                                        Command="{Binding OpenLauncherBackgroundImageFolderCommand}"
+                                        Style="{StaticResource LauncherDialogButtonStyle}" />
 
-                            <Button Grid.Column="2"
-                                    Margin="10,0,0,0"
-                                    VerticalAlignment="Center"
-                                    Content="{x:Static res:Strings.Settings_BackgroundImageRefreshButton}"
-                                    Command="{Binding RefreshLauncherBackgroundImageCommand}"
-                                    Style="{StaticResource LauncherDialogButtonStyle}" />
+                                <Button Margin="0,0,10,0"
+                                        VerticalAlignment="Center"
+                                        Content="{x:Static res:Strings.Settings_BackgroundImageRefreshButton}"
+                                        Command="{Binding RefreshLauncherBackgroundImageCommand}"
+                                        Style="{StaticResource LauncherDialogButtonStyle}" />
 
-                            <Button Grid.Column="3"
-                                    Margin="10,0,0,0"
-                                    VerticalAlignment="Center"
-                                    Content="{x:Static res:Strings.Settings_BackgroundImageClearButton}"
-                                    Command="{Binding ClearLauncherBackgroundImagesCommand}"
-                                    Style="{StaticResource LauncherDangerDialogButtonStyle}" />
+                                <Button VerticalAlignment="Center"
+                                        Content="{x:Static res:Strings.Settings_BackgroundImageClearButton}"
+                                        Command="{Binding ClearLauncherBackgroundImagesCommand}"
+                                        Style="{StaticResource LauncherDangerDialogButtonStyle}" />
+                            </StackPanel>
                         </Grid>
                     </StackPanel>
 
@@ -230,7 +231,8 @@
                                 <ColumnDefinition Width="48" />
                             </Grid.ColumnDefinitions>
 
-                            <TextBlock Text="{x:Static res:Strings.Settings_BackgroundOpacityLabel}"
+                            <TextBlock Margin="0,0,16,0"
+                                       Text="{x:Static res:Strings.Settings_BackgroundOpacityLabel}"
                                        Style="{StaticResource SettingsOptionTextStyle}" />
 
                             <Slider Grid.Column="1"

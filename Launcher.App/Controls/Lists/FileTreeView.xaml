@@ -132,6 +132,7 @@
         <DataTemplate DataType="{x:Type controls:FileTreeCollapseSpacer}">
             <Border Height="{Binding Height}"
                     IsHitTestVisible="False"
+                    DataContextChanged="CollapseSpacer_DataContextChanged"
                     Loaded="CollapseSpacer_Loaded" />
         </DataTemplate>
 
@@ -198,10 +199,11 @@
                                   Style="{StaticResource LauncherTickBoxStyle}" />
 
                         <Grid Grid.Column="2"
+                              HorizontalAlignment="Left"
                               VerticalAlignment="Center">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
                             <TextBlock Grid.Column="0"
@@ -214,6 +216,7 @@
 
                             <TextBlock Grid.Column="1"
                                        Margin="8,0,0,0"
+                                       MaxWidth="240"
                                        Text="{Binding Description}"
                                        Foreground="{DynamicResource Brush.Text.Description}"
                                        FontSize="12"

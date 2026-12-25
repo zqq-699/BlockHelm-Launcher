@@ -342,12 +342,21 @@ public sealed partial class JavaSettingsEditorViewModel : ObservableObject
         return IsEditorEnabled;
     }
 
-    private bool AddJavaRuntime(JavaRuntimeInfo runtime)
+    private bool AddJavaRuntime(JavaRuntimeInfo runtime, bool isAutomaticSelectionCandidate = true)
     {
-        if (JavaRuntimes.Any(item => IsSameJavaRuntime(item, runtime)))
-            return false;
+        var existingItem = JavaRuntimes.FirstOrDefault(item => IsSameJavaRuntime(item, runtime));
+        if (existingItem is not null)
+        {
+            if (isAutomaticSelectionCandidate && !existingItem.IsAutomaticSelectionCandidate)
+            {
+                existingItem.IsAutomaticSelectionCandidate = true;
+                return true;
+            }
 
-        var newItem = new SettingsJavaRuntimeItem(runtime);
+            return false;
+        }
+
+        var newItem = new SettingsJavaRuntimeItem(runtime, isAutomaticSelectionCandidate);
         var insertIndex = 0;
         while (insertIndex < JavaRuntimes.Count
             && (JavaRuntimes[insertIndex].MajorVersion ?? 0) > (newItem.MajorVersion ?? 0))
@@ -373,7 +382,8 @@ public sealed partial class JavaSettingsEditorViewModel : ObservableObject
             var runtime = await javaRuntimeDiscoveryService.DiscoverExecutableAsync(
                 savedSelectedJavaExecutablePath,
                 cancellationToken);
-            AddJavaRuntime(runtime);
+            // 手动路径探测不会写入自动发现缓存，标记为非自动候选，避免自动模式预览与实际启动结果不一致。
+            AddJavaRuntime(runtime, isAutomaticSelectionCandidate: false);
         }
         catch (OperationCanceledException)
         {

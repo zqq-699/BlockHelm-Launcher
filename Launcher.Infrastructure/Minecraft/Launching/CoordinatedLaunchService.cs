@@ -24,21 +24,24 @@ internal sealed class CoordinatedLaunchService(
     public async Task<GameLaunchSession> LaunchAsync(GameInstance instance, LauncherAccount account, LauncherSettings settings,
         IProgress<LauncherProgress>? progress, LaunchRequestOptions? options = null, CancellationToken cancellationToken = default)
     {
+        var launchMinecraftDirectory = settings.MinecraftDirectory;
         var lease = activity.EnterLaunch(instance.InstanceDirectory);
         try
         {
             var session = await inner.LaunchAsync(instance, account, settings, progress, options, cancellationToken).ConfigureAwait(false);
-            _ = session.ExitTask.ContinueWith(
-                _ => lease.Dispose(),
-                CancellationToken.None,
-                TaskContinuationOptions.ExecuteSynchronously,
-                TaskScheduler.Default);
             if (instanceService is null)
+            {
+                _ = session.ExitTask.ContinueWith(
+                    _ => lease.Dispose(),
+                    CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
                 return session;
+            }
 
             var launchStartedAt = Stopwatch.GetTimestamp();
-            await RecordLaunchSafelyAsync(instance).ConfigureAwait(false);
-            var trackedExitTask = TrackSessionExitAsync(instance, session.ExitTask, launchStartedAt);
+            await RecordLaunchSafelyAsync(instance, launchMinecraftDirectory).ConfigureAwait(false);
+            var trackedExitTask = TrackSessionExitAsync(instance, launchMinecraftDirectory, session.ExitTask, launchStartedAt, lease);
             return new GameLaunchSession(
                 session.InstanceDirectory,
                 session.InstanceName,
@@ -50,25 +53,35 @@ internal sealed class CoordinatedLaunchService(
 
     private async Task<LaunchExitResult> TrackSessionExitAsync(
         GameInstance instance,
+        string? minecraftDirectory,
         Task<LaunchExitResult> innerExitTask,
-        long launchStartedAt)
+        long launchStartedAt,
+        IDisposable lease)
     {
-        var exitResult = await innerExitTask.ConfigureAwait(false);
-        var elapsed = exitResult.Runtime is { TotalSeconds: > 0 } runtime
-            ? runtime
-            : Stopwatch.GetElapsedTime(launchStartedAt);
-        await RecordPlayTimeSafelyAsync(instance, elapsed).ConfigureAwait(false);
-        return exitResult;
+        try
+        {
+            var exitResult = await innerExitTask.ConfigureAwait(false);
+            var elapsed = exitResult.Runtime is { TotalSeconds: > 0 } runtime
+                ? runtime
+                : Stopwatch.GetElapsedTime(launchStartedAt);
+            await RecordPlayTimeSafelyAsync(instance, minecraftDirectory, elapsed).ConfigureAwait(false);
+            return exitResult;
+        }
+        finally
+        {
+            lease.Dispose();
+        }
     }
 
-    private async Task RecordLaunchSafelyAsync(GameInstance instance)
+    private async Task RecordLaunchSafelyAsync(GameInstance instance, string? minecraftDirectory)
     {
         if (instanceService is null)
             return;
 
         try
         {
-            await instanceService.RecordInstanceLaunchAsync(instance, CancellationToken.None).ConfigureAwait(false);
+            await instanceService.RecordInstanceLaunchAsync(instance, CancellationToken.None, minecraftDirectory)
+                .ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -79,14 +92,15 @@ internal sealed class CoordinatedLaunchService(
         }
     }
 
-    private async Task RecordPlayTimeSafelyAsync(GameInstance instance, TimeSpan elapsed)
+    private async Task RecordPlayTimeSafelyAsync(GameInstance instance, string? minecraftDirectory, TimeSpan elapsed)
     {
         if (instanceService is null || elapsed < TimeSpan.FromSeconds(1))
             return;
 
         try
         {
-            await instanceService.RecordInstancePlayTimeAsync(instance, elapsed, CancellationToken.None).ConfigureAwait(false);
+            await instanceService.RecordInstancePlayTimeAsync(instance, elapsed, CancellationToken.None, minecraftDirectory)
+                .ConfigureAwait(false);
         }
         catch (Exception exception)
         {

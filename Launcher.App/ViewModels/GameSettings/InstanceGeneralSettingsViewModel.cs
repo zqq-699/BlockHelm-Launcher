@@ -269,7 +269,8 @@ public sealed partial class InstanceGeneralSettingsViewModel : GameSettingsDetai
         try
         {
             var preview = await cleanupService.ScanAsync(instance);
-            if (!ReferenceEquals(selectedInstance?.Instance, instance)) return;
+            if (!MinecraftDirectoryPath.Equals(selectedInstance?.Instance.InstanceDirectory, instance.InstanceDirectory))
+                return;
             cleanupPreview = preview;
             IsCleanupDialogOpen = true;
         }
@@ -300,7 +301,7 @@ public sealed partial class InstanceGeneralSettingsViewModel : GameSettingsDetai
             var message = string.Format(Strings.GameSettings_CleanupResultFormat, result.Deleted, result.Skipped);
             statusService.Report(message);
             floatingMessageService.Show(message);
-            if (ReferenceEquals(selectedInstance?.Instance, preview.Instance))
+            if (MinecraftDirectoryPath.Equals(selectedInstance?.Instance.InstanceDirectory, preview.Instance.InstanceDirectory))
                 RefreshDiskUsage(showCalculatingState: false);
         }
         catch (InstanceCleanupBusyException) { floatingMessageService.Show(Strings.GameSettings_CleanupBusy); }
@@ -345,21 +346,25 @@ public sealed partial class InstanceGeneralSettingsViewModel : GameSettingsDetai
 
     private async Task LoadDiskUsageAsync(GameInstance instance, CancellationToken cancellationToken)
     {
+        var targetDirectory = instance.InstanceDirectory;
         try
         {
             var totalBytes = await diskUsageService!
-                .CalculateDirectorySizeBytesAsync(instance.InstanceDirectory, cancellationToken)
+                .CalculateDirectorySizeBytesAsync(targetDirectory, cancellationToken)
                 .ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
 
             var formatted = FormatDiskUsage(totalBytes);
-            uiDispatcher.Invoke(() =>
+            uiDispatcher.Post(() =>
             {
-                if (!cancellationToken.IsCancellationRequested && ReferenceEquals(selectedInstance?.Instance, instance))
+                if (!cancellationToken.IsCancellationRequested
+                    && MinecraftDirectoryPath.Equals(selectedInstance?.Instance.InstanceDirectory, targetDirectory))
+                {
                     InstanceDiskUsageText = formatted;
+                }
             });
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
         }
         catch (Exception exception)
@@ -367,11 +372,14 @@ public sealed partial class InstanceGeneralSettingsViewModel : GameSettingsDetai
             logger.LogWarning(
                 exception,
                 "Failed to calculate instance disk usage. InstanceDirectory={InstanceDirectory}",
-                instance.InstanceDirectory);
-            uiDispatcher.Invoke(() =>
+                targetDirectory);
+            uiDispatcher.Post(() =>
             {
-                if (!cancellationToken.IsCancellationRequested && ReferenceEquals(selectedInstance?.Instance, instance))
+                if (!cancellationToken.IsCancellationRequested
+                    && MinecraftDirectoryPath.Equals(selectedInstance?.Instance.InstanceDirectory, targetDirectory))
+                {
                     InstanceDiskUsageText = Strings.GameSettings_GeneralDiskUsageUnavailable;
+                }
             });
         }
     }

@@ -300,6 +300,78 @@ public sealed class AnimatedComboBoxMorphTests
         });
     }
 
+    [Fact]
+    public void SelectionPresenterTriggersToggleBetweenTemplateAndFallbackText()
+    {
+        RunOnStaThread(() =>
+        {
+            var template = (ControlTemplate)XamlReader.Parse(
+                """
+                <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                                 xmlns:controls="clr-namespace:Launcher.App.Controls;assembly=BlockHelm_Launcher_x64"
+                                 TargetType="controls:AnimatedComboBox">
+                    <Grid>
+                        <TextBlock x:Name="SelectionTextBlock"
+                                   Text="{Binding SelectionBoxItem, RelativeSource={RelativeSource TemplatedParent}}"
+                                   Visibility="Collapsed" />
+                        <ContentPresenter x:Name="SelectionContentPresenter"
+                                          Content="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}}"
+                                          ContentTemplate="{TemplateBinding SelectionItemTemplate}"
+                                          ContentTemplateSelector="{TemplateBinding SelectionItemTemplateSelector}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="SelectionItemTemplate" Value="{x:Null}" />
+                                <Condition Property="SelectionItemTemplateSelector" Value="{x:Null}" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
+                        </MultiTrigger>
+                        <Trigger Property="SelectedItem" Value="{x:Null}">
+                            <Setter TargetName="SelectionTextBlock" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="SelectionContentPresenter" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+                """);
+            var selectionTemplate = (DataTemplate)XamlReader.Parse(
+                """
+                <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                    <TextBlock Text="{Binding}" />
+                </DataTemplate>
+                """);
+
+            var comboBox = new AnimatedComboBox
+            {
+                Template = template,
+                SelectionItemTemplate = selectionTemplate,
+                ItemsSource = new[] { "Blue", "Green" },
+                SelectedIndex = 0
+            };
+            comboBox.ApplyTemplate();
+
+            var textBlock = Assert.IsType<TextBlock>(comboBox.Template.FindName("SelectionTextBlock", comboBox));
+            var presenter = Assert.IsType<ContentPresenter>(comboBox.Template.FindName("SelectionContentPresenter", comboBox));
+
+            Assert.Equal(Visibility.Collapsed, textBlock.Visibility);
+            Assert.Equal(Visibility.Visible, presenter.Visibility);
+
+            comboBox.SelectedItem = null;
+            Assert.Equal(Visibility.Visible, textBlock.Visibility);
+            Assert.Equal(Visibility.Collapsed, presenter.Visibility);
+
+            comboBox.SelectedIndex = 1;
+            Assert.Equal(Visibility.Collapsed, textBlock.Visibility);
+            Assert.Equal(Visibility.Visible, presenter.Visibility);
+
+            comboBox.SelectionItemTemplate = null;
+            Assert.Equal(Visibility.Visible, textBlock.Visibility);
+            Assert.Equal(Visibility.Collapsed, presenter.Visibility);
+        });
+    }
+
     private static void PumpDispatcher(DispatcherPriority priority)
     {
         var frame = new DispatcherFrame();
