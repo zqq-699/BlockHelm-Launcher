@@ -38,7 +38,7 @@
             <Setter Property="Focusable" Value="False" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.A8FFFFFF}" />
             <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -46,23 +46,18 @@
                         <Border x:Name="HitSurface"
                                 Background="{TemplateBinding Background}"
                                 CornerRadius="5">
-                            <Path x:Name="ChevronPath"
-                                  Width="5.5"
-                                  Height="9"
-                                  HorizontalAlignment="Center"
-                                  VerticalAlignment="Center"
-                                  Data="M 1,1 L 4.5,4.5 L 1,8"
-                                  Stroke="{TemplateBinding Foreground}"
-                                  StrokeThickness="1.5"
-                                  StrokeStartLineCap="Round"
-                                  StrokeEndLineCap="Round"
-                                  StrokeLineJoin="Round"
-                                  SnapsToDevicePixels="False"
-                                  RenderTransformOrigin="0.5,0.5">
-                                <Path.RenderTransform>
-                                    <RotateTransform Angle="0" />
-                                </Path.RenderTransform>
-                            </Path>
+                            <controls:SvgIcon x:Name="ChevronIcon"
+                                              Width="16"
+                                              Height="16"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              IconKey="general/general_arrow_down"
+                                              Foreground="{TemplateBinding Foreground}"
+                                              RenderTransformOrigin="0.5,0.5">
+                                <controls:SvgIcon.RenderTransform>
+                                    <RotateTransform Angle="-90" />
+                                </controls:SvgIcon.RenderTransform>
+                            </controls:SvgIcon>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -76,10 +71,10 @@
                                 <DataTrigger.EnterActions>
                                     <BeginStoryboard>
                                         <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="ChevronPath"
+                                            <DoubleAnimation Storyboard.TargetName="ChevronIcon"
                                                              Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                                             To="90"
-                                                             Duration="0:0:0.14">
+                                                             To="0"
+                                                             Duration="0:0:0.18">
                                                 <DoubleAnimation.EasingFunction>
                                                     <CubicEase EasingMode="EaseOut" />
                                                 </DoubleAnimation.EasingFunction>
@@ -90,10 +85,10 @@
                                 <DataTrigger.ExitActions>
                                     <BeginStoryboard>
                                         <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="ChevronPath"
+                                            <DoubleAnimation Storyboard.TargetName="ChevronIcon"
                                                              Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                                             To="0"
-                                                             Duration="0:0:0.14">
+                                                             To="-90"
+                                                             Duration="0:0:0.18">
                                                 <DoubleAnimation.EasingFunction>
                                                     <CubicEase EasingMode="EaseOut" />
                                                 </DoubleAnimation.EasingFunction>

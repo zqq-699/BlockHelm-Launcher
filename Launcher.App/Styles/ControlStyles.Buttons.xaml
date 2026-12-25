@@ -710,24 +710,30 @@
                                 Background="{DynamicResource Brush.Accent.Primary}"
                                 CornerRadius="6.875"
                                 Opacity="0" />
-                        <Border x:Name="Thumb"
-                                Width="11"
-                                Height="13.75"
-                                Margin="4.125,0"
-                                HorizontalAlignment="Left"
-                                VerticalAlignment="Center"
-                                Background="{DynamicResource Brush.FFFFFF}"
-                                CornerRadius="4.125">
-                            <Border.RenderTransform>
+                        <Grid x:Name="Thumb"
+                              Width="11"
+                              Height="13.75"
+                              Margin="4.125,0"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Center">
+                            <Grid.RenderTransform>
                                 <TranslateTransform x:Name="ThumbTranslateTransform" X="0" />
-                            </Border.RenderTransform>
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="13.75"
-                                                  Color="{DynamicResource Color.20000000}"
-                                                  Opacity="0.2"
-                                                  ShadowDepth="0" />
-                            </Border.Effect>
-                        </Border>
+                            </Grid.RenderTransform>
+                            <Border x:Name="ThumbVisual"
+                                    Background="{DynamicResource Brush.FFFFFF}"
+                                    CornerRadius="4.125"
+                                    RenderTransformOrigin="0.5,0.5">
+                                <Border.RenderTransform>
+                                    <ScaleTransform ScaleX="1" ScaleY="1" />
+                                </Border.RenderTransform>
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="13.75"
+                                                      Color="{DynamicResource Color.20000000}"
+                                                      Opacity="0.2"
+                                                      ShadowDepth="0" />
+                                </Border.Effect>
+                            </Border>
+                        </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
@@ -784,6 +790,50 @@
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Track" Property="Opacity" Value="0.92" />
                             <Setter TargetName="Thumb" Property="Opacity" Value="0.94" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="ThumbVisual"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                         To="0.84"
+                                                         Duration="0:0:0.09">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="ThumbVisual"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                         To="0.84"
+                                                         Duration="0:0:0.09">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="ThumbVisual"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                         To="1"
+                                                         Duration="0:0:0.14">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="ThumbVisual"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                         To="1"
+                                                         Duration="0:0:0.14">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="1" />
@@ -792,7 +842,7 @@
                             <Setter TargetName="TrackOutline" Property="BorderBrush" Value="{DynamicResource Brush.18FFFFFF}" />
                             <Setter TargetName="ActiveTrack" Property="Background" Value="{DynamicResource Brush.434343}" />
                             <Setter TargetName="ActiveTrack" Property="Opacity" Value="0" />
-                            <Setter TargetName="Thumb" Property="Background" Value="{DynamicResource Brush.C8D0D9}" />
+                            <Setter TargetName="ThumbVisual" Property="Background" Value="{DynamicResource Brush.C8D0D9}" />
                             <Setter TargetName="Thumb" Property="Opacity" Value="0.62" />
                         </Trigger>
                         <MultiTrigger>
@@ -803,7 +853,7 @@
                             <Setter TargetName="Track" Property="Background" Value="{DynamicResource Brush.434343}" />
                             <Setter TargetName="TrackOutline" Property="BorderBrush" Value="{DynamicResource Brush.Accent.Border}" />
                             <Setter TargetName="ActiveTrack" Property="Background" Value="{DynamicResource Brush.Accent.Border}" />
-                            <Setter TargetName="Thumb" Property="Background" Value="{DynamicResource Brush.FFFFFF}" />
+                            <Setter TargetName="ThumbVisual" Property="Background" Value="{DynamicResource Brush.FFFFFF}" />
                             <Setter TargetName="Thumb" Property="Opacity" Value="0.82" />
                         </MultiTrigger>
                     </ControlTemplate.Triggers>

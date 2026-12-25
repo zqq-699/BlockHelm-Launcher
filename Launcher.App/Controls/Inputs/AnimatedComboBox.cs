@@ -1081,9 +1081,9 @@ public class AnimatedComboBox : ComboBox
         popupChevronTranslate.X = 0d;
         popupChevronTranslate.Y = 0d;
 
-        var toggleChevron = VisualTreeSearch.FindDescendant<TextBlock>(
+        var toggleChevron = VisualTreeSearch.FindDescendant<FrameworkElement>(
             toggleButton,
-            textBlock => string.Equals(textBlock.Name, "ToggleChevron", StringComparison.Ordinal));
+            element => string.Equals(element.Name, "ToggleChevron", StringComparison.Ordinal));
         if (toggleChevron is null || toggleChevron.ActualHeight <= 0 || popupChevron.ActualHeight <= 0)
             return;
 

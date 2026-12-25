@@ -271,13 +271,14 @@
                             <ContentPresenter Margin="{Binding Padding, RelativeSource={RelativeSource AncestorType=ComboBox}}"
                                               HorizontalAlignment="Stretch"
                                               VerticalAlignment="Center" />
-                            <TextBlock x:Name="ToggleChevron" Margin="0,0,12,0"
-                                       HorizontalAlignment="Right"
-                                       VerticalAlignment="Center"
-                                       FontFamily="{DynamicResource LauncherIconFontFamily}"
-                                       FontSize="11"
-                                       Foreground="{DynamicResource Brush.CFFFFFFF}"
-                                       Text="&#xE70D;" />
+                            <controls:SvgIcon x:Name="ToggleChevron"
+                                              Width="18"
+                                              Height="18"
+                                              Margin="0,0,9,0"
+                                              HorizontalAlignment="Right"
+                                              VerticalAlignment="Center"
+                                              IconKey="general/general_arrow_down"
+                                              Foreground="{DynamicResource Brush.CFFFFFFF}" />
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -742,18 +743,18 @@
                                     <Border.RenderTransform>
                                         <TranslateTransform x:Name="PopupChevronHostTranslate" />
                                     </Border.RenderTransform>
-                                    <TextBlock x:Name="PopupChevron"
-                                               Margin="0,0,12,0"
-                                               HorizontalAlignment="Right"
-                                               VerticalAlignment="Center"
-                                               FontFamily="{DynamicResource LauncherIconFontFamily}"
-                                               FontSize="11"
-                                               Foreground="{DynamicResource Brush.CFFFFFFF}"
-                                               Text="&#xE70D;">
-                                        <TextBlock.RenderTransform>
+                                    <controls:SvgIcon x:Name="PopupChevron"
+                                                      Width="18"
+                                                      Height="18"
+                                                      Margin="0,0,9,0"
+                                                      HorizontalAlignment="Right"
+                                                      VerticalAlignment="Center"
+                                                      IconKey="general/general_arrow_down"
+                                                      Foreground="{DynamicResource Brush.CFFFFFFF}">
+                                        <controls:SvgIcon.RenderTransform>
                                             <TranslateTransform x:Name="PopupChevronTranslate" />
-                                        </TextBlock.RenderTransform>
-                                    </TextBlock>
+                                        </controls:SvgIcon.RenderTransform>
+                                    </controls:SvgIcon>
                                 </Border>
                             </Grid>
                         </Popup>
@@ -789,6 +790,7 @@
     </Style>
     <Style x:Key="LauncherSliderTrackButtonStyle" TargetType="RepeatButton">
         <Setter Property="Height" Value="20" />
+        <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="IsTabStop" Value="False" />
         <Setter Property="Template">
@@ -812,7 +814,11 @@
                 <ControlTemplate TargetType="Thumb">
                     <Border x:Name="Root"
                             Background="{DynamicResource Brush.FFFFFF}"
-                            CornerRadius="3.375">
+                            CornerRadius="3.375"
+                            RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform>
+                            <ScaleTransform ScaleX="1" ScaleY="1" />
+                        </Border.RenderTransform>
                         <Border.Effect>
                             <DropShadowEffect BlurRadius="11.25"
                                               Color="{DynamicResource Color.20000000}"
@@ -827,6 +833,53 @@
                         <Trigger Property="IsDragging" Value="True">
                             <Setter TargetName="Root" Property="Opacity" Value="0.94" />
                         </Trigger>
+                        <DataTrigger Binding="{Binding Path=(behaviors:SliderInteractionBehavior.IsThumbPressed), RelativeSource={RelativeSource AncestorType=Slider}}"
+                                     Value="True">
+                            <DataTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Root"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                         To="0.82"
+                                                         Duration="0:0:0.09">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="Root"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                         To="0.82"
+                                                         Duration="0:0:0.09">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.EnterActions>
+                            <DataTrigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Root"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                         To="1"
+                                                         Duration="0:0:0.14">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="Root"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                         To="1"
+                                                         Duration="0:0:0.14">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.ExitActions>
+                        </DataTrigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.C8D0D9}" />
                             <Setter TargetName="Root" Property="Opacity" Value="0.62" />
@@ -841,9 +894,11 @@
         <Setter Property="Height" Value="{StaticResource LauncherCompactControlHeight}" />
         <Setter Property="Minimum" Value="0" />
         <Setter Property="Maximum" Value="100" />
-        <Setter Property="IsMoveToPointEnabled" Value="True" />
+        <Setter Property="IsMoveToPointEnabled" Value="False" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+        <Setter Property="behaviors:SliderInteractionBehavior.IsEnabled" Value="True" />
+        <Setter Property="behaviors:SliderInteractionBehavior.DurationMilliseconds" Value="320" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
@@ -858,7 +913,7 @@
                                VerticalAlignment="Center"
                                Minimum="{TemplateBinding Minimum}"
                                Maximum="{TemplateBinding Maximum}"
-                               Value="{Binding Value, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                               Value="{Binding Path=(behaviors:SliderInteractionBehavior.AnimatedValue), RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}"
                                IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
                             <Track.DecreaseRepeatButton>
                                 <RepeatButton Background="{DynamicResource LauncherAccentBrush}"
