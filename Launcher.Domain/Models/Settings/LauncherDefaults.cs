@@ -33,6 +33,9 @@ public static class LauncherDefaults
     public const double DefaultMainWindowHeight = 700d;
     public const double MinimumMainWindowWidth = 900d;
     public const double MinimumMainWindowHeight = 600d;
+    public const double DefaultSecondaryMenuWidth = 224d;
+    public const double MinimumSecondaryMenuWidth = 180d;
+    public const double MaximumSecondaryMenuWidth = 280d;
     public const int MinimumDownloadConcurrency = 1;
     public const int DefaultMaximumDownloadConcurrency = 64;
     public const int MaximumDownloadConcurrency = 128;

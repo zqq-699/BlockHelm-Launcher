@@ -27,7 +27,14 @@
              x:Name="Root"
              Focusable="False">
     <Grid x:Name="PageRoot">
-        <controls:SecondaryMenuFrame Title="{x:Static res:Strings.Download_VersionListTitle}"
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <controls:SecondaryMenuFrame Grid.Column="0"
+                                     Panel.ZIndex="1"
+                                     Title="{x:Static res:Strings.Download_VersionListTitle}"
                                      controls:SecondaryMenuOptionButton.RefreshRequested="SecondaryMenuOptionButton_OnRefreshRequested">
             <controls:SecondaryMenuFrame.MenuContent>
                 <ItemsControl ItemsSource="{Binding VersionList.VersionCategories}">
@@ -48,7 +55,8 @@
         </controls:SecondaryMenuFrame>
 
         <controls:ListPageFrame x:Name="DownloadVersionListFrame"
-                                Margin="272,36,24,8"
+                                Grid.Column="1"
+                                Margin="24,36,24,8"
                                 Title="{Binding PageTitle}"
                                 TitleIconSource="{Binding PageTitleIconSource}"
                                 IsHeaderBackButtonVisible="{Binding IsInstanceOptionsStep}"

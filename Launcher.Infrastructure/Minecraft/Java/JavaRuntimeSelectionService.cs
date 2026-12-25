@@ -56,6 +56,28 @@ public sealed class JavaRuntimeSelectionService : IJavaRuntimeSelectionService
         return await SelectAutomaticRuntimeAsync(instance, settings, cancellationToken);
     }
 
+    public Task<JavaRuntimeInfo?> PreviewAutomaticSelectionAsync(
+        GameInstance instance,
+        LauncherSettings settings,
+        IReadOnlyList<JavaRuntimeInfo> availableRuntimes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(instance);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(availableRuntimes);
+
+        if (availableRuntimes.Count == 0)
+            return Task.FromResult<JavaRuntimeInfo?>(null);
+
+        var runtimesSnapshot = availableRuntimes as JavaRuntimeInfo[] ?? [.. availableRuntimes];
+        return Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var requirement = ResolveCompatibilityRequirement(instance, settings);
+            return SelectBestRuntime(runtimesSnapshot, requirement);
+        }, cancellationToken);
+    }
+
     internal static EffectiveJavaSelection ResolveEffectiveSelection(GameInstance instance, LauncherSettings settings)
     {
         // 全局模式继承 LauncherSettings，否则使用实例自己的 Java 模式和路径。

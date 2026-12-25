@@ -69,7 +69,9 @@ public sealed partial class GameSettingsDetailsViewModel : ObservableObject, IDi
         ILoggerFactory? loggerFactory = null,
         IModpackExportService? modpackExportService = null,
         IModUpdateService? modUpdateService = null,
-        IInstanceCleanupService? instanceCleanupService = null)
+        IInstanceCleanupService? instanceCleanupService = null,
+        IInstanceDiskUsageService? instanceDiskUsageService = null,
+        IJavaRuntimeSelectionService? javaRuntimeSelectionService = null)
     {
         var resolvedLogger = logger ?? NullLogger<GameSettingsDetailsViewModel>.Instance;
         this.logger = resolvedLogger;
@@ -86,6 +88,8 @@ public sealed partial class GameSettingsDetailsViewModel : ObservableObject, IDi
             statusService,
             persistence,
             instanceCleanupService,
+            instanceDiskUsageService,
+            uiDispatcher,
             floatingMessageService,
             loggerFactory?.CreateLogger<InstanceGeneralSettingsViewModel>());
         General.DeleteInstanceRequested += General_DeleteInstanceRequested;
@@ -95,7 +99,10 @@ public sealed partial class GameSettingsDetailsViewModel : ObservableObject, IDi
             javaRuntimeDiscoveryService,
             statusService,
             filePickerService,
-            floatingMessageService);
+            floatingMessageService,
+            javaRuntimeSelectionService,
+            uiDispatcher,
+            loggerFactory?.CreateLogger<InstanceJavaSettingsViewModel>());
         ModManagement = new InstanceModManagementSettingsViewModel(
             this,
             localModsViewModel,

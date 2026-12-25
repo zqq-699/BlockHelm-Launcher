@@ -72,6 +72,8 @@ internal sealed class GameInstanceSettingsStore(ILogger logger)
                 instance.Name = versionName;
                 instance.VersionName = versionName;
                 instance.InstanceDirectory = MinecraftDirectoryPath.Normalize(versionDirectory);
+                instance.LaunchCount = Math.Max(0, instance.LaunchCount);
+                instance.TotalPlayTimeSeconds = Math.Max(0L, instance.TotalPlayTimeSeconds);
                 if (digest != InstanceSettingsFingerprint.Digest(versionDirectory))
                     throw new GameInstanceMutationConflictException(versionDirectory, versionName);
                 InstanceSettingsFingerprint.Observe(instance, digest);
@@ -321,6 +323,8 @@ internal sealed class GameInstanceSettingsStore(ILogger logger)
             AfterLaunchLauncherAction = instance.AfterLaunchLauncherAction,
             LaunchFullScreen = instance.LaunchFullScreen,
             AutoJoinServerAddress = instance.AutoJoinServerAddress,
+            LaunchCount = Math.Max(0, instance.LaunchCount),
+            TotalPlayTimeSeconds = Math.Max(0L, instance.TotalPlayTimeSeconds),
             CreatedAt = instance.CreatedAt,
             UpdatedAt = instance.UpdatedAt
         };

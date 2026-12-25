@@ -166,6 +166,10 @@
                             <Setter TargetName="SelectedBackground" Property="Opacity" Value="1" />
                             <Setter TargetName="SelectedOutline" Property="Opacity" Value="1" />
                         </Trigger>
+                        <Trigger Property="behaviors:ChoiceItemHighlightBehavior.IsHighlighted" Value="True">
+                            <Setter TargetName="SelectedBackground" Property="Opacity" Value="1" />
+                            <Setter TargetName="SelectedOutline" Property="Opacity" Value="1" />
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

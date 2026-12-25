@@ -105,6 +105,36 @@
                     <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Text="{x:Static res:Strings.Settings_ControlDemoTickBoxLabel}"
+                                   Style="{StaticResource SettingsOptionTextStyle}" />
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <CheckBox IsThreeState="True"
+                                      IsChecked="{Binding ControlDemoTickBoxChecked, Mode=TwoWay}"
+                                      Content="{x:Static res:Strings.Settings_ControlDemoTickBoxChecked}"
+                                      Style="{StaticResource LauncherTickBoxStyle}" />
+                            <CheckBox Margin="18,0,0,0"
+                                      IsThreeState="True"
+                                      IsChecked="{Binding ControlDemoTickBoxIndeterminate, Mode=TwoWay}"
+                                      Content="{x:Static res:Strings.Settings_ControlDemoTickBoxIndeterminate}"
+                                      Style="{StaticResource LauncherTickBoxStyle}" />
+                            <CheckBox Margin="18,0,0,0"
+                                      IsThreeState="True"
+                                      IsChecked="{Binding ControlDemoTickBoxUnchecked, Mode=TwoWay}"
+                                      Content="{x:Static res:Strings.Settings_ControlDemoTickBoxUnchecked}"
+                                      Style="{StaticResource LauncherTickBoxStyle}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                    <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="220" />
                             <ColumnDefinition Width="46" />
                         </Grid.ColumnDefinitions>
@@ -190,6 +220,14 @@
                              SelectedItem="{Binding SelectedInteractiveControl, Mode=TwoWay}"
                              ItemTemplate="{StaticResource InteractiveControlItemTemplate}"
                              Style="{StaticResource DialogChoiceListStyle}" />
+
+                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                    <TextBlock Margin="0,0,0,8"
+                               Text="{x:Static res:Strings.Settings_ControlDemoFileTreeLabel}"
+                               Style="{StaticResource SettingsFieldLabelStyle}" />
+                    <controls:FileTreeView Height="300"
+                                           Tree="{Binding ControlDemoFileTree}" />
                 </StackPanel>
             </Border>
         </GroupBox>

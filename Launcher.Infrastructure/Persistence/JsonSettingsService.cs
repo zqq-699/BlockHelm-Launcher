@@ -438,6 +438,11 @@ public sealed partial class JsonSettingsService : ISettingsService
             settings.MainWindowHeight,
             LauncherDefaults.DefaultMainWindowHeight,
             LauncherDefaults.MinimumMainWindowHeight);
+        settings.SecondaryMenuWidth = NormalizeBoundedDimension(
+            settings.SecondaryMenuWidth,
+            LauncherDefaults.DefaultSecondaryMenuWidth,
+            LauncherDefaults.MinimumSecondaryMenuWidth,
+            LauncherDefaults.MaximumSecondaryMenuWidth);
 
         if (string.IsNullOrWhiteSpace(settings.DataDirectory))
             settings.DataDirectory = pathProvider.DefaultDataDirectory;
@@ -576,6 +581,18 @@ public sealed partial class JsonSettingsService : ISettingsService
             return defaultValue;
 
         return Math.Max(value, minimumValue);
+    }
+
+    private static double NormalizeBoundedDimension(
+        double value,
+        double defaultValue,
+        double minimumValue,
+        double maximumValue)
+    {
+        if (!double.IsFinite(value) || value <= 0d)
+            return defaultValue;
+
+        return Math.Clamp(Math.Round(value), minimumValue, maximumValue);
     }
 
     private static string NormalizeTheme(string? theme)

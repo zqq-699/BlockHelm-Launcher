@@ -20,6 +20,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using Launcher.App.ViewModels.GameSettings;
 
 namespace Launcher.App.Views.GameSettings;
 
@@ -28,6 +29,11 @@ public partial class InstanceGeneralSettingsView : UserControl
     public InstanceGeneralSettingsView()
     {
         InitializeComponent();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible && DataContext is InstanceGeneralSettingsViewModel viewModel)
+                viewModel.RefreshOverview();
+        };
     }
 
     private void DescriptionTextBox_OnLoaded(object sender, RoutedEventArgs e)

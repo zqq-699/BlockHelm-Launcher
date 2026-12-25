@@ -25,6 +25,7 @@ public sealed class LauncherSettings
 
     public bool IsMenuExpanded { get; set; }
     public bool IsHomeLaunchMenuPinned { get; set; }
+    public double SecondaryMenuWidth { get; set; } = LauncherDefaults.DefaultSecondaryMenuWidth;
     public string Theme { get; set; } = LauncherDefaults.DefaultTheme;
     public string AccentColor { get; set; } = LauncherDefaults.DefaultAccentColor;
     public string LauncherFontFamily { get; set; } = LauncherDefaults.DefaultLauncherFontFamily;

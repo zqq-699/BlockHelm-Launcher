@@ -1035,6 +1035,18 @@
   <data name="Settings_ControlDemoSwitchLabel" xml:space="preserve">
     <value>トグルスイッチ</value>
   </data>
+  <data name="Settings_ControlDemoTickBoxLabel" xml:space="preserve">
+    <value>チェックボックス</value>
+  </data>
+  <data name="Settings_ControlDemoTickBoxChecked" xml:space="preserve">
+    <value>選択済み</value>
+  </data>
+  <data name="Settings_ControlDemoTickBoxIndeterminate" xml:space="preserve">
+    <value>一部選択</value>
+  </data>
+  <data name="Settings_ControlDemoTickBoxUnchecked" xml:space="preserve">
+    <value>未選択</value>
+  </data>
   <data name="Settings_ControlDemoSliderLabel" xml:space="preserve">
     <value>スライダー</value>
   </data>
@@ -1055,6 +1067,18 @@
   </data>
   <data name="Settings_ControlDemoListBoxLabel" xml:space="preserve">
     <value>選択リスト</value>
+  </data>
+  <data name="Settings_ControlDemoFileTreeLabel" xml:space="preserve">
+    <value>ファイルツリー</value>
+  </data>
+  <data name="Settings_ControlDemoFileTreeConfigDescription" xml:space="preserve">
+    <value>Mod 設定ファイル</value>
+  </data>
+  <data name="Settings_ControlDemoFileTreeScriptsDescription" xml:space="preserve">
+    <value>カスタムスクリプトとリソース</value>
+  </data>
+  <data name="Settings_ControlDemoFileTreeOptionsDescription" xml:space="preserve">
+    <value>ゲーム設定</value>
   </data>
   <data name="Settings_ControlDemoProgressLabel" xml:space="preserve">
     <value>進行バー</value>
@@ -1111,6 +1135,9 @@
   <data name="Settings_ControlSwitch" xml:space="preserve">
     <value>トグルスイッチ</value>
   </data>
+  <data name="Settings_ControlTickBox" xml:space="preserve">
+    <value>チェックボックス</value>
+  </data>
   <data name="Settings_ControlSlider" xml:space="preserve">
     <value>スライダー</value>
   </data>
@@ -1128,6 +1155,9 @@
   </data>
   <data name="Settings_ControlChoiceList" xml:space="preserve">
     <value>選択リスト</value>
+  </data>
+  <data name="Settings_ControlFileTree" xml:space="preserve">
+    <value>ファイルツリー</value>
   </data>
   <data name="Settings_ControlVirtualizedList" xml:space="preserve">
     <value>仮想化リスト</value>
@@ -1160,7 +1190,7 @@
     <value>{0} {1} {2}</value>
   </data>
   <data name="GameSettings_DetailGeneral" xml:space="preserve">
-    <value>一般</value>
+    <value>概要</value>
   </data>
   <data name="GameSettings_DetailLaunch" xml:space="preserve">
     <value>起動とメモリ</value>
@@ -2346,8 +2376,50 @@
   <data name="GameSettings_GeneralOpenInstanceDirectoryButton" xml:space="preserve">
     <value>ゲームディレクトリを開く</value>
   </data>
+  <data name="GameSettings_GeneralStatisticsSection" xml:space="preserve">
+    <value>統計</value>
+  </data>
+  <data name="GameSettings_GeneralMinecraftVersionLabel" xml:space="preserve">
+    <value>Minecraft バージョン</value>
+  </data>
+  <data name="GameSettings_GeneralLoaderLabel" xml:space="preserve">
+    <value>モッドローダー</value>
+  </data>
+  <data name="GameSettings_GeneralLoaderVersionLabel" xml:space="preserve">
+    <value>ローダーバージョン</value>
+  </data>
+  <data name="GameSettings_GeneralLaunchCountLabel" xml:space="preserve">
+    <value>起動回数</value>
+  </data>
+  <data name="GameSettings_GeneralLaunchCountFormat" xml:space="preserve">
+    <value>{0} 回</value>
+  </data>
+  <data name="GameSettings_GeneralPlayTimeLabel" xml:space="preserve">
+    <value>プレイ時間</value>
+  </data>
+  <data name="GameSettings_GeneralPlayTimeLessThanMinute" xml:space="preserve">
+    <value>1 分未満</value>
+  </data>
+  <data name="GameSettings_GeneralPlayTimeMinutesFormat" xml:space="preserve">
+    <value>{0} 分</value>
+  </data>
+  <data name="GameSettings_GeneralPlayTimeHoursFormat" xml:space="preserve">
+    <value>{0} 時間</value>
+  </data>
+  <data name="GameSettings_GeneralPlayTimeHoursMinutesFormat" xml:space="preserve">
+    <value>{0} 時間 {1} 分</value>
+  </data>
   <data name="GameSettings_GeneralCreatedAtSection" xml:space="preserve">
     <value>作成日時</value>
+  </data>
+  <data name="GameSettings_GeneralDiskUsageLabel" xml:space="preserve">
+    <value>ディスク使用量</value>
+  </data>
+  <data name="GameSettings_GeneralDiskUsageCalculating" xml:space="preserve">
+    <value>計算中...</value>
+  </data>
+  <data name="GameSettings_GeneralDiskUsageUnavailable" xml:space="preserve">
+    <value>取得できません</value>
   </data>
   <data name="GameSettings_DeleteGameButton" xml:space="preserve">
     <value>ゲームを削除</value>

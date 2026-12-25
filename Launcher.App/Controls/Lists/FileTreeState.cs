@@ -1,0 +1,320 @@
+/*
+ * BlockHelm Launcher
+ * Copyright (C) 2026 Quan Zhou
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace Launcher.App.Controls;
+
+/// <summary>
+/// 维护文件树的层级结构、增量展开/收起可见投影以及父子三态勾选联动。
+/// </summary>
+public sealed class FileTreeState : ObservableObject
+{
+    private readonly List<FileTreeNode> roots = [];
+
+    public FileTreeState(IEnumerable<FileTreeNode>? rootNodes = null)
+    {
+        if (rootNodes is not null)
+            SetRoots(rootNodes);
+    }
+
+    public IReadOnlyList<FileTreeNode> Roots => roots;
+
+    public ObservableCollection<FileTreeNode> VisibleNodes { get; } = [];
+
+    public void SetRoots(IEnumerable<FileTreeNode> rootNodes)
+    {
+        ArgumentNullException.ThrowIfNull(rootNodes);
+        roots.Clear();
+        VisibleNodes.Clear();
+
+        foreach (var root in rootNodes)
+        {
+            root.AttachCheckedCallback(OnNodeUserCheckedChanged);
+            SyncDirectoryCheckedStateBottomUp(root);
+            roots.Add(root);
+            AppendVisibleSubtree(root);
+        }
+    }
+
+    public void ToggleExpand(FileTreeNode? node)
+    {
+        if (node is null || !node.CanExpand)
+            return;
+
+        SetExpanded(node, !node.IsExpanded);
+    }
+
+    public void SetExpanded(FileTreeNode? node, bool isExpanded)
+    {
+        if (node is null || !node.CanExpand || node.IsExpanded == isExpanded)
+            return;
+
+        node.IsExpanded = isExpanded;
+        var index = VisibleNodes.IndexOf(node);
+        if (index < 0)
+            return;
+
+        if (isExpanded)
+        {
+            var insertIndex = index + 1;
+            InsertVisibleDescendants(node, ref insertIndex);
+        }
+        else
+        {
+            RemoveVisibleDescendantsAt(index, node.Depth);
+        }
+    }
+
+    internal IReadOnlyList<FileTreeNode> GetVisibleDescendants(FileTreeNode node)
+    {
+        var index = VisibleNodes.IndexOf(node);
+        if (index < 0)
+            return [];
+
+        var results = new List<FileTreeNode>();
+        for (var i = index + 1; i < VisibleNodes.Count && VisibleNodes[i].Depth > node.Depth; i++)
+            results.Add(VisibleNodes[i]);
+
+        return results;
+    }
+
+    internal IReadOnlyList<FileTreeNode> ExpandAndCollectInsertedNodes(FileTreeNode node)
+    {
+        if (!node.CanExpand)
+            return [];
+
+        var index = VisibleNodes.IndexOf(node);
+        if (index < 0)
+        {
+            node.IsExpanded = true;
+            return [];
+        }
+
+        // 若正处于收起退场动画中途被重新展开，子项仍在列表中，直接恢复展开状态并返回现有可见子项。
+        var existingDescendants = GetVisibleDescendants(node);
+        if (existingDescendants.Count > 0)
+        {
+            node.IsExpanded = true;
+            return existingDescendants;
+        }
+
+        node.IsExpanded = true;
+        var inserted = new List<FileTreeNode>();
+        var insertIndex = index + 1;
+        InsertVisibleDescendants(node, ref insertIndex, inserted);
+        return inserted;
+    }
+
+    internal void CommitCollapse(FileTreeNode node)
+    {
+        node.IsExpanded = false;
+        var index = VisibleNodes.IndexOf(node);
+        if (index < 0)
+            return;
+
+        RemoveVisibleDescendantsAt(index, node.Depth);
+    }
+
+    public void ToggleCheck(FileTreeNode? node)
+    {
+        if (node is null)
+            return;
+
+        // 半选中或未选中时优先全选，已全选时取消选中。
+        var targetState = node.IsChecked != true;
+        ApplyCheckedState(node, targetState);
+    }
+
+    public void SetChecked(FileTreeNode? node, bool isChecked)
+    {
+        if (node is null)
+            return;
+
+        ApplyCheckedState(node, isChecked);
+    }
+
+    public void ExpandAll()
+    {
+        foreach (var root in roots)
+            SetExpandedRecursive(root, isExpanded: true);
+
+        RebuildVisibleNodes();
+    }
+
+    public void CollapseAll()
+    {
+        foreach (var root in roots)
+            SetExpandedRecursive(root, isExpanded: false);
+
+        RebuildVisibleNodes();
+    }
+
+    public void SelectAll()
+    {
+        foreach (var root in roots)
+            SetCheckedRecursive(root, isChecked: true);
+    }
+
+    public void UnselectAll()
+    {
+        foreach (var root in roots)
+            SetCheckedRecursive(root, isChecked: false);
+    }
+
+    public IReadOnlyList<string> GetCheckedRelativePaths()
+    {
+        var results = new List<string>();
+        foreach (var root in roots)
+            CollectCheckedFiles(root, results);
+
+        return results;
+    }
+
+    private void OnNodeUserCheckedChanged(FileTreeNode node, bool? oldValue, bool? newValue)
+    {
+        // WPF CheckBox(IsThreeState=False) 在半选态(null)被点击时会先置为 false，此处转为全选更符合树形选择直觉。
+        var targetState = oldValue is null && newValue == false
+            ? true
+            : newValue == true;
+
+        ApplyCheckedState(node, targetState);
+    }
+
+    private void ApplyCheckedState(FileTreeNode node, bool targetState)
+    {
+        SetCheckedRecursive(node, targetState);
+        UpdateAncestorsCheckedState(node.Parent);
+    }
+
+    private static void SetCheckedRecursive(FileTreeNode node, bool isChecked)
+    {
+        node.SetCheckedSilently(isChecked);
+        foreach (var child in node.Children)
+            SetCheckedRecursive(child, isChecked);
+    }
+
+    private static void UpdateAncestorsCheckedState(FileTreeNode? ancestor)
+    {
+        while (ancestor is not null)
+        {
+            ancestor.SetCheckedSilently(ComputeAggregateCheckedState(ancestor.Children));
+            ancestor = ancestor.Parent;
+        }
+    }
+
+    private static bool? SyncDirectoryCheckedStateBottomUp(FileTreeNode node)
+    {
+        if (!node.HasChildren)
+            return node.IsChecked;
+
+        foreach (var child in node.Children)
+            SyncDirectoryCheckedStateBottomUp(child);
+
+        var aggregate = ComputeAggregateCheckedState(node.Children);
+        node.SetCheckedSilently(aggregate);
+        return aggregate;
+    }
+
+    private static bool? ComputeAggregateCheckedState(IReadOnlyList<FileTreeNode> children)
+    {
+        if (children.Count == 0)
+            return false;
+
+        var hasChecked = false;
+        var hasUnchecked = false;
+        foreach (var child in children)
+        {
+            if (child.IsChecked is null)
+                return null;
+
+            if (child.IsChecked == true)
+                hasChecked = true;
+            else
+                hasUnchecked = true;
+
+            if (hasChecked && hasUnchecked)
+                return null;
+        }
+
+        return hasChecked;
+    }
+
+    private void AppendVisibleSubtree(FileTreeNode node)
+    {
+        VisibleNodes.Add(node);
+        if (!node.IsExpanded || !node.HasChildren)
+            return;
+
+        foreach (var child in node.Children)
+            AppendVisibleSubtree(child);
+    }
+
+    private void InsertVisibleDescendants(
+        FileTreeNode parent,
+        ref int insertIndex,
+        List<FileTreeNode>? inserted = null)
+    {
+        foreach (var child in parent.Children)
+        {
+            VisibleNodes.Insert(insertIndex++, child);
+            inserted?.Add(child);
+            if (child.IsExpanded && child.HasChildren)
+                InsertVisibleDescendants(child, ref insertIndex, inserted);
+        }
+    }
+
+    private void RemoveVisibleDescendantsAt(int parentIndex, int parentDepth)
+    {
+        var removeIndex = parentIndex + 1;
+        while (removeIndex < VisibleNodes.Count && VisibleNodes[removeIndex].Depth > parentDepth)
+            VisibleNodes.RemoveAt(removeIndex);
+    }
+
+    private void RebuildVisibleNodes()
+    {
+        VisibleNodes.Clear();
+        foreach (var root in roots)
+            AppendVisibleSubtree(root);
+    }
+
+    private static void SetExpandedRecursive(FileTreeNode node, bool isExpanded)
+    {
+        if (!node.CanExpand)
+            return;
+
+        node.IsExpanded = isExpanded;
+        foreach (var child in node.Children)
+            SetExpandedRecursive(child, isExpanded);
+    }
+
+    private static void CollectCheckedFiles(FileTreeNode node, List<string> results)
+    {
+        if (!node.IsDirectory)
+        {
+            if (node.IsChecked == true)
+                results.Add(node.RelativePath);
+            return;
+        }
+
+        foreach (var child in node.Children)
+            CollectCheckedFiles(child, results);
+    }
+}

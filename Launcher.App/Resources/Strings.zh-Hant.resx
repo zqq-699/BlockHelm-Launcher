@@ -1035,6 +1035,18 @@
   <data name="Settings_ControlDemoSwitchLabel" xml:space="preserve">
     <value>切換開關</value>
   </data>
+  <data name="Settings_ControlDemoTickBoxLabel" xml:space="preserve">
+    <value>勾選框</value>
+  </data>
+  <data name="Settings_ControlDemoTickBoxChecked" xml:space="preserve">
+    <value>選中</value>
+  </data>
+  <data name="Settings_ControlDemoTickBoxIndeterminate" xml:space="preserve">
+    <value>半選中</value>
+  </data>
+  <data name="Settings_ControlDemoTickBoxUnchecked" xml:space="preserve">
+    <value>未選中</value>
+  </data>
   <data name="Settings_ControlDemoSliderLabel" xml:space="preserve">
     <value>滑桿</value>
   </data>
@@ -1055,6 +1067,18 @@
   </data>
   <data name="Settings_ControlDemoListBoxLabel" xml:space="preserve">
     <value>選擇清單</value>
+  </data>
+  <data name="Settings_ControlDemoFileTreeLabel" xml:space="preserve">
+    <value>檔案樹</value>
+  </data>
+  <data name="Settings_ControlDemoFileTreeConfigDescription" xml:space="preserve">
+    <value>模組設定檔</value>
+  </data>
+  <data name="Settings_ControlDemoFileTreeScriptsDescription" xml:space="preserve">
+    <value>自訂腳本與資源</value>
+  </data>
+  <data name="Settings_ControlDemoFileTreeOptionsDescription" xml:space="preserve">
+    <value>遊戲設定</value>
   </data>
   <data name="Settings_ControlDemoProgressLabel" xml:space="preserve">
     <value>進度列</value>
@@ -1111,6 +1135,9 @@
   <data name="Settings_ControlSwitch" xml:space="preserve">
     <value>切換開關</value>
   </data>
+  <data name="Settings_ControlTickBox" xml:space="preserve">
+    <value>勾選框</value>
+  </data>
   <data name="Settings_ControlSlider" xml:space="preserve">
     <value>滑桿</value>
   </data>
@@ -1128,6 +1155,9 @@
   </data>
   <data name="Settings_ControlChoiceList" xml:space="preserve">
     <value>選擇清單</value>
+  </data>
+  <data name="Settings_ControlFileTree" xml:space="preserve">
+    <value>檔案樹</value>
   </data>
   <data name="Settings_ControlVirtualizedList" xml:space="preserve">
     <value>虛擬化清單</value>
@@ -1160,7 +1190,7 @@
     <value>{0} {1} {2}</value>
   </data>
   <data name="GameSettings_DetailGeneral" xml:space="preserve">
-    <value>一般</value>
+    <value>概覽</value>
   </data>
   <data name="GameSettings_DetailLaunch" xml:space="preserve">
     <value>啟動與記憶體</value>
@@ -2346,8 +2376,50 @@
   <data name="GameSettings_GeneralOpenInstanceDirectoryButton" xml:space="preserve">
     <value>開啟遊戲目錄</value>
   </data>
+  <data name="GameSettings_GeneralStatisticsSection" xml:space="preserve">
+    <value>統計</value>
+  </data>
+  <data name="GameSettings_GeneralMinecraftVersionLabel" xml:space="preserve">
+    <value>Minecraft 版本</value>
+  </data>
+  <data name="GameSettings_GeneralLoaderLabel" xml:space="preserve">
+    <value>載入器</value>
+  </data>
+  <data name="GameSettings_GeneralLoaderVersionLabel" xml:space="preserve">
+    <value>載入器版本</value>
+  </data>
+  <data name="GameSettings_GeneralLaunchCountLabel" xml:space="preserve">
+    <value>啟動次數</value>
+  </data>
+  <data name="GameSettings_GeneralLaunchCountFormat" xml:space="preserve">
+    <value>{0} 次</value>
+  </data>
+  <data name="GameSettings_GeneralPlayTimeLabel" xml:space="preserve">
+    <value>遊玩時長</value>
+  </data>
+  <data name="GameSettings_GeneralPlayTimeLessThanMinute" xml:space="preserve">
+    <value>&lt; 1 分鐘</value>
+  </data>
+  <data name="GameSettings_GeneralPlayTimeMinutesFormat" xml:space="preserve">
+    <value>{0} 分鐘</value>
+  </data>
+  <data name="GameSettings_GeneralPlayTimeHoursFormat" xml:space="preserve">
+    <value>{0} 小時</value>
+  </data>
+  <data name="GameSettings_GeneralPlayTimeHoursMinutesFormat" xml:space="preserve">
+    <value>{0} 小時 {1} 分鐘</value>
+  </data>
   <data name="GameSettings_GeneralCreatedAtSection" xml:space="preserve">
     <value>建立時間</value>
+  </data>
+  <data name="GameSettings_GeneralDiskUsageLabel" xml:space="preserve">
+    <value>佔用磁碟空間</value>
+  </data>
+  <data name="GameSettings_GeneralDiskUsageCalculating" xml:space="preserve">
+    <value>計算中...</value>
+  </data>
+  <data name="GameSettings_GeneralDiskUsageUnavailable" xml:space="preserve">
+    <value>無法取得</value>
   </data>
   <data name="GameSettings_DeleteGameButton" xml:space="preserve">
     <value>刪除遊戲</value>

@@ -21,6 +21,7 @@ internal static class CustomAccentResourceFactory
         var hover = Scale(primary, 0.92);
         var pressed = Scale(primary, 0.84);
         var selection = Color.FromArgb(0x66, primary.R, primary.G, primary.B);
+        var accentSelection = Color.FromArgb(0x24, primary.R, primary.G, primary.B);
         var outline = Color.FromArgb(0x88, primary.R, primary.G, primary.B);
         var resources = new ResourceDictionary();
         AddColor(resources, "Color.036FC2", pressed);
@@ -30,6 +31,7 @@ internal static class CustomAccentResourceFactory
         AddColor(resources, "Color.667ABEFF", selection);
         AddColor(resources, "Color.887ABEFF", outline);
         AddColor(resources, "Color.Accent.Primary", primary);
+        AddColor(resources, "Color.Accent.Selection", accentSelection);
         AddColor(resources, "Color.Input.TextBox.BorderFocused", selection);
         AddColor(resources, "Color.List.Item.SelectedBorder", outline);
         AddBrush(resources, "Brush.036FC2", pressed);
@@ -42,7 +44,7 @@ internal static class CustomAccentResourceFactory
         AddBrush(resources, "Brush.Accent.Primary", primary);
         AddBrush(resources, "Brush.Accent.Hover", hover);
         AddBrush(resources, "Brush.Accent.Pressed", pressed);
-        AddBrush(resources, "Brush.Accent.Selection", selection);
+        AddBrush(resources, "Brush.Accent.Selection", accentSelection);
         AddBrush(resources, "Brush.Accent.Border", selection);
         AddBrush(resources, "Brush.Accent.Outline", outline);
         AddBrush(resources, "Brush.Input.TextBox.BorderFocused", selection);

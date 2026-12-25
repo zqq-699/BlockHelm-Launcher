@@ -78,6 +78,19 @@ public sealed partial class MainViewModel
         sessionCoordinator.SetMenuExpanded(IsMenuExpanded);
     }
 
+    public void SetSecondaryMenuWidth(double width)
+    {
+        var normalized = double.IsNaN(width) || double.IsInfinity(width)
+            ? LauncherDefaults.DefaultSecondaryMenuWidth
+            : Math.Clamp(
+                Math.Round(width),
+                LauncherDefaults.MinimumSecondaryMenuWidth,
+                LauncherDefaults.MaximumSecondaryMenuWidth);
+        SecondaryMenuWidth = normalized;
+        Settings.SecondaryMenuWidth = normalized;
+        sessionCoordinator.SetSecondaryMenuWidth(normalized);
+    }
+
     [RelayCommand]
     private void MinimizeWindow()
     {

@@ -28,4 +28,10 @@ public interface IJavaRuntimeSelectionService
         LauncherSettings settings,
         LaunchRequestOptions? options = null,
         CancellationToken cancellationToken = default);
+
+    Task<JavaRuntimeInfo?> PreviewAutomaticSelectionAsync(
+        GameInstance instance,
+        LauncherSettings settings,
+        IReadOnlyList<JavaRuntimeInfo> availableRuntimes,
+        CancellationToken cancellationToken = default);
 }

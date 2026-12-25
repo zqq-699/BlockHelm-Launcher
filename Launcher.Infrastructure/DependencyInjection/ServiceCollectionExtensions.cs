@@ -110,8 +110,12 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<InstanceActivityCoordinator>();
         services.AddSingleton<LaunchService>();
         services.AddSingleton<ILaunchService>(provider => new CoordinatedLaunchService(
-            provider.GetRequiredService<LaunchService>(), provider.GetRequiredService<InstanceActivityCoordinator>()));
+            provider.GetRequiredService<LaunchService>(),
+            provider.GetRequiredService<InstanceActivityCoordinator>(),
+            provider.GetRequiredService<IGameInstanceService>(),
+            provider.GetService<Microsoft.Extensions.Logging.ILogger<CoordinatedLaunchService>>()));
         services.AddSingleton<IInstanceCleanupService, InstanceCleanupService>();
+        services.AddSingleton<IInstanceDiskUsageService, InstanceDiskUsageService>();
         services.AddSingleton<ILaunchDiagnosticExportService, LaunchDiagnosticExportService>();
         services.AddSingleton<IGameLanguageService, GameLanguageService>();
         services.AddSingleton<IJavaRuntimeDiscoveryService, JavaRuntimeDiscoveryService>();

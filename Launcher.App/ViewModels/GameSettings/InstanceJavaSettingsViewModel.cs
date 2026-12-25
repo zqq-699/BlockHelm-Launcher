@@ -26,6 +26,8 @@ using Launcher.App.Services;
 using Launcher.App.ViewModels.Settings;
 using Launcher.Application.Services;
 using Launcher.Domain.Models;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Launcher.App.ViewModels.GameSettings;
 
@@ -35,9 +37,15 @@ public sealed partial class InstanceJavaSettingsViewModel : GameSettingsDetailsS
 
     private static readonly TimeSpan SaveMergeDelay = TimeSpan.FromMilliseconds(100);
     private readonly InstanceSettingsPersistenceCoordinator persistence;
+    private readonly IJavaRuntimeSelectionService? javaRuntimeSelectionService;
+    private readonly IUiDispatcher? uiDispatcher;
+    private readonly ILogger logger;
     private LauncherSettings globalSettings = new();
     private GameInstance? selectedInstance;
+    private CancellationTokenSource? autoSelectionPreviewCancellationTokenSource;
+    private int autoSelectionPreviewVersion;
     private bool suppressAutoSave;
+    private bool suppressPreviewRefresh;
 
     [ObservableProperty]
     private GameSettingsLaunchSettingsModeOption? selectedInstanceJavaSettingsModeOption;
@@ -47,9 +55,15 @@ public sealed partial class InstanceJavaSettingsViewModel : GameSettingsDetailsS
         IJavaRuntimeDiscoveryService javaRuntimeDiscoveryService,
         IStatusService statusService,
         IFilePickerService filePickerService,
-        IFloatingMessageService floatingMessageService)
+        IFloatingMessageService floatingMessageService,
+        IJavaRuntimeSelectionService? javaRuntimeSelectionService = null,
+        IUiDispatcher? uiDispatcher = null,
+        ILogger<InstanceJavaSettingsViewModel>? logger = null)
     {
         this.persistence = persistence;
+        this.javaRuntimeSelectionService = javaRuntimeSelectionService;
+        this.uiDispatcher = uiDispatcher;
+        this.logger = logger ?? NullLogger<InstanceJavaSettingsViewModel>.Instance;
         InstanceJavaSettings = new JavaSettingsEditorViewModel(
             javaRuntimeDiscoveryService,
             statusService,
@@ -59,6 +73,7 @@ public sealed partial class InstanceJavaSettingsViewModel : GameSettingsDetailsS
         InstanceJavaSettings.IsEditorEnabled = false;
         InstanceJavaSettings.PropertyChanged += InstanceJavaSettings_PropertyChanged;
         InstanceJavaSettings.JavaSelectionChanged += InstanceJavaSettings_JavaSelectionChanged;
+        InstanceJavaSettings.JavaRuntimesChanged += InstanceJavaSettings_JavaRuntimesChanged;
         SelectedInstanceJavaSettingsModeOption = LaunchSettingsModeOptions[0];
     }
 
@@ -109,6 +124,8 @@ public sealed partial class InstanceJavaSettingsViewModel : GameSettingsDetailsS
         globalSettings = launcherSettings;
         if (SelectedInstanceJavaSettingsModeOption?.Mode is LaunchSettingsMode.UseGlobal)
             LoadEditorFromInstance();
+        else
+            RefreshAutomaticSelectionPreview();
     }
 
     public void SetSelectedInstance(GameInstance? instance)
@@ -116,19 +133,24 @@ public sealed partial class InstanceJavaSettingsViewModel : GameSettingsDetailsS
         selectedInstance = instance;
         if (!persistence.HasPendingSave("java"))
             LoadEditorFromInstance();
+        else
+            RefreshAutomaticSelectionPreview();
         if (InstanceJavaRuntimes.Count == 0)
             _ = InstanceJavaSettings.RefreshJavaRuntimesForDisplayAsync();
     }
 
-    public override Task OnSectionActivatedAsync()
+    public override async Task OnSectionActivatedAsync()
     {
-        return InstanceJavaSettings.RefreshJavaRuntimesForDisplayAsync();
+        await InstanceJavaSettings.RefreshJavaRuntimesForDisplayAsync();
+        await RefreshAutomaticSelectionPreviewAsync();
     }
 
     public void Dispose()
     {
+        CancelAutomaticSelectionPreview();
         InstanceJavaSettings.PropertyChanged -= InstanceJavaSettings_PropertyChanged;
         InstanceJavaSettings.JavaSelectionChanged -= InstanceJavaSettings_JavaSelectionChanged;
+        InstanceJavaSettings.JavaRuntimesChanged -= InstanceJavaSettings_JavaRuntimesChanged;
     }
 
     partial void OnSelectedInstanceJavaSettingsModeOptionChanged(
@@ -180,6 +202,8 @@ public sealed partial class InstanceJavaSettingsViewModel : GameSettingsDetailsS
             case nameof(JavaSettingsEditorViewModel.IsJavaManualSelection):
                 OnPropertyChanged(nameof(IsInstanceJavaManualSelection));
                 OnPropertyChanged(nameof(CanInteractWithInstanceJavaRuntimeList));
+                if (!suppressPreviewRefresh)
+                    RefreshAutomaticSelectionPreview();
                 break;
         }
     }
@@ -188,6 +212,11 @@ public sealed partial class InstanceJavaSettingsViewModel : GameSettingsDetailsS
     {
         if (!suppressAutoSave)
             ScheduleSave();
+    }
+
+    private void InstanceJavaSettings_JavaRuntimesChanged(object? sender, EventArgs e)
+    {
+        RefreshAutomaticSelectionPreview();
     }
 
     private void ScheduleSave()
@@ -265,9 +294,140 @@ public sealed partial class InstanceJavaSettingsViewModel : GameSettingsDetailsS
             : globalSettings.SelectedJavaExecutablePath;
 
         InstanceJavaSettings.IsEditorEnabled = usePerInstanceSettings;
-        InstanceJavaSettings.LoadSelection(javaSelectionMode, executablePath);
+        suppressPreviewRefresh = true;
+        try
+        {
+            InstanceJavaSettings.LoadSelection(javaSelectionMode, executablePath);
+        }
+        finally
+        {
+            suppressPreviewRefresh = false;
+        }
         OnPropertyChanged(nameof(IsInstanceJavaManualSelection));
         OnPropertyChanged(nameof(CanInteractWithInstanceJavaRuntimeList));
+        RefreshAutomaticSelectionPreview();
+    }
+
+    internal Task RefreshAutomaticSelectionPreviewAsync()
+    {
+        CancelAutomaticSelectionPreview();
+        var previewVersion = ++autoSelectionPreviewVersion;
+
+        var instance = selectedInstance;
+        if (javaRuntimeSelectionService is null
+            || instance is null
+            || IsInstanceJavaManualSelection
+            || InstanceJavaRuntimes.Count == 0)
+        {
+            ApplyAutomaticSelectionHighlight(null);
+            return Task.CompletedTask;
+        }
+
+        var settingsSnapshot = globalSettings;
+        var runtimesSnapshot = InstanceJavaRuntimes.Select(item => item.Runtime).ToArray();
+        var cancellationTokenSource = new CancellationTokenSource();
+        autoSelectionPreviewCancellationTokenSource = cancellationTokenSource;
+
+        return ResolveAutomaticSelectionPreviewCoreAsync(
+            previewVersion,
+            instance,
+            settingsSnapshot,
+            runtimesSnapshot,
+            cancellationTokenSource);
+    }
+
+    private void RefreshAutomaticSelectionPreview()
+    {
+        _ = RefreshAutomaticSelectionPreviewAsync();
+    }
+
+    private async Task ResolveAutomaticSelectionPreviewCoreAsync(
+        int previewVersion,
+        GameInstance instance,
+        LauncherSettings settingsSnapshot,
+        IReadOnlyList<JavaRuntimeInfo> runtimesSnapshot,
+        CancellationTokenSource cancellationTokenSource)
+    {
+        try
+        {
+            var matchedRuntime = await javaRuntimeSelectionService!.PreviewAutomaticSelectionAsync(
+                instance,
+                settingsSnapshot,
+                runtimesSnapshot,
+                cancellationTokenSource.Token);
+
+            await RunOnUiThreadAsync(() =>
+            {
+                if (previewVersion != autoSelectionPreviewVersion
+                    || IsInstanceJavaManualSelection
+                    || !ReferenceEquals(selectedInstance, instance))
+                {
+                    return;
+                }
+
+                ApplyAutomaticSelectionHighlight(matchedRuntime?.ExecutablePath);
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Failed to preview automatic Java runtime selection. InstanceDirectory={InstanceDirectory} MinecraftVersion={MinecraftVersion}",
+                instance.InstanceDirectory,
+                instance.MinecraftVersion);
+
+            await RunOnUiThreadAsync(() =>
+            {
+                if (previewVersion == autoSelectionPreviewVersion)
+                    ApplyAutomaticSelectionHighlight(null);
+            });
+        }
+        finally
+        {
+            if (ReferenceEquals(autoSelectionPreviewCancellationTokenSource, cancellationTokenSource))
+            {
+                cancellationTokenSource.Dispose();
+                autoSelectionPreviewCancellationTokenSource = null;
+            }
+        }
+    }
+
+    private void CancelAutomaticSelectionPreview()
+    {
+        var previousCancellationTokenSource = autoSelectionPreviewCancellationTokenSource;
+        autoSelectionPreviewCancellationTokenSource = null;
+        if (previousCancellationTokenSource is null)
+            return;
+
+        previousCancellationTokenSource.Cancel();
+        previousCancellationTokenSource.Dispose();
+    }
+
+    private void ApplyAutomaticSelectionHighlight(string? matchedExecutablePath)
+    {
+        foreach (var runtimeItem in InstanceJavaRuntimes)
+        {
+            runtimeItem.IsAutoSelected = !string.IsNullOrWhiteSpace(matchedExecutablePath)
+                && string.Equals(runtimeItem.ExecutablePath, matchedExecutablePath, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private Task RunOnUiThreadAsync(Action action)
+    {
+        if (uiDispatcher is null || uiDispatcher.HasAccess)
+        {
+            action();
+            return Task.CompletedTask;
+        }
+
+        return uiDispatcher.InvokeAsync(() =>
+        {
+            action();
+            return Task.CompletedTask;
+        });
     }
 
     private GameSettingsLaunchSettingsModeOption ResolveLaunchSettingsModeOption(LaunchSettingsMode mode)

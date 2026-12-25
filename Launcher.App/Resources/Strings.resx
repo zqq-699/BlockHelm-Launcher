@@ -353,6 +353,10 @@
   <data name="Settings_ControlDemoDangerButton" xml:space="preserve"><value>危险按钮</value></data>
   <data name="Settings_ControlDemoIconButton" xml:space="preserve"><value>图标按钮</value></data>
   <data name="Settings_ControlDemoSwitchLabel" xml:space="preserve"><value>切换开关</value></data>
+  <data name="Settings_ControlDemoTickBoxLabel" xml:space="preserve"><value>勾选框</value></data>
+  <data name="Settings_ControlDemoTickBoxChecked" xml:space="preserve"><value>选中</value></data>
+  <data name="Settings_ControlDemoTickBoxIndeterminate" xml:space="preserve"><value>半选中</value></data>
+  <data name="Settings_ControlDemoTickBoxUnchecked" xml:space="preserve"><value>未选中</value></data>
   <data name="Settings_ControlDemoSliderLabel" xml:space="preserve"><value>滑动条</value></data>
   <data name="Settings_ControlDemoTextBoxLabel" xml:space="preserve"><value>文本输入框</value></data>
   <data name="Settings_ControlDemoMultilineTextBoxLabel" xml:space="preserve"><value>多行文本框</value></data>
@@ -360,6 +364,10 @@
   <data name="Settings_ControlDemoReadOnlyFieldLabel" xml:space="preserve"><value>展示框</value></data>
   <data name="Settings_ControlDemoComboBoxLabel" xml:space="preserve"><value>下拉选择框</value></data>
   <data name="Settings_ControlDemoListBoxLabel" xml:space="preserve"><value>选择列表</value></data>
+  <data name="Settings_ControlDemoFileTreeLabel" xml:space="preserve"><value>文件树</value></data>
+  <data name="Settings_ControlDemoFileTreeConfigDescription" xml:space="preserve"><value>模组配置文件</value></data>
+  <data name="Settings_ControlDemoFileTreeScriptsDescription" xml:space="preserve"><value>自定义脚本与资源</value></data>
+  <data name="Settings_ControlDemoFileTreeOptionsDescription" xml:space="preserve"><value>游戏设置</value></data>
   <data name="Settings_ControlDemoProgressLabel" xml:space="preserve"><value>进度条</value></data>
   <data name="Settings_ControlDemoStatusLabel" xml:space="preserve"><value>状态文本</value></data>
   <data name="Settings_ControlDemoDefaultInput" xml:space="preserve"><value>可以在这里输入文字</value></data>
@@ -379,12 +387,14 @@
   <data name="Settings_ControlDangerButton" xml:space="preserve"><value>危险按钮</value></data>
   <data name="Settings_ControlInlineIconButton" xml:space="preserve"><value>图标按钮</value></data>
   <data name="Settings_ControlSwitch" xml:space="preserve"><value>切换开关</value></data>
+  <data name="Settings_ControlTickBox" xml:space="preserve"><value>勾选框</value></data>
   <data name="Settings_ControlSlider" xml:space="preserve"><value>滑动条</value></data>
   <data name="Settings_ControlComboBox" xml:space="preserve"><value>下拉选择框</value></data>
   <data name="Settings_ControlTextBox" xml:space="preserve"><value>文本输入框</value></data>
   <data name="Settings_ControlMultilineTextBox" xml:space="preserve"><value>多行文本框</value></data>
   <data name="Settings_ControlSearchBox" xml:space="preserve"><value>搜索框</value></data>
   <data name="Settings_ControlChoiceList" xml:space="preserve"><value>选择列表</value></data>
+  <data name="Settings_ControlFileTree" xml:space="preserve"><value>文件树</value></data>
   <data name="Settings_ControlVirtualizedList" xml:space="preserve"><value>虚拟化列表</value></data>
   <data name="GameSettings_AllCategory" xml:space="preserve"><value>全部</value></data>
   <data name="GameSettings_ModLoaderCategory" xml:space="preserve"><value>可装模组</value></data>
@@ -395,7 +405,7 @@
   <data name="GameSettings_InstanceSubtitleVanillaFormat" xml:space="preserve"><value>{0}</value></data>
   <data name="GameSettings_InstanceSubtitleLoaderWithoutVersionFormat" xml:space="preserve"><value>{0} {1}</value></data>
   <data name="GameSettings_InstanceSubtitleLoaderFormat" xml:space="preserve"><value>{0} {1} {2}</value></data>
-  <data name="GameSettings_DetailGeneral" xml:space="preserve"><value>通用</value></data>
+  <data name="GameSettings_DetailGeneral" xml:space="preserve"><value>概览</value></data>
   <data name="GameSettings_DetailLaunch" xml:space="preserve"><value>启动与内存</value></data>
   <data name="GameSettings_DetailJava" xml:space="preserve"><value>Java</value></data>
   <data name="GameSettings_DetailModManagement" xml:space="preserve"><value>模组</value></data>
@@ -804,7 +814,21 @@
   <data name="GameSettings_GeneralSaveDescriptionButton" xml:space="preserve"><value>保存描述</value></data>
   <data name="GameSettings_GeneralInstanceDirectorySection" xml:space="preserve"><value>快捷操作</value></data>
   <data name="GameSettings_GeneralOpenInstanceDirectoryButton" xml:space="preserve"><value>打开游戏目录</value></data>
+  <data name="GameSettings_GeneralStatisticsSection" xml:space="preserve"><value>统计</value></data>
+  <data name="GameSettings_GeneralMinecraftVersionLabel" xml:space="preserve"><value>Minecraft 版本</value></data>
+  <data name="GameSettings_GeneralLoaderLabel" xml:space="preserve"><value>加载器</value></data>
+  <data name="GameSettings_GeneralLoaderVersionLabel" xml:space="preserve"><value>加载器版本</value></data>
+  <data name="GameSettings_GeneralLaunchCountLabel" xml:space="preserve"><value>启动次数</value></data>
+  <data name="GameSettings_GeneralLaunchCountFormat" xml:space="preserve"><value>{0} 次</value></data>
+  <data name="GameSettings_GeneralPlayTimeLabel" xml:space="preserve"><value>游玩时长</value></data>
+  <data name="GameSettings_GeneralPlayTimeLessThanMinute" xml:space="preserve"><value>&lt; 1 分钟</value></data>
+  <data name="GameSettings_GeneralPlayTimeMinutesFormat" xml:space="preserve"><value>{0} 分钟</value></data>
+  <data name="GameSettings_GeneralPlayTimeHoursFormat" xml:space="preserve"><value>{0} 小时</value></data>
+  <data name="GameSettings_GeneralPlayTimeHoursMinutesFormat" xml:space="preserve"><value>{0} 小时 {1} 分钟</value></data>
   <data name="GameSettings_GeneralCreatedAtSection" xml:space="preserve"><value>创建时间</value></data>
+  <data name="GameSettings_GeneralDiskUsageLabel" xml:space="preserve"><value>占用磁盘大小</value></data>
+  <data name="GameSettings_GeneralDiskUsageCalculating" xml:space="preserve"><value>计算中...</value></data>
+  <data name="GameSettings_GeneralDiskUsageUnavailable" xml:space="preserve"><value>无法获取</value></data>
   <data name="GameSettings_DeleteGameButton" xml:space="preserve"><value>删除游戏</value></data>
   <data name="GameSettings_BackupInfoSection" xml:space="preserve"><value>备份概览</value></data>
   <data name="GameSettings_BackupListSection" xml:space="preserve"><value>备份列表</value></data>

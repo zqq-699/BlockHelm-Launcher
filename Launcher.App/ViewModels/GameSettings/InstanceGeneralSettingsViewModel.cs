@@ -18,10 +18,12 @@
  */
 
 using System.ComponentModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Launcher.App.Resources;
 using Launcher.App.Services;
+using Launcher.App.Utilities;
 using Launcher.Application.Services;
 using Launcher.Domain.Models;
 using Microsoft.Extensions.Logging;
@@ -36,14 +38,17 @@ public sealed partial class InstanceGeneralSettingsViewModel : GameSettingsDetai
     private readonly IInstanceFolderService instanceFolderService;
     private readonly IStatusService statusService;
     private readonly InstanceSettingsPersistenceCoordinator persistence;
+    private readonly IInstanceCleanupService? cleanupService;
+    private readonly IInstanceDiskUsageService? diskUsageService;
+    private readonly IUiDispatcher uiDispatcher;
+    private readonly IFloatingMessageService floatingMessageService;
+    private readonly ILogger logger;
     private INotifyPropertyChanged? selectedInstanceNotifier;
     private GameSettingsInstanceItem? selectedInstance;
     private GameInstance? settingsInstance;
     private bool suppressAutoSave;
-    private readonly IInstanceCleanupService? cleanupService;
-    private readonly IFloatingMessageService floatingMessageService;
-    private readonly ILogger logger;
     private InstanceCleanupPreview? cleanupPreview;
+    private CancellationTokenSource? diskUsageCancellation;
 
     [ObservableProperty] private bool isCleanupDialogOpen;
     [ObservableProperty] private bool isCleanupBusy;
@@ -51,12 +56,17 @@ public sealed partial class InstanceGeneralSettingsViewModel : GameSettingsDetai
     [ObservableProperty]
     private string descriptionText = string.Empty;
 
+    [ObservableProperty]
+    private string instanceDiskUsageText = string.Empty;
+
     internal InstanceGeneralSettingsViewModel(
         GameSettingsEditDialogViewModel editDialog,
         IInstanceFolderService instanceFolderService,
         IStatusService statusService,
         InstanceSettingsPersistenceCoordinator persistence,
         IInstanceCleanupService? cleanupService,
+        IInstanceDiskUsageService? diskUsageService,
+        IUiDispatcher uiDispatcher,
         IFloatingMessageService floatingMessageService,
         ILogger<InstanceGeneralSettingsViewModel>? logger)
     {
@@ -65,6 +75,8 @@ public sealed partial class InstanceGeneralSettingsViewModel : GameSettingsDetai
         this.statusService = statusService;
         this.persistence = persistence;
         this.cleanupService = cleanupService;
+        this.diskUsageService = diskUsageService;
+        this.uiDispatcher = uiDispatcher ?? ImmediateUiDispatcher.Instance;
         this.floatingMessageService = floatingMessageService;
         this.logger = logger ?? NullLogger<InstanceGeneralSettingsViewModel>.Instance;
     }
@@ -77,15 +89,46 @@ public sealed partial class InstanceGeneralSettingsViewModel : GameSettingsDetai
 
     public string InstanceSubtitle => selectedInstance?.Subtitle ?? string.Empty;
 
+    public string InstanceMinecraftVersionText => selectedInstance is null
+        ? string.Empty
+        : GameInstanceDisplayFormatter.GetMinecraftVersion(selectedInstance.Instance);
+
+    public string InstanceLoaderText => selectedInstance is null
+        ? string.Empty
+        : GameInstanceDisplayFormatter.GetLoaderLabel(selectedInstance.Instance.Loader);
+
+    public string InstanceLoaderVersionText => selectedInstance is null
+        ? string.Empty
+        : LoaderVersionDisplayFormatter.Format(
+            selectedInstance.Instance.Loader,
+            selectedInstance.Instance.LoaderVersion);
+
+    public bool HasLoaderVersion => selectedInstance?.Instance is { Loader: not LoaderKind.Vanilla }
+        && !string.IsNullOrWhiteSpace(InstanceLoaderVersionText);
+
+    public string InstanceLaunchCountText => selectedInstance is null
+        ? string.Empty
+        : string.Format(
+            Strings.GameSettings_GeneralLaunchCountFormat,
+            Math.Max(0, selectedInstance.Instance.LaunchCount));
+
+    public string InstancePlayTimeText => selectedInstance is null
+        ? string.Empty
+        : FormatPlayTime(selectedInstance.Instance.TotalPlayTimeSeconds);
+
     public string InstanceCreatedAtText => selectedInstance?.Instance.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? string.Empty;
 
     public void SetSelectedInstance(GameSettingsInstanceItem? value, GameInstance? editableInstance = null)
     {
-        if (!ReferenceEquals(selectedInstance?.Instance, value?.Instance))
+        var previousInstance = selectedInstance?.Instance;
+        var previousDirectory = previousInstance?.InstanceDirectory;
+        var instanceChanged = !ReferenceEquals(previousInstance, value?.Instance);
+        if (instanceChanged)
         {
             IsCleanupDialogOpen = false;
             cleanupPreview = null;
         }
+
         if (selectedInstanceNotifier is not null)
             selectedInstanceNotifier.PropertyChanged -= SelectedInstance_PropertyChanged;
 
@@ -98,13 +141,72 @@ public sealed partial class InstanceGeneralSettingsViewModel : GameSettingsDetai
         NotifyInstanceDisplayChanged();
         if (!persistence.HasPendingSave("description"))
             LoadDescriptionFromInstance();
+
+        var nextDirectory = value?.Instance.InstanceDirectory;
+        if (value is null)
+        {
+            CancelDiskUsageCalculation();
+            InstanceDiskUsageText = string.Empty;
+        }
+        else if (instanceChanged
+                 || !MinecraftDirectoryPath.Equals(previousDirectory, nextDirectory)
+                 || string.IsNullOrWhiteSpace(InstanceDiskUsageText))
+        {
+            RefreshDiskUsage(showCalculatingState: true);
+        }
+    }
+
+    public void RefreshOverview()
+    {
+        NotifyInstanceDisplayChanged();
+        if (selectedInstance is not null)
+            RefreshDiskUsage(showCalculatingState: string.IsNullOrWhiteSpace(InstanceDiskUsageText));
     }
 
     public void Dispose()
     {
+        CancelDiskUsageCalculation();
         if (selectedInstanceNotifier is not null)
             selectedInstanceNotifier.PropertyChanged -= SelectedInstance_PropertyChanged;
         selectedInstanceNotifier = null;
+    }
+
+    internal static string FormatPlayTime(long totalSeconds)
+    {
+        if (totalSeconds <= 0L)
+            return string.Format(Strings.GameSettings_GeneralPlayTimeMinutesFormat, 0);
+
+        if (totalSeconds < 60L)
+            return Strings.GameSettings_GeneralPlayTimeLessThanMinute;
+
+        var totalMinutes = totalSeconds / 60L;
+        if (totalMinutes < 60L)
+            return string.Format(Strings.GameSettings_GeneralPlayTimeMinutesFormat, totalMinutes);
+
+        var hours = totalMinutes / 60L;
+        var minutes = totalMinutes % 60L;
+        return minutes == 0L
+            ? string.Format(Strings.GameSettings_GeneralPlayTimeHoursFormat, hours)
+            : string.Format(Strings.GameSettings_GeneralPlayTimeHoursMinutesFormat, hours, minutes);
+    }
+
+    internal static string FormatDiskUsage(long bytes)
+    {
+        if (bytes <= 0)
+            return "0 B";
+
+        const double kilobyte = 1024d;
+        const double megabyte = 1024d * 1024d;
+        const double gigabyte = 1024d * 1024d * 1024d;
+
+        if (bytes < kilobyte)
+            return string.Format(CultureInfo.InvariantCulture, "{0} B", bytes);
+        if (bytes < megabyte)
+            return string.Format(CultureInfo.InvariantCulture, "{0:0.##} KB", bytes / kilobyte);
+        if (bytes < gigabyte)
+            return string.Format(CultureInfo.InvariantCulture, "{0:0.##} MB", bytes / megabyte);
+
+        return string.Format(CultureInfo.InvariantCulture, "{0:0.##} GB", bytes / gigabyte);
     }
 
     partial void OnDescriptionTextChanged(string value)
@@ -198,6 +300,8 @@ public sealed partial class InstanceGeneralSettingsViewModel : GameSettingsDetai
             var message = string.Format(Strings.GameSettings_CleanupResultFormat, result.Deleted, result.Skipped);
             statusService.Report(message);
             floatingMessageService.Show(message);
+            if (ReferenceEquals(selectedInstance?.Instance, preview.Instance))
+                RefreshDiskUsage(showCalculatingState: false);
         }
         catch (InstanceCleanupBusyException) { floatingMessageService.Show(Strings.GameSettings_CleanupBusy); }
         catch (Exception ex)
@@ -215,6 +319,70 @@ public sealed partial class InstanceGeneralSettingsViewModel : GameSettingsDetai
             DeleteInstanceRequested?.Invoke(selectedInstance);
     }
 
+    private void RefreshDiskUsage(bool showCalculatingState)
+    {
+        CancelDiskUsageCalculation();
+
+        var instance = selectedInstance?.Instance;
+        if (instance is null)
+        {
+            InstanceDiskUsageText = string.Empty;
+            return;
+        }
+
+        if (diskUsageService is null || string.IsNullOrWhiteSpace(instance.InstanceDirectory))
+        {
+            InstanceDiskUsageText = Strings.GameSettings_GeneralDiskUsageUnavailable;
+            return;
+        }
+
+        var cancellation = new CancellationTokenSource();
+        diskUsageCancellation = cancellation;
+        if (showCalculatingState)
+            InstanceDiskUsageText = Strings.GameSettings_GeneralDiskUsageCalculating;
+        _ = LoadDiskUsageAsync(instance, cancellation.Token);
+    }
+
+    private async Task LoadDiskUsageAsync(GameInstance instance, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var totalBytes = await diskUsageService!
+                .CalculateDirectorySizeBytesAsync(instance.InstanceDirectory, cancellationToken)
+                .ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var formatted = FormatDiskUsage(totalBytes);
+            uiDispatcher.Invoke(() =>
+            {
+                if (!cancellationToken.IsCancellationRequested && ReferenceEquals(selectedInstance?.Instance, instance))
+                    InstanceDiskUsageText = formatted;
+            });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Failed to calculate instance disk usage. InstanceDirectory={InstanceDirectory}",
+                instance.InstanceDirectory);
+            uiDispatcher.Invoke(() =>
+            {
+                if (!cancellationToken.IsCancellationRequested && ReferenceEquals(selectedInstance?.Instance, instance))
+                    InstanceDiskUsageText = Strings.GameSettings_GeneralDiskUsageUnavailable;
+            });
+        }
+    }
+
+    private void CancelDiskUsageCalculation()
+    {
+        var previous = Interlocked.Exchange(ref diskUsageCancellation, null);
+        previous?.Cancel();
+        previous?.Dispose();
+    }
+
     private void SelectedInstance_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         NotifyInstanceDisplayChanged();
@@ -225,6 +393,12 @@ public sealed partial class InstanceGeneralSettingsViewModel : GameSettingsDetai
         OnPropertyChanged(nameof(InstanceName));
         OnPropertyChanged(nameof(InstanceIconSource));
         OnPropertyChanged(nameof(InstanceSubtitle));
+        OnPropertyChanged(nameof(InstanceMinecraftVersionText));
+        OnPropertyChanged(nameof(InstanceLoaderText));
+        OnPropertyChanged(nameof(InstanceLoaderVersionText));
+        OnPropertyChanged(nameof(HasLoaderVersion));
+        OnPropertyChanged(nameof(InstanceLaunchCountText));
+        OnPropertyChanged(nameof(InstancePlayTimeText));
         OnPropertyChanged(nameof(InstanceCreatedAtText));
     }
 

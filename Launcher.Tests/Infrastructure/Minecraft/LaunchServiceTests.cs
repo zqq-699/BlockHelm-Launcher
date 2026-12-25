@@ -708,6 +708,10 @@ public sealed class LaunchServiceTests : TestTempDirectory
             if (result is Exception exception) throw exception;
             return Task.FromResult((JavaRuntimeInfo)result);
         }
+
+        public Task<JavaRuntimeInfo?> PreviewAutomaticSelectionAsync(GameInstance instance, LauncherSettings settings,
+            IReadOnlyList<JavaRuntimeInfo> availableRuntimes, CancellationToken cancellationToken = default) =>
+            Task.FromResult<JavaRuntimeInfo?>(null);
     }
 
     private sealed class FakeJavaProvisioning : IJavaRuntimeProvisioningService

@@ -231,6 +231,18 @@ public sealed class LauncherSessionCoordinator : IDisposable
         settingsPersistence.Update(latest => latest.IsMenuExpanded = isExpanded);
     }
 
+    /// <summary>
+    /// 记录二级菜单面板的拖拽宽度偏好，同样走防抖队列异步落盘。
+    /// </summary>
+    public void SetSecondaryMenuWidth(double width)
+    {
+        var normalized = Math.Clamp(
+            Math.Round(width),
+            LauncherDefaults.MinimumSecondaryMenuWidth,
+            LauncherDefaults.MaximumSecondaryMenuWidth);
+        settingsPersistence.Update(latest => latest.SecondaryMenuWidth = normalized);
+    }
+
     public void Dispose()
     {
         if (!isAttached)

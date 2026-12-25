@@ -26,6 +26,7 @@
     <Color x:Key="Color.667ABEFF">#66F97316</Color>
     <Color x:Key="Color.887ABEFF">#88F97316</Color>
     <Color x:Key="Color.Accent.Primary">#F97316</Color>
+    <Color x:Key="Color.Accent.Selection">#24F97316</Color>
     <Color x:Key="Color.Input.TextBox.BorderFocused">#66F97316</Color>
     <Color x:Key="Color.List.Item.SelectedBorder">#88F97316</Color>
     <SolidColorBrush x:Key="Brush.036FC2" Color="{StaticResource Color.036FC2}" />
@@ -38,7 +39,7 @@
     <SolidColorBrush x:Key="Brush.Accent.Primary" Color="{StaticResource Color.0891FE}" />
     <SolidColorBrush x:Key="Brush.Accent.Hover" Color="{StaticResource Color.047EDC}" />
     <SolidColorBrush x:Key="Brush.Accent.Pressed" Color="{StaticResource Color.036FC2}" />
-    <SolidColorBrush x:Key="Brush.Accent.Selection" Color="{StaticResource Color.660891FE}" />
+    <SolidColorBrush x:Key="Brush.Accent.Selection" Color="{StaticResource Color.Accent.Selection}" />
     <SolidColorBrush x:Key="Brush.Accent.Border" Color="{StaticResource Color.667ABEFF}" />
     <SolidColorBrush x:Key="Brush.Accent.Outline" Color="{StaticResource Color.887ABEFF}" />
     <SolidColorBrush x:Key="Brush.Input.TextBox.BorderFocused" Color="{StaticResource Color.Input.TextBox.BorderFocused}" />

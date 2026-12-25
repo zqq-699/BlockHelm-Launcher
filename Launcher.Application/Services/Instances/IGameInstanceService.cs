@@ -41,6 +41,8 @@ public interface IGameInstanceService
         string? fabricApiVersionId = null,
         string? quiltStandardLibraryVersionId = null);
     Task SaveInstanceAsync(GameInstance instance, CancellationToken cancellationToken = default);
+    Task RecordInstanceLaunchAsync(GameInstance instance, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    Task RecordInstancePlayTimeAsync(GameInstance instance, TimeSpan duration, CancellationToken cancellationToken = default) => Task.CompletedTask;
     Task<GameInstance> RenameInstanceAsync(string instanceDirectory, string? newName, string? newIconSource, CancellationToken cancellationToken = default);
     Task<GameInstance> RenameInstanceAsync(GameInstance instance, string? newName, string? newIconSource, CancellationToken cancellationToken = default)
         => RenameInstanceAsync(instance.InstanceDirectory, newName, newIconSource, cancellationToken);

@@ -23,6 +23,7 @@
              xmlns:behaviors="clr-namespace:Launcher.App.Behaviors"
              xmlns:controls="clr-namespace:Launcher.App.Controls"
              xmlns:res="clr-namespace:Launcher.App.Resources"
+             xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
              xmlns:views="clr-namespace:Launcher.App.Views.Home"
              x:Name="Root"
              Focusable="False">
@@ -394,5 +395,25 @@
                 BorderThickness="1,0,1,1"
                 CornerRadius="0,0,14,14"
                 IsHitTestVisible="False" />
+
+        <Thumb x:Name="HomeLaunchMenuResizeThumb"
+               Width="10"
+               Height="{StaticResource HomeLaunchMenuCollapsedHeight}"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Bottom"
+               Cursor="SizeWE"
+               Focusable="False"
+               IsTabStop="False"
+               shell:WindowChrome.IsHitTestVisibleInChrome="True"
+               PreviewMouseLeftButtonDown="ResizeThumb_OnPreviewMouseLeftButtonDown"
+               DragStarted="ResizeThumb_OnDragStarted"
+               DragDelta="ResizeThumb_OnDragDelta"
+               DragCompleted="ResizeThumb_OnDragCompleted">
+            <Thumb.Template>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="Transparent" />
+                </ControlTemplate>
+            </Thumb.Template>
+        </Thumb>
     </Grid>
 </UserControl>

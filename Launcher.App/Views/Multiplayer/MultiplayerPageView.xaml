@@ -48,7 +48,14 @@
 
     <Grid x:Name="PageRoot"
           Background="Transparent">
-        <controls:SecondaryMenuFrame Title="{x:Static res:Strings.Page_Multiplayer}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <controls:SecondaryMenuFrame Grid.Column="0"
+                                     Panel.ZIndex="1"
+                                     Title="{x:Static res:Strings.Page_Multiplayer}">
             <controls:SecondaryMenuFrame.MenuContent>
                 <ItemsControl ItemsSource="{Binding Sections}"
                               ItemTemplate="{StaticResource MultiplayerMenuItemTemplate}" />
@@ -56,7 +63,8 @@
         </controls:SecondaryMenuFrame>
 
         <controls:ListPageFrame x:Name="MultiplayerListFrame"
-                                Margin="272,36,24,8"
+                                Grid.Column="1"
+                                Margin="24,36,24,8"
                                 Title="{Binding SectionTitle}"
                                 IsHeaderBackButtonVisible="{Binding IsLobbyStep}"
                                 HeaderBackCommand="{Binding RequestLeaveLobbyCommand}"
@@ -110,8 +118,9 @@
         </controls:ListPageFrame>
 
         <TextBlock x:Name="TerracottaAttribution"
+                   Grid.Column="1"
                    Panel.ZIndex="1"
-                   Margin="284,0,24,50"
+                   Margin="36,0,24,50"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Bottom"
                    Foreground="{DynamicResource LauncherTextSecondaryBrush}"

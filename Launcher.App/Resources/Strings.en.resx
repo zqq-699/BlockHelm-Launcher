@@ -1035,6 +1035,18 @@
   <data name="Settings_ControlDemoSwitchLabel" xml:space="preserve">
     <value>Toggle Switch</value>
   </data>
+  <data name="Settings_ControlDemoTickBoxLabel" xml:space="preserve">
+    <value>Tick Box</value>
+  </data>
+  <data name="Settings_ControlDemoTickBoxChecked" xml:space="preserve">
+    <value>Checked</value>
+  </data>
+  <data name="Settings_ControlDemoTickBoxIndeterminate" xml:space="preserve">
+    <value>Indeterminate</value>
+  </data>
+  <data name="Settings_ControlDemoTickBoxUnchecked" xml:space="preserve">
+    <value>Unchecked</value>
+  </data>
   <data name="Settings_ControlDemoSliderLabel" xml:space="preserve">
     <value>Slider</value>
   </data>
@@ -1055,6 +1067,18 @@
   </data>
   <data name="Settings_ControlDemoListBoxLabel" xml:space="preserve">
     <value>Choice List</value>
+  </data>
+  <data name="Settings_ControlDemoFileTreeLabel" xml:space="preserve">
+    <value>File Tree</value>
+  </data>
+  <data name="Settings_ControlDemoFileTreeConfigDescription" xml:space="preserve">
+    <value>Mod configuration files</value>
+  </data>
+  <data name="Settings_ControlDemoFileTreeScriptsDescription" xml:space="preserve">
+    <value>Custom scripts and assets</value>
+  </data>
+  <data name="Settings_ControlDemoFileTreeOptionsDescription" xml:space="preserve">
+    <value>Game options</value>
   </data>
   <data name="Settings_ControlDemoProgressLabel" xml:space="preserve">
     <value>Progress Bar</value>
@@ -1111,6 +1135,9 @@ Longer content wraps automatically.</value>
   <data name="Settings_ControlSwitch" xml:space="preserve">
     <value>Switch</value>
   </data>
+  <data name="Settings_ControlTickBox" xml:space="preserve">
+    <value>Tick Box</value>
+  </data>
   <data name="Settings_ControlSlider" xml:space="preserve">
     <value>Slider</value>
   </data>
@@ -1128,6 +1155,9 @@ Longer content wraps automatically.</value>
   </data>
   <data name="Settings_ControlChoiceList" xml:space="preserve">
     <value>Choice List</value>
+  </data>
+  <data name="Settings_ControlFileTree" xml:space="preserve">
+    <value>File Tree</value>
   </data>
   <data name="Settings_ControlVirtualizedList" xml:space="preserve">
     <value>Virtualized List</value>
@@ -1160,7 +1190,7 @@ Longer content wraps automatically.</value>
     <value>{0} {1} {2}</value>
   </data>
   <data name="GameSettings_DetailGeneral" xml:space="preserve">
-    <value>General</value>
+    <value>Overview</value>
   </data>
   <data name="GameSettings_DetailLaunch" xml:space="preserve">
     <value>Launch &amp; Memory</value>
@@ -2346,8 +2376,50 @@ Longer content wraps automatically.</value>
   <data name="GameSettings_GeneralOpenInstanceDirectoryButton" xml:space="preserve">
     <value>Open Instance Folder</value>
   </data>
+  <data name="GameSettings_GeneralStatisticsSection" xml:space="preserve">
+    <value>Statistics</value>
+  </data>
+  <data name="GameSettings_GeneralMinecraftVersionLabel" xml:space="preserve">
+    <value>Minecraft Version</value>
+  </data>
+  <data name="GameSettings_GeneralLoaderLabel" xml:space="preserve">
+    <value>Mod Loader</value>
+  </data>
+  <data name="GameSettings_GeneralLoaderVersionLabel" xml:space="preserve">
+    <value>Loader Version</value>
+  </data>
+  <data name="GameSettings_GeneralLaunchCountLabel" xml:space="preserve">
+    <value>Launch Count</value>
+  </data>
+  <data name="GameSettings_GeneralLaunchCountFormat" xml:space="preserve">
+    <value>{0} times</value>
+  </data>
+  <data name="GameSettings_GeneralPlayTimeLabel" xml:space="preserve">
+    <value>Playtime</value>
+  </data>
+  <data name="GameSettings_GeneralPlayTimeLessThanMinute" xml:space="preserve">
+    <value>&lt; 1 min</value>
+  </data>
+  <data name="GameSettings_GeneralPlayTimeMinutesFormat" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="GameSettings_GeneralPlayTimeHoursFormat" xml:space="preserve">
+    <value>{0} hr</value>
+  </data>
+  <data name="GameSettings_GeneralPlayTimeHoursMinutesFormat" xml:space="preserve">
+    <value>{0} hr {1} min</value>
+  </data>
   <data name="GameSettings_GeneralCreatedAtSection" xml:space="preserve">
     <value>Created At</value>
+  </data>
+  <data name="GameSettings_GeneralDiskUsageLabel" xml:space="preserve">
+    <value>Disk Usage</value>
+  </data>
+  <data name="GameSettings_GeneralDiskUsageCalculating" xml:space="preserve">
+    <value>Calculating...</value>
+  </data>
+  <data name="GameSettings_GeneralDiskUsageUnavailable" xml:space="preserve">
+    <value>Unavailable</value>
   </data>
   <data name="GameSettings_DeleteGameButton" xml:space="preserve">
     <value>Delete Game</value>

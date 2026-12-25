@@ -26,7 +26,14 @@
              x:Name="Root"
              Focusable="False">
     <Grid x:Name="PageRoot">
-        <controls:SecondaryMenuFrame Title="{x:Static res:Strings.Account_ListTitle}"
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <controls:SecondaryMenuFrame Grid.Column="0"
+                                     Panel.ZIndex="1"
+                                     Title="{x:Static res:Strings.Account_ListTitle}"
                                      controls:SecondaryMenuOptionButton.RefreshRequested="SecondaryMenuOptionButton_OnRefreshRequested">
             <controls:SecondaryMenuFrame.MenuContent>
                 <views:AccountMenuView />
@@ -34,7 +41,8 @@
         </controls:SecondaryMenuFrame>
 
         <Grid x:Name="AccountContentHost"
-              Margin="272,36,24,8"
+              Grid.Column="1"
+              Margin="24,36,24,8"
               ClipToBounds="True">
             <TextBlock x:Name="AccountEmptyStateView"
                        Margin="12,0,0,0"

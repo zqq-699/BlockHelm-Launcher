@@ -17,15 +17,20 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
+using CommunityToolkit.Mvvm.ComponentModel;
 using Launcher.App.Resources;
 using Launcher.Domain.Models;
 
 namespace Launcher.App.ViewModels.Settings;
 
-public sealed class SettingsJavaRuntimeItem
+public sealed partial class SettingsJavaRuntimeItem : ObservableObject
 {
+    [ObservableProperty]
+    private bool isAutoSelected;
+
     public SettingsJavaRuntimeItem(JavaRuntimeInfo runtime)
     {
+        Runtime = runtime;
         DisplayName = runtime.DisplayName;
         VersionText = string.IsNullOrWhiteSpace(runtime.Version)
             ? Strings.Settings_JavaVersionUnknown
@@ -36,6 +41,8 @@ public sealed class SettingsJavaRuntimeItem
         InstallationDirectory = runtime.InstallationDirectory;
         Source = runtime.Source;
     }
+
+    public JavaRuntimeInfo Runtime { get; }
 
     public string DisplayName { get; }
 

@@ -63,6 +63,9 @@ public sealed partial class MainViewModel : ObservableObject
     private bool isMenuExpanded;
 
     [ObservableProperty]
+    private double secondaryMenuWidth = LauncherDefaults.DefaultSecondaryMenuWidth;
+
+    [ObservableProperty]
     private string statusMessage = Strings.Status_Ready;
 
     [ObservableProperty]
@@ -202,6 +205,7 @@ public sealed partial class MainViewModel : ObservableObject
         LauncherBackground.ApplyEffect(Settings.LauncherBackgroundEffect, reportFailure: false);
         UserAgreementDialog.Prime(Settings);
         IsMenuExpanded = Settings.IsMenuExpanded;
+        SecondaryMenuWidth = Settings.SecondaryMenuWidth;
         await AccountPage.PrimeAsync();
         await sessionCoordinator.PrimeAsync(Settings);
         UpdateNavigationSelection();

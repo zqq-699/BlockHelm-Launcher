@@ -110,6 +110,13 @@ public partial class MainWindow : Window
             SkinManagerDialogHost);
 
         viewModel.PropertyChanged += ViewModel_PropertyChanged;
+        SecondaryMenuFrame.SetSharedPanelWidth(this, viewModel.SecondaryMenuWidth);
+        AddHandler(
+            SecondaryMenuFrame.PanelWidthChangedEvent,
+            new RoutedEventHandler(MainWindow_OnSecondaryMenuPanelWidthChanged));
+        AddHandler(
+            SecondaryMenuFrame.PanelWidthCommittedEvent,
+            new RoutedEventHandler(MainWindow_OnSecondaryMenuPanelWidthCommitted));
         LauncherWindowBackdrop.Attach(this, themeService);
         MaximizedWindowWorkArea.Attach(this);
         NativeCaptionButtons.Hide(this);
@@ -141,7 +148,32 @@ public partial class MainWindow : Window
         {
             IsMenuExpanded = viewModel.IsMenuExpanded;
             navigationMenuService.AnimateExpanded(IsMenuExpanded);
+            return;
         }
+
+        if (e.PropertyName == nameof(MainViewModel.SecondaryMenuWidth))
+        {
+            SecondaryMenuFrame.SetSharedPanelWidth(this, viewModel.SecondaryMenuWidth);
+        }
+    }
+
+    private void MainWindow_OnSecondaryMenuPanelWidthChanged(object sender, RoutedEventArgs e)
+    {
+        if (e is not SecondaryMenuWidthChangedEventArgs args)
+            return;
+
+        SecondaryMenuFrame.SetSharedPanelWidth(this, args.Width);
+        args.Handled = true;
+    }
+
+    private void MainWindow_OnSecondaryMenuPanelWidthCommitted(object sender, RoutedEventArgs e)
+    {
+        if (e is not SecondaryMenuWidthChangedEventArgs args)
+            return;
+
+        SecondaryMenuFrame.SetSharedPanelWidth(this, args.Width);
+        viewModel.SetSecondaryMenuWidth(args.Width);
+        args.Handled = true;
     }
 
     private void TitleBarDragArea_OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -300,6 +332,7 @@ public partial class MainWindow : Window
 
             await viewModel.InitializeCommand.ExecuteAsync(null);
             IsMenuExpanded = viewModel.IsMenuExpanded;
+            SecondaryMenuFrame.SetSharedPanelWidth(this, viewModel.SecondaryMenuWidth);
             navigationMenuService.SetExpanded(IsMenuExpanded);
             stateSyncService.Start(() => viewModel.Settings, viewModel.SyncExternalInstanceCatalogAsync);
             _ = Dispatcher.BeginInvoke(() => PrewarmPageContent(GetPrewarmPages(), 0), DispatcherPriority.ContextIdle);

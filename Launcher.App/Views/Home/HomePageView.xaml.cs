@@ -22,6 +22,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using Launcher.App.Controls;
 
 namespace Launcher.App.Views.Home;
 
@@ -49,6 +50,11 @@ public partial class HomePageView : UserControl
 
         SetBinding(IsLaunchMenuPinnedProperty, new Binding("IsLaunchMenuPinned"));
         Loaded += OnLoaded;
+        SizeChanged += (_, e) =>
+        {
+            if (e.WidthChanged && IsLaunchMenuPinned)
+                ApplyContentAlignment(animate: false);
+        };
     }
 
     public bool IsLaunchMenuPinned
@@ -64,6 +70,13 @@ public partial class HomePageView : UserControl
     internal TranslateTransform ContentTranslateTransform => HomeLaunchContentTranslate;
 
     internal double PinnedContentOffsetX => CalculatePinnedContentOffsetX();
+
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property == SecondaryMenuFrame.SharedPanelWidthProperty && IsLaunchMenuPinned)
+            ApplyContentAlignment(animate: false);
+    }
 
     private static void OnIsLaunchMenuPinnedChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
@@ -87,9 +100,16 @@ public partial class HomePageView : UserControl
     private double CalculatePinnedContentOffsetX()
     {
         var panelMargin = GetPanelMargin();
-        var panelWidth = GetResourceDouble("HomeLaunchMenuPanelWidth", FallbackPanelWidth);
+        var panelWidth = GetEffectivePanelWidth();
         var pinnedContentGap = GetResourceDouble("HomeLaunchPinnedContentGap", FallbackPinnedContentGap);
         return (panelMargin.Left + panelWidth + pinnedContentGap) / 2;
+    }
+
+    private double GetEffectivePanelWidth()
+    {
+        var requestedWidth = SecondaryMenuFrame.GetSharedPanelWidth(this);
+        var hostWidth = ActualWidth > 0 ? ActualWidth : double.NaN;
+        return SecondaryMenuFrame.CalculateEffectivePanelWidth(requestedWidth, hostWidth);
     }
 
     private void AnimateDouble(

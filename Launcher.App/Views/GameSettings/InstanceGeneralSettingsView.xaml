@@ -24,6 +24,23 @@
              xmlns:controls="clr-namespace:Launcher.App.Controls"
              xmlns:res="clr-namespace:Launcher.App.Resources"
              Focusable="False">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/BlockHelm_Launcher_x64;component/Views/GameSettings/GameSettingsSectionResources.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style x:Key="InstanceOverviewValueTextStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource LauncherTextSecondaryBrush}" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="TextAlignment" Value="Right" />
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
     <StackPanel>
         <Image Width="64"
                Height="64"
@@ -76,15 +93,6 @@
             </GroupBox>
 
             <GroupBox Margin="0,26,0,0"
-                      Header="{x:Static res:Strings.GameSettings_GeneralCreatedAtSection}"
-                      Style="{StaticResource LauncherContentSectionStyle}">
-                <Border Style="{StaticResource ReadOnlyFieldSurfaceStyle}">
-                    <TextBlock Text="{Binding InstanceCreatedAtText}"
-                               Style="{StaticResource ReadOnlyFieldTextStyle}" />
-                </Border>
-            </GroupBox>
-
-            <GroupBox Margin="0,26,0,0"
                       Header="{x:Static res:Strings.GameSettings_GeneralInstanceDirectorySection}"
                       Style="{StaticResource LauncherContentSectionStyle}">
                 <StackPanel Orientation="Horizontal">
@@ -101,6 +109,119 @@
                             Command="{Binding RequestDeleteInstanceCommand}"
                             Style="{StaticResource LauncherDangerDialogButtonStyle}" />
                 </StackPanel>
+            </GroupBox>
+
+            <GroupBox Margin="0,26,0,0"
+                      Header="{x:Static res:Strings.GameSettings_GeneralStatisticsSection}"
+                      Style="{StaticResource LauncherContentSectionStyle}">
+                <Border Style="{StaticResource SectionFieldSurfaceStyle}">
+                    <StackPanel>
+                        <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{x:Static res:Strings.GameSettings_GeneralMinecraftVersionLabel}"
+                                       Style="{StaticResource SettingsOptionTextStyle}" />
+                            <TextBlock Grid.Column="1"
+                                       Margin="16,0,0,0"
+                                       Text="{Binding InstanceMinecraftVersionText}"
+                                       Style="{StaticResource InstanceOverviewValueTextStyle}" />
+                        </Grid>
+
+                        <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                        <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{x:Static res:Strings.GameSettings_GeneralLoaderLabel}"
+                                       Style="{StaticResource SettingsOptionTextStyle}" />
+                            <TextBlock Grid.Column="1"
+                                       Margin="16,0,0,0"
+                                       Text="{Binding InstanceLoaderText}"
+                                       Style="{StaticResource InstanceOverviewValueTextStyle}" />
+                        </Grid>
+
+                        <StackPanel Visibility="{Binding HasLoaderVersion, Converter={StaticResource BooleanToMenuTextVisibilityConverter}}">
+                            <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                            <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Static res:Strings.GameSettings_GeneralLoaderVersionLabel}"
+                                           Style="{StaticResource SettingsOptionTextStyle}" />
+                                <TextBlock Grid.Column="1"
+                                           Margin="16,0,0,0"
+                                           Text="{Binding InstanceLoaderVersionText}"
+                                           Style="{StaticResource InstanceOverviewValueTextStyle}" />
+                            </Grid>
+                        </StackPanel>
+
+                        <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                        <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{x:Static res:Strings.GameSettings_GeneralLaunchCountLabel}"
+                                       Style="{StaticResource SettingsOptionTextStyle}" />
+                            <TextBlock Grid.Column="1"
+                                       Margin="16,0,0,0"
+                                       Text="{Binding InstanceLaunchCountText}"
+                                       Style="{StaticResource InstanceOverviewValueTextStyle}" />
+                        </Grid>
+
+                        <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                        <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{x:Static res:Strings.GameSettings_GeneralPlayTimeLabel}"
+                                       Style="{StaticResource SettingsOptionTextStyle}" />
+                            <TextBlock Grid.Column="1"
+                                       Margin="16,0,0,0"
+                                       Text="{Binding InstancePlayTimeText}"
+                                       Style="{StaticResource InstanceOverviewValueTextStyle}" />
+                        </Grid>
+
+                        <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                        <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{x:Static res:Strings.GameSettings_GeneralCreatedAtSection}"
+                                       Style="{StaticResource SettingsOptionTextStyle}" />
+                            <TextBlock Grid.Column="1"
+                                       Margin="16,0,0,0"
+                                       Text="{Binding InstanceCreatedAtText}"
+                                       Style="{StaticResource InstanceOverviewValueTextStyle}" />
+                        </Grid>
+
+                        <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                        <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{x:Static res:Strings.GameSettings_GeneralDiskUsageLabel}"
+                                       Style="{StaticResource SettingsOptionTextStyle}" />
+                            <TextBlock Grid.Column="1"
+                                       Margin="16,0,0,0"
+                                       Text="{Binding InstanceDiskUsageText}"
+                                       Style="{StaticResource InstanceOverviewValueTextStyle}" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
             </GroupBox>
 
         </StackPanel>

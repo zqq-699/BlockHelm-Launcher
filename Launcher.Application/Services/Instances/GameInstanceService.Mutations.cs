@@ -69,6 +69,69 @@ public async Task<GameInstance> CreateInstanceAsync(
         logger.LogInformation("Game instance saved. InstanceDirectory={InstanceDirectory} VersionName={VersionName}", instance.InstanceDirectory, instance.VersionName);
     }
 
+    public async Task RecordInstanceLaunchAsync(GameInstance instance, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(instance);
+
+        instance.LaunchCount = Math.Max(0, instance.LaunchCount) + 1;
+        try
+        {
+            await SaveInstanceAsync(instance, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+        catch (GameInstanceMutationConflictException)
+        {
+            var settings = await settingsService.LoadAsync(cancellationToken).ConfigureAwait(false);
+            var stored = await repository.GetAllAsync(settings.MinecraftDirectory, cancellationToken).ConfigureAwait(false);
+            var latest = stored.FirstOrDefault(candidate =>
+                MinecraftDirectoryPath.Equals(candidate.InstanceDirectory, instance.InstanceDirectory));
+            if (latest is null)
+                return;
+
+            latest.LaunchCount = Math.Max(0, latest.LaunchCount) + 1;
+            latest.UpdatedAt = DateTimeOffset.UtcNow;
+            await repository.UpdateInstanceAsync(settings.MinecraftDirectory, latest, cancellationToken)
+                .ConfigureAwait(false);
+            instance.LaunchCount = latest.LaunchCount;
+            instance.UpdatedAt = latest.UpdatedAt;
+        }
+    }
+
+    public async Task RecordInstancePlayTimeAsync(
+        GameInstance instance,
+        TimeSpan duration,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(instance);
+
+        var elapsedSeconds = (long)Math.Floor(duration.TotalSeconds);
+        if (elapsedSeconds <= 0L)
+            return;
+
+        instance.TotalPlayTimeSeconds = Math.Max(0L, instance.TotalPlayTimeSeconds) + elapsedSeconds;
+        try
+        {
+            await SaveInstanceAsync(instance, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+        catch (GameInstanceMutationConflictException)
+        {
+            var settings = await settingsService.LoadAsync(cancellationToken).ConfigureAwait(false);
+            var stored = await repository.GetAllAsync(settings.MinecraftDirectory, cancellationToken).ConfigureAwait(false);
+            var latest = stored.FirstOrDefault(candidate =>
+                MinecraftDirectoryPath.Equals(candidate.InstanceDirectory, instance.InstanceDirectory));
+            if (latest is null)
+                return;
+
+            latest.TotalPlayTimeSeconds = Math.Max(0L, latest.TotalPlayTimeSeconds) + elapsedSeconds;
+            latest.UpdatedAt = DateTimeOffset.UtcNow;
+            await repository.UpdateInstanceAsync(settings.MinecraftDirectory, latest, cancellationToken)
+                .ConfigureAwait(false);
+            instance.TotalPlayTimeSeconds = latest.TotalPlayTimeSeconds;
+            instance.UpdatedAt = latest.UpdatedAt;
+        }
+    }
+
     /// <summary>
     /// 校验实例新名称，事务性重命名版本目录，再提交实例元数据和图标变化。
     /// </summary>

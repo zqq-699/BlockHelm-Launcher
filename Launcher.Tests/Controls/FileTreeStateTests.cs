@@ -1,0 +1,79 @@
+/*
+ * BlockHelm Launcher
+ * Copyright (C) 2026 Quan Zhou
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+using Launcher.App.Controls;
+
+namespace Launcher.Tests.Controls;
+
+public sealed class FileTreeStateTests
+{
+    [Fact]
+    public void ExpandAndCollapsePreserveNestedExpansionAndRelativeOrder()
+    {
+        var config = new FileTreeNode("config", "config", isDirectory: true, isExpanded: true);
+        var nested = config.AddChild(new FileTreeNode("advanced", "config/advanced", isDirectory: true, isExpanded: true));
+        nested.AddChild(new FileTreeNode("general.toml", "config/advanced/general.toml", isDirectory: false, isChecked: true));
+        var other = config.AddChild(new FileTreeNode("aether", "config/aether", isDirectory: true, isExpanded: false));
+        other.AddChild(new FileTreeNode("client.toml", "config/aether/client.toml", isDirectory: false, isChecked: true));
+        var rootFile = new FileTreeNode("options.txt", "options.txt", isDirectory: false, isChecked: false);
+
+        var tree = new FileTreeState([config, rootFile]);
+
+        Assert.Equal(
+            ["config", "advanced", "general.toml", "aether", "options.txt"],
+            tree.VisibleNodes.Select(node => node.Name));
+
+        tree.ToggleExpand(config);
+        Assert.Equal(["config", "options.txt"], tree.VisibleNodes.Select(node => node.Name));
+
+        // 重新展开父目录时保留子目录原本的展开状态
+        tree.ToggleExpand(config);
+        Assert.Equal(
+            ["config", "advanced", "general.toml", "aether", "options.txt"],
+            tree.VisibleNodes.Select(node => node.Name));
+
+        tree.ToggleExpand(other);
+        Assert.Equal(
+            ["config", "advanced", "general.toml", "aether", "client.toml", "options.txt"],
+            tree.VisibleNodes.Select(node => node.Name));
+    }
+
+    [Fact]
+    public void CheckedStatePropagatesBetweenAncestorsAndDescendants()
+    {
+        var config = new FileTreeNode("config", "config", isDirectory: true, isExpanded: true);
+        var folder = config.AddChild(new FileTreeNode("mod", "config/mod", isDirectory: true, isExpanded: true));
+        var fileA = folder.AddChild(new FileTreeNode("a.toml", "config/mod/a.toml", isDirectory: false, isChecked: true));
+        var fileB = folder.AddChild(new FileTreeNode("b.toml", "config/mod/b.toml", isDirectory: false, isChecked: false));
+
+        var tree = new FileTreeState([config]);
+
+        // 初始自动汇总为半选中
+        Assert.Null(folder.IsChecked);
+        Assert.Null(config.IsChecked);
+        Assert.Equal(["config/mod/a.toml"], tree.GetCheckedRelativePaths());
+
+        // 模拟 WPF CheckBox(IsThreeState=False) 在半选态被点击（先把 null 置为 false）-> 应转为全选
+        config.IsChecked = false;
+        Assert.True(config.IsChecked);
+        Assert.True(folder.IsChecked);
+        Assert.True(fileA.IsChecked);
+        Assert.True(fileB.IsChecked);
+        Assert.Equal(["config/mod/a.toml", "config/mod/b.toml"], tree.GetCheckedRelativePaths());
+
+        // 取消单个子文件后，祖先全部自动回落为半选中
+        fileA.IsChecked = false;
+        Assert.Null(folder.IsChecked);
+        Assert.Null(config.IsChecked);
+        Assert.Equal(["config/mod/b.toml"], tree.GetCheckedRelativePaths());
+
+        // 再取消最后一个子文件后，祖先全部变为未选中
+        fileB.IsChecked = false;
+        Assert.False(folder.IsChecked);
+        Assert.False(config.IsChecked);
+        Assert.Empty(tree.GetCheckedRelativePaths());
+    }
+}

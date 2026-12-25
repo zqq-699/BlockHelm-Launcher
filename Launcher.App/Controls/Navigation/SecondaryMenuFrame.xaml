@@ -22,9 +22,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:behaviors="clr-namespace:Launcher.App.Behaviors"
              xmlns:controls="clr-namespace:Launcher.App.Controls"
+             xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
              x:Name="Root"
              Focusable="False">
-    <Border Style="{StaticResource SecondaryMenuPanelShadowStyle}">
+    <Grid HorizontalAlignment="Left">
+        <Border x:Name="PanelShadowBorder"
+                Style="{StaticResource SecondaryMenuPanelShadowStyle}"
+                Width="{Binding EffectivePanelWidth, ElementName=Root}">
         <controls:BackdropBlurBorder Style="{StaticResource SecondaryMenuBackdropStyle}">
             <Grid>
                 <Grid.RowDefinitions>
@@ -95,6 +99,27 @@
                 </ContentControl>
             </Grid>
         </controls:BackdropBlurBorder>
-    </Border>
+        </Border>
+
+        <Thumb x:Name="PART_ResizeThumb"
+               Width="10"
+               Margin="0,24,-7,24"
+               HorizontalAlignment="Right"
+               VerticalAlignment="Stretch"
+               Cursor="SizeWE"
+               Focusable="False"
+               IsTabStop="False"
+               shell:WindowChrome.IsHitTestVisibleInChrome="True"
+               PreviewMouseLeftButtonDown="ResizeThumb_OnPreviewMouseLeftButtonDown"
+               DragStarted="ResizeThumb_OnDragStarted"
+               DragDelta="ResizeThumb_OnDragDelta"
+               DragCompleted="ResizeThumb_OnDragCompleted">
+            <Thumb.Template>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="Transparent" />
+                </ControlTemplate>
+            </Thumb.Template>
+        </Thumb>
+    </Grid>
 </UserControl>
 

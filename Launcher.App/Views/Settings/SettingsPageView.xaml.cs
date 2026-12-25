@@ -38,6 +38,9 @@ public partial class SettingsPageView : UserControl
         nameof(SettingsPageSection.Java),
         nameof(SettingsPageSection.Theme),
         nameof(SettingsPageSection.Info)
+#if DEBUG
+        , nameof(SettingsPageSection.ControlList)
+#endif
     ];
 
     private readonly DispatcherTimer memoryRefreshTimer = new()

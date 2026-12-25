@@ -76,7 +76,14 @@
     </UserControl.Resources>
 
     <Grid x:Name="PageRoot">
-        <controls:SecondaryMenuFrame Title="{x:Static res:Strings.Page_Resources}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <controls:SecondaryMenuFrame Grid.Column="0"
+                                     Panel.ZIndex="1"
+                                     Title="{x:Static res:Strings.Page_Resources}">
             <controls:SecondaryMenuFrame.MenuContent>
                 <ItemsControl ItemsSource="{Binding Sections}"
                               ItemTemplate="{StaticResource ResourcesMenuItemTemplate}" />
@@ -84,7 +91,8 @@
         </controls:SecondaryMenuFrame>
 
         <controls:ListPageFrame x:Name="ResourcesListFrame"
-                                Margin="272,36,24,8"
+                                Grid.Column="1"
+                                Margin="24,36,24,8"
                                 Title="{Binding PageTitle}"
                                 TitleIconSource="{Binding PageTitleIconSource}"
                                 IsHeaderBackButtonVisible="{Binding IsModProjectDetailsStep}"

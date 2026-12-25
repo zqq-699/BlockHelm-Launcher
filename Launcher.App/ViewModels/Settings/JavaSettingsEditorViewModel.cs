@@ -96,6 +96,8 @@ public sealed partial class JavaSettingsEditorViewModel : ObservableObject
 
     public event EventHandler? JavaSelectionChanged;
 
+    public event EventHandler? JavaRuntimesChanged;
+
     public void LoadSelection(JavaSelectionMode mode, string? selectedJavaExecutablePath)
     {
         // 先恢复模式与保存路径，再异步发现；即使运行时列表尚未加载，用户选择也不会丢失。
@@ -165,6 +167,7 @@ public sealed partial class JavaSettingsEditorViewModel : ObservableObject
             JavaRuntimeListMessage = JavaRuntimes.Count == 0
                 ? Strings.Settings_JavaListEmpty
                 : string.Empty;
+            JavaRuntimesChanged?.Invoke(this, EventArgs.Empty);
         }
         catch (OperationCanceledException)
         {
@@ -173,6 +176,7 @@ public sealed partial class JavaSettingsEditorViewModel : ObservableObject
         {
             JavaRuntimes.Clear();
             JavaRuntimeListMessage = Strings.Settings_JavaListEmpty;
+            JavaRuntimesChanged?.Invoke(this, EventArgs.Empty);
             statusService.Report(Strings.Status_JavaScanFailed);
         }
         finally
@@ -227,7 +231,10 @@ public sealed partial class JavaSettingsEditorViewModel : ObservableObject
                 ? Strings.Settings_JavaListEmpty
                 : string.Empty;
             if (!alreadyExists)
+            {
+                JavaRuntimesChanged?.Invoke(this, EventArgs.Empty);
                 statusService.Report(Strings.Status_JavaImported);
+            }
         }
         catch (Exception)
         {

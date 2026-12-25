@@ -143,6 +143,9 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
             new(SettingsPageSection.Theme, Strings.Settings_SectionTheme, "setting_page/theme"),
             new(SettingsPageSection.Info, Strings.Settings_SectionInfo, "setting_page/info"),
             new(SettingsPageSection.Feedback, Strings.Settings_SectionFeedback, "setting_page/message")
+#if DEBUG
+            , new(SettingsPageSection.ControlList, Strings.Settings_SectionControlList, "general/general_all_application")
+#endif
         ];
         SelectedSection = Sections[0];
     }

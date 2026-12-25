@@ -49,6 +49,8 @@ public sealed class GameInstance
     public AfterLaunchLauncherAction AfterLaunchLauncherAction { get; set; } = AfterLaunchLauncherAction.KeepOpen;
     public bool LaunchFullScreen { get; set; }
     public string AutoJoinServerAddress { get; set; } = string.Empty;
+    public int LaunchCount { get; set; }
+    public long TotalPlayTimeSeconds { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

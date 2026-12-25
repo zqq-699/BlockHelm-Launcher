@@ -50,7 +50,14 @@
     </UserControl.Resources>
 
     <Grid x:Name="PageRoot">
-        <controls:SecondaryMenuFrame Title="{x:Static res:Strings.Nav_GameInstanceList}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <controls:SecondaryMenuFrame Grid.Column="0"
+                                     Panel.ZIndex="1"
+                                     Title="{x:Static res:Strings.Nav_GameInstanceList}">
             <controls:SecondaryMenuFrame.MenuContent>
                 <Grid Tag="SecondaryMenuStepHost"
                       ClipToBounds="True">
@@ -100,7 +107,8 @@
         </controls:SecondaryMenuFrame>
 
         <controls:ListPageFrame x:Name="GameSettingsListFrame"
-                                Margin="272,36,24,8"
+                                Grid.Column="1"
+                                Margin="24,36,24,8"
                                 Title="{Binding PageTitle}"
                                 TitleIconSource="{Binding PageTitleIconSource}"
                                 IsHeaderBackButtonVisible="{Binding IsDetailsStep}"

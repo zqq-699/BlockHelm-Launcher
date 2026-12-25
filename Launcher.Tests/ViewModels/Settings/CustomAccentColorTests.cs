@@ -87,8 +87,9 @@ public sealed class CustomAccentColorTests
         manager.ApplyLayers(resources, EffectiveTheme.Dark, "#123456", false, false);
         var palette = resources.MergedDictionaries[1];
         Assert.Equal(Color.FromRgb(0x12, 0x34, 0x56), ((SolidColorBrush)palette["Brush.Accent.Primary"]).Color);
+        Assert.Equal(Color.FromArgb(0x24, 0x12, 0x34, 0x56), ((SolidColorBrush)palette["Brush.Accent.Selection"]).Color);
         Assert.Equal(Color.FromArgb(0x66, 0x12, 0x34, 0x56), ((SolidColorBrush)palette["Brush.Input.TextBox.BorderFocused"]).Color);
-        Assert.Equal(24, palette.Count);
+        Assert.Equal(25, palette.Count);
         manager.ApplyLayers(resources, EffectiveTheme.Light, "#ABCDEF", false, false);
         palette = resources.MergedDictionaries[1];
         Assert.Equal(Color.FromRgb(0xAB, 0xCD, 0xEF), ((SolidColorBrush)palette["LauncherAccentBrush"]).Color);

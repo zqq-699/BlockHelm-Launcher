@@ -31,6 +31,7 @@ using Launcher.App.Controls;
 using Launcher.App.Effects;
 using Launcher.App.Utilities;
 using Launcher.App.ViewModels.Home;
+using Launcher.Domain.Models;
 
 namespace Launcher.App.Views.Home;
 
@@ -78,6 +79,11 @@ public partial class HomeLaunchGameListView : UserControl
     private bool isProgressiveBlurActive;
     private readonly ProgressiveBlurBandController? progressiveBlurController;
     private DispatcherTimer? collapseDelayTimer;
+    private IInputElement? dragCoordinateOrigin;
+    private bool isDraggingWidth;
+    private double dragStartWidth;
+    private double dragCurrentWidth;
+    private double dragStartPointerX;
 
     public HomeLaunchGameListView()
     {
@@ -154,6 +160,13 @@ public partial class HomeLaunchGameListView : UserControl
         QueueApplyMenuState(animate: IsLoaded);
     }
 
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property == SecondaryMenuFrame.SharedPanelWidthProperty && IsLoaded)
+            SyncPanelWidth();
+    }
+
     private TimeSpan GetCollapseDelay()
     {
         return TimeSpan.FromMilliseconds(Math.Max(0d, GetResourceDouble(
@@ -195,7 +208,7 @@ public partial class HomeLaunchGameListView : UserControl
     /// </summary>
     private bool IsPointerOverMenu()
     {
-        if (HomeLaunchMenuPanelShadow.IsMouseOver)
+        if (isDraggingWidth || HomeLaunchMenuPanelShadow.IsMouseOver || HomeLaunchMenuResizeThumb.IsMouseOver)
             return true;
 
         // 指针已经离开窗口时不再做几何判断：那种情况下取到的位置是最后一次的残留值，
@@ -210,7 +223,7 @@ public partial class HomeLaunchGameListView : UserControl
         var position = Mouse.GetPosition(HomeLaunchMenuClipHost);
         // 裁剪宿主固定在展开尺寸上，可见区域的顶边由当前平移量决定。
         return position.X >= 0
-            && position.X <= HomeLaunchMenuClipHost.ActualWidth
+            && position.X <= HomeLaunchMenuClipHost.ActualWidth + 7d
             && position.Y >= HomeLaunchMenuPanelTranslate.Y
             && position.Y <= HomeLaunchMenuClipHost.ActualHeight;
     }
@@ -219,17 +232,25 @@ public partial class HomeLaunchGameListView : UserControl
     {
         // 进入视觉树后容器和资源尺寸才可用，此时附加集合监听并同步无动画初始状态。
         AttachViewModel(DataContext as HomeLaunchGameListViewModel);
-        HomeLaunchMenuClipHost.Width = GetResourceDouble("HomeLaunchMenuPanelWidth", FallbackPanelWidth);
-        HomeLaunchMenuShadowHost.Width = HomeLaunchMenuClipHost.Width;
-        HomeLaunchMenuShadowHost.Margin = GetPanelMargin();
-        HomeLaunchMenuClipHost.Height = GetCollapsedHeight();
-        HomeLaunchMenuClipHost.Margin = GetPanelMargin();
+        var width = GetEffectivePanelWidth();
+        var margin = GetPanelMargin();
+        var collapsedHeight = GetCollapsedHeight();
+        HomeLaunchMenuClipHost.Width = width;
+        HomeLaunchMenuShadowHost.Width = width;
+        HomeLaunchMenuShadowHost.Margin = margin;
+        HomeLaunchMenuClipHost.Height = collapsedHeight;
+        HomeLaunchMenuClipHost.Margin = margin;
+        HomeLaunchMenuBottomEdge.Width = width;
+        HomeLaunchMenuBottomEdge.Margin = margin;
+        UpdateResizeThumbBounds(width, collapsedHeight);
         progressiveBlurController?.OnLoaded();
         QueueApplyMenuState(animate: false, DispatcherPriority.Loaded);
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        isDraggingWidth = false;
+        dragCoordinateOrigin = null;
         isProgressiveBlurActive = false;
         VerticalEdgeOpacityMask.SetIsEnabled(HomeLaunchProgressiveBlurLayer, false);
         progressiveBlurController?.OnUnloaded();
@@ -307,13 +328,18 @@ public partial class HomeLaunchGameListView : UserControl
     {
         HomeLaunchMenuPanelShadow.MouseEnter += HoverInputElement_OnMouseEnter;
         HomeLaunchMenuPanelShadow.MouseLeave += HoverInputElement_OnMouseLeave;
+        HomeLaunchMenuResizeThumb.MouseEnter += HoverInputElement_OnMouseEnter;
+        HomeLaunchMenuResizeThumb.MouseLeave += HoverInputElement_OnMouseLeave;
     }
 
     private void HoverInputElement_OnMouseEnter(object sender, MouseEventArgs e) =>
         SetPointerExpanded(true);
 
-    private void HoverInputElement_OnMouseLeave(object sender, MouseEventArgs e) =>
-        SetPointerExpanded(false);
+    private void HoverInputElement_OnMouseLeave(object sender, MouseEventArgs e)
+    {
+        if (!isDraggingWidth)
+            SetPointerExpanded(false);
+    }
 
     /// <summary>
     /// 默认用 <see cref="DispatcherPriority.Loaded"/> 而不是 Background：Background 低于 Input，
@@ -391,6 +417,7 @@ public partial class HomeLaunchGameListView : UserControl
         appliedExpandedState = shouldExpand;
         var generation = ++animationGeneration;
         var targetHeight = shouldExpand ? expandedHeight : GetCollapsedHeight();
+        UpdateResizeThumbBounds(GetEffectivePanelWidth(), targetHeight);
         // 面板高度固定，收起就是把它整体下移，露出的部分由裁剪宿主决定。
         var targetPanelOffset = Math.Max(0d, expandedHeight - targetHeight);
         var targetTranslate = shouldExpand ? 0 : CalculateCollapsedListTranslate();
@@ -435,7 +462,9 @@ public partial class HomeLaunchGameListView : UserControl
 
     private void UpdateMenuClipHost(double expandedHeight)
     {
-        var width = GetResourceDouble("HomeLaunchMenuPanelWidth", FallbackPanelWidth);
+        var width = GetEffectivePanelWidth();
+        var visibleHeight = ShouldUseExpandedState() ? expandedHeight : GetCollapsedHeight();
+        UpdateResizeThumbBounds(width, visibleHeight);
         if (HomeLaunchMenuClipHost.Clip is not null
             && Math.Abs(HomeLaunchMenuClipHost.Width - width) < 0.1
             && Math.Abs(HomeLaunchMenuClipHost.Height - expandedHeight) < 0.1)
@@ -461,6 +490,123 @@ public partial class HomeLaunchGameListView : UserControl
         // 几何在动画期间不再变化，冻结后渲染线程可以直接复用。
         clip.Freeze();
         HomeLaunchMenuClipHost.Clip = clip;
+    }
+
+    private void SyncPanelWidth()
+    {
+        var expandedHeight = GetExpandedHeight();
+        UpdateMenuClipHost(expandedHeight);
+        if (attachedViewModel?.HasNoLaunchInstances == true)
+        {
+            HomeLaunchEmptyStateTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+            HomeLaunchEmptyStateTranslate.Y = CalculateEmptyStateTranslate(ShouldUseExpandedState(), expandedHeight);
+        }
+    }
+
+    private void UpdateResizeThumbBounds(double width, double visibleHeight)
+    {
+        var panelMargin = GetPanelMargin();
+        HomeLaunchMenuResizeThumb.Height = Math.Max(0d, visibleHeight);
+        HomeLaunchMenuResizeThumb.Margin = new Thickness(
+            panelMargin.Left + width - 3d,
+            panelMargin.Top,
+            0d,
+            panelMargin.Bottom);
+    }
+
+    private double GetHostWidth()
+    {
+        if (HomeLaunchFloatingLayer.ActualWidth > 0d)
+            return HomeLaunchFloatingLayer.ActualWidth;
+        return ActualWidth > 0d ? ActualWidth : double.NaN;
+    }
+
+    private double GetEffectivePanelWidth()
+    {
+        var requestedWidth = SecondaryMenuFrame.GetSharedPanelWidth(this);
+        return SecondaryMenuFrame.CalculateEffectivePanelWidth(requestedWidth, GetHostWidth());
+    }
+
+    private void ResizeThumb_OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2)
+        {
+            e.Handled = true;
+            var targetWidth = SecondaryMenuFrame.CalculateEffectivePanelWidth(
+                LauncherDefaults.DefaultSecondaryMenuWidth,
+                GetHostWidth());
+            ApplyPanelWidthChange(targetWidth, commit: true);
+        }
+    }
+
+    private void ResizeThumb_OnDragStarted(object sender, DragStartedEventArgs e)
+    {
+        collapseDelayTimer?.Stop();
+        isDraggingWidth = true;
+        dragStartWidth = GetEffectivePanelWidth();
+        dragCurrentWidth = dragStartWidth;
+        dragCoordinateOrigin = Window.GetWindow(this) ?? (IInputElement?)HomeLaunchFloatingLayer;
+        dragStartPointerX = dragCoordinateOrigin is not null
+            ? Mouse.GetPosition(dragCoordinateOrigin).X
+            : 0d;
+    }
+
+    private void ResizeThumb_OnDragDelta(object sender, DragDeltaEventArgs e)
+    {
+        if (!isDraggingWidth)
+            return;
+
+        var deltaX = dragCoordinateOrigin is not null
+            ? Mouse.GetPosition(dragCoordinateOrigin).X - dragStartPointerX
+            : e.HorizontalChange;
+        var nextWidth = SecondaryMenuFrame.CalculateDraggedPanelWidth(dragStartWidth, deltaX, GetHostWidth());
+        if (Math.Abs(nextWidth - dragCurrentWidth) < 0.5d)
+            return;
+
+        dragCurrentWidth = nextWidth;
+        ApplyPanelWidthChange(nextWidth, commit: false);
+    }
+
+    private void ResizeThumb_OnDragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        if (!isDraggingWidth)
+            return;
+
+        isDraggingWidth = false;
+        dragCoordinateOrigin = null;
+
+        if (e.Canceled)
+        {
+            if (Math.Abs(dragCurrentWidth - dragStartWidth) >= 0.5d)
+                ApplyPanelWidthChange(dragStartWidth, commit: false);
+        }
+        else if (Math.Abs(dragCurrentWidth - dragStartWidth) >= 0.5d)
+        {
+            ApplyPanelWidthChange(dragCurrentWidth, commit: true);
+        }
+
+        if (isPointerExpanded && !IsPointerOverMenu())
+            SetPointerExpanded(false);
+    }
+
+    private void ApplyPanelWidthChange(double width, bool commit)
+    {
+        var changedArgs = new SecondaryMenuWidthChangedEventArgs(
+            SecondaryMenuFrame.PanelWidthChangedEvent,
+            this,
+            width);
+        RaiseEvent(changedArgs);
+        if (!changedArgs.Handled)
+            SecondaryMenuFrame.SetSharedPanelWidth(this, width);
+
+        if (commit)
+        {
+            var committedArgs = new SecondaryMenuWidthChangedEventArgs(
+                SecondaryMenuFrame.PanelWidthCommittedEvent,
+                this,
+                width);
+            RaiseEvent(committedArgs);
+        }
     }
 
     /// <summary>
@@ -503,7 +649,7 @@ public partial class HomeLaunchGameListView : UserControl
         if (attachedViewModel?.IsLaunchMenuPinned == true)
             return true;
 
-        return isPointerExpanded && attachedViewModel?.HasLaunchInstances == true;
+        return (isPointerExpanded || isDraggingWidth) && attachedViewModel?.HasLaunchInstances == true;
     }
 
     private bool CanUseCollapsedState()
@@ -628,7 +774,7 @@ public partial class HomeLaunchGameListView : UserControl
 
         var availableWidth = Math.Max(
             0,
-            GetResourceDouble("HomeLaunchMenuPanelWidth", FallbackPanelWidth)
+            GetEffectivePanelWidth()
             - HomeLaunchEmptyStateText.Margin.Left
             - HomeLaunchEmptyStateText.Margin.Right);
         HomeLaunchEmptyStateText.Measure(new Size(availableWidth, double.PositiveInfinity));
