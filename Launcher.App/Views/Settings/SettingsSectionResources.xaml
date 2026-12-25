@@ -37,13 +37,6 @@
         <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
 
-    <Style x:Key="SettingsDescriptionTextStyle" TargetType="TextBlock">
-        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Description}" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="Normal" />
-        <Setter Property="TextWrapping" Value="Wrap" />
-    </Style>
-
     <DataTemplate x:Key="JavaSelectionOptionTemplate">
         <TextBlock Text="{Binding Title}"
                    Foreground="{DynamicResource Brush.F4F4F4}"

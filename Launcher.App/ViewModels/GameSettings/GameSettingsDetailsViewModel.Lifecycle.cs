@@ -37,6 +37,7 @@ public void Dispose()
         General.Dispose();
         Launch.Dispose();
         Java.Dispose();
+        Export.Dispose();
         persistence.Dispose();
     }
 

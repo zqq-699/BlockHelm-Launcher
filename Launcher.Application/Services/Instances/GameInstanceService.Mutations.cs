@@ -207,6 +207,9 @@ public async Task<GameInstance> CreateInstanceAsync(
 
         var directoryRenamed = !string.Equals(currentVersionName, sanitizedName, StringComparison.Ordinal);
         var updatedAt = DateTimeOffset.UtcNow;
+        using var renameLease = directoryRenamed
+            ? activityCoordinator?.EnterRename(instanceDirectory)
+            : null;
         if (directoryRenamed)
         {
             // 先完成目录及版本 JSON 的事务性重命名，再更新内存模型，失败时不会保存失配路径。
@@ -347,6 +350,7 @@ public async Task<GameInstance> CreateInstanceAsync(
 
         try
         {
+            using var deleteLease = activityCoordinator?.EnterDelete(instanceDirectory);
             var settings = await settingsService.LoadAsync(cancellationToken).ConfigureAwait(false);
             var instances = (await GetInstancesAsync(cancellationToken).ConfigureAwait(false)).ToList();
             var instance = instances.FirstOrDefault(existing =>

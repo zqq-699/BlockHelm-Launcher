@@ -30,6 +30,7 @@ public sealed class ModpackExportService : IModpackExportService
 {
     private readonly CurseForgeModpackExporter curseForgeExporter;
     private readonly ModrinthModpackExporter modrinthExporter;
+    private readonly InstanceActivityCoordinator? activityCoordinator;
     private readonly ILogger logger;
 
     public ModpackExportService(
@@ -39,10 +40,12 @@ public sealed class ModpackExportService : IModpackExportService
         ICurseForgeApiKeyResolver curseForgeApiKeyResolver,
         CurseForgeApiClient? curseForgeApiClient = null,
         ModrinthApiClient? modrinthApiClient = null,
-        ILogger<ModpackExportService>? logger = null)
+        ILogger<ModpackExportService>? logger = null,
+        InstanceActivityCoordinator? activityCoordinator = null)
     {
         var effectiveLogger = logger ?? NullLogger<ModpackExportService>.Instance;
         this.logger = effectiveLogger;
+        this.activityCoordinator = activityCoordinator;
         var candidateCollector = new ModpackExportCandidateCollector(
             modService,
             resourcePackService,
@@ -63,24 +66,74 @@ public sealed class ModpackExportService : IModpackExportService
             effectiveLogger);
     }
 
-    public async Task<ModpackExportResult> ExportAsync(
+    public Task<ModpackExportResult> ExportAsync(
         ModpackExportRequest request,
+        IProgress<LauncherProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         var validationFailure = ValidateRequest(request);
         if (validationFailure is not null)
-            return validationFailure;
+            return Task.FromResult(validationFailure);
 
+        cancellationToken.ThrowIfCancellationRequested();
+        IDisposable? exportLease = null;
+        try
+        {
+            exportLease = activityCoordinator?.EnterExport(request.Instance.InstanceDirectory);
+        }
+        catch (InstanceBusyException exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Modpack export blocked because instance is busy. InstanceDirectory={InstanceDirectory} Reason={Reason}",
+                request.Instance.InstanceDirectory,
+                exception.Reason);
+            return Task.FromResult(Failure(ModpackExportFailureReason.FileSystemError));
+        }
+
+        // 将准备进度上报、文件收集、哈希与压缩写入统一置于租约作用域内，确保异常时始终释放租约且不阻塞调用方 UI 线程。
+        return RunExportWithLeaseAsync(request, progress, exportLease, cancellationToken);
+    }
+
+    private async Task<ModpackExportResult> RunExportWithLeaseAsync(
+        ModpackExportRequest request,
+        IProgress<LauncherProgress>? progress,
+        IDisposable? exportLease,
+        CancellationToken cancellationToken)
+    {
+        using (exportLease)
+        {
+            progress?.Report(new LauncherProgress(ExportProgressStages.Preparing, string.Empty, 0));
+            return await Task.Run(
+                    () => ExportCoreAsync(request, progress, cancellationToken),
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    private async Task<ModpackExportResult> ExportCoreAsync(
+        ModpackExportRequest request,
+        IProgress<LauncherProgress>? progress,
+        CancellationToken cancellationToken)
+    {
         try
         {
             var root = Path.GetFullPath(request.Instance.InstanceDirectory);
             Minecraft.MinecraftPathGuard.EnsureNoReparsePoints(root, root, "Instance directory");
             return request.Kind switch
             {
-                ModpackExportKind.CurseForge => await curseForgeExporter.ExportAsync(request, cancellationToken).ConfigureAwait(false),
-                ModpackExportKind.Modrinth => await modrinthExporter.ExportAsync(request, cancellationToken).ConfigureAwait(false),
+                ModpackExportKind.CurseForge => await curseForgeExporter
+                    .ExportAsync(request, progress, cancellationToken)
+                    .ConfigureAwait(false),
+                ModpackExportKind.Modrinth => await modrinthExporter
+                    .ExportAsync(request, progress, cancellationToken)
+                    .ConfigureAwait(false),
                 _ => Failure(ModpackExportFailureReason.UnsupportedType)
             };
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception exception) when (exception is GameInstanceMutationConflictException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -106,6 +159,9 @@ public sealed class ModpackExportService : IModpackExportService
         {
             return Failure(ModpackExportFailureReason.MissingLoaderVersion);
         }
+
+        if (request.SelectedRelativePaths is { Count: 0 })
+            return Failure(ModpackExportFailureReason.NoSelectedFiles);
 
         return null;
     }

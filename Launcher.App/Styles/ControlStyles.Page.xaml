@@ -405,6 +405,13 @@
         <Setter Property="MinHeight" Value="{StaticResource LauncherCompactControlHeight}" />
     </Style>
 
+    <Style x:Key="SettingsDescriptionTextStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Description}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
     <Style x:Key="SettingsOptionDividerStyle" TargetType="Border">
         <Setter Property="Height" Value="1" />
         <Setter Property="Margin" Value="-2,6,-2,6" />

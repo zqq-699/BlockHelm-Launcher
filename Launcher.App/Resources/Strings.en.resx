@@ -103,10 +103,10 @@
     <value>Delete</value>
   </data>
   <data name="Dialog_CloseWithDownloadsTitle" xml:space="preserve">
-    <value>Downloads Are Running</value>
+    <value>Tasks Are Running</value>
   </data>
   <data name="Dialog_CloseWithDownloadsMessage" xml:space="preserve">
-    <value>Closing the launcher will cancel the current downloads. Close anyway?</value>
+    <value>Closing the launcher will cancel the current tasks. Close anyway?</value>
   </data>
   <data name="Dialog_CloseAnywayButton" xml:space="preserve">
     <value>Close Anyway</value>
@@ -130,7 +130,7 @@
     <value>Game Downloads</value>
   </data>
   <data name="Page_Install" xml:space="preserve">
-    <value>Downloads</value>
+    <value>Tasks</value>
   </data>
   <data name="Page_GameSettings" xml:space="preserve">
     <value>Game Settings</value>
@@ -1697,7 +1697,7 @@ Longer content wraps automatically.</value>
     <value>Installation is not available yet</value>
   </data>
   <data name="Install_Empty" xml:space="preserve">
-    <value>No downloads</value>
+    <value>No tasks</value>
   </data>
   <data name="DownloadTask_Preparing" xml:space="preserve">
     <value>Preparing download...</value>
@@ -2433,6 +2433,78 @@ Longer content wraps automatically.</value>
   <data name="GameSettings_ExportSettingsSection" xml:space="preserve">
     <value>Export Settings</value>
   </data>
+  <data name="GameSettings_ExportContentSection" xml:space="preserve">
+    <value>Export Content</value>
+  </data>
+  <data name="GameSettings_ExportContentLoading" xml:space="preserve">
+    <value>Scanning instance files...</value>
+  </data>
+  <data name="GameSettings_ExportContentEmpty" xml:space="preserve">
+    <value>The instance folder is empty</value>
+  </data>
+  <data name="GameSettings_ExportContentLoadFailed" xml:space="preserve">
+    <value>Unable to read the instance folder</value>
+  </data>
+  <data name="GameSettings_ExportTagMods" xml:space="preserve">
+    <value>Mods</value>
+  </data>
+  <data name="GameSettings_ExportTagResourcePacks" xml:space="preserve">
+    <value>Resource Packs</value>
+  </data>
+  <data name="GameSettings_ExportTagShaderPacks" xml:space="preserve">
+    <value>Shader Packs</value>
+  </data>
+  <data name="GameSettings_ExportTagSaves" xml:space="preserve">
+    <value>Saves</value>
+  </data>
+  <data name="GameSettings_ExportTagDataPacks" xml:space="preserve">
+    <value>Data Packs</value>
+  </data>
+  <data name="GameSettings_ExportTagTexturePacks" xml:space="preserve">
+    <value>Texture Packs</value>
+  </data>
+  <data name="GameSettings_ExportTagConfig" xml:space="preserve">
+    <value>Mod Configs</value>
+  </data>
+  <data name="GameSettings_ExportTagDefaultConfigs" xml:space="preserve">
+    <value>Default Configs</value>
+  </data>
+  <data name="GameSettings_ExportTagScreenshots" xml:space="preserve">
+    <value>Screenshots</value>
+  </data>
+  <data name="GameSettings_ExportTagLogs" xml:space="preserve">
+    <value>Logs</value>
+  </data>
+  <data name="GameSettings_ExportTagCrashReports" xml:space="preserve">
+    <value>Crash Reports</value>
+  </data>
+  <data name="GameSettings_ExportTagSchematics" xml:space="preserve">
+    <value>Schematics</value>
+  </data>
+  <data name="GameSettings_ExportTagKubeJs" xml:space="preserve">
+    <value>Scripts &amp; Assets</value>
+  </data>
+  <data name="GameSettings_ExportTagScripts" xml:space="preserve">
+    <value>Scripts</value>
+  </data>
+  <data name="GameSettings_ExportTagNatives" xml:space="preserve">
+    <value>Native Libraries</value>
+  </data>
+  <data name="GameSettings_ExportTagLauncherConfig" xml:space="preserve">
+    <value>Launcher Config</value>
+  </data>
+  <data name="GameSettings_ExportTagOptions" xml:space="preserve">
+    <value>Game Settings</value>
+  </data>
+  <data name="GameSettings_ExportTagOptiFineOptions" xml:space="preserve">
+    <value>OptiFine Settings</value>
+  </data>
+  <data name="GameSettings_ExportTagShaderOptions" xml:space="preserve">
+    <value>Shader Settings</value>
+  </data>
+  <data name="GameSettings_ExportTagServers" xml:space="preserve">
+    <value>Server List</value>
+  </data>
   <data name="GameSettings_ExportModpackTypeLabel" xml:space="preserve">
     <value>Export Modpack Type</value>
   </data>
@@ -2454,29 +2526,14 @@ Longer content wraps automatically.</value>
   <data name="GameSettings_ExportAuthorLabel" xml:space="preserve">
     <value>Author</value>
   </data>
-  <data name="GameSettings_ExportAuthorHint" xml:space="preserve">
-    <value>Author only applies to the CurseForge modpack format. Modrinth does not include an author field.</value>
+  <data name="GameSettings_ExportDescriptionLabel" xml:space="preserve">
+    <value>Description</value>
   </data>
   <data name="GameSettings_ExportVersionLabel" xml:space="preserve">
     <value>Version</value>
   </data>
   <data name="GameSettings_ExportVersionPlaceholder" xml:space="preserve">
     <value>1.0.0</value>
-  </data>
-  <data name="GameSettings_ExportPackModsLabel" xml:space="preserve">
-    <value>Export Mods</value>
-  </data>
-  <data name="GameSettings_ExportPackDisabledModsLabel" xml:space="preserve">
-    <value>Export Disabled Mods</value>
-  </data>
-  <data name="GameSettings_ExportPackResourcePacksLabel" xml:space="preserve">
-    <value>Export Resource Packs</value>
-  </data>
-  <data name="GameSettings_ExportPackShaderPacksLabel" xml:space="preserve">
-    <value>Export Shader Packs</value>
-  </data>
-  <data name="GameSettings_ExportPackSavesLabel" xml:space="preserve">
-    <value>Export Config</value>
   </data>
   <data name="Status_ModpackExporting" xml:space="preserve">
     <value>Exporting modpack...</value>
@@ -2486,6 +2543,12 @@ Longer content wraps automatically.</value>
   </data>
   <data name="Status_ModpackExportedFormat" xml:space="preserve">
     <value>Modpack exported to {0}</value>
+  </data>
+  <data name="Status_ModpackExportedWithSkippedMissingFormat" xml:space="preserve">
+    <value>Modpack exported ({0} missing files skipped).</value>
+  </data>
+  <data name="Status_ModpackExportNoFilesSelected" xml:space="preserve">
+    <value>Select at least one file to export.</value>
   </data>
   <data name="Status_ModpackExportFailed" xml:space="preserve">
     <value>Failed to export modpack. Please try again later.</value>
@@ -3915,7 +3978,7 @@ The current game folder will be backed up first.</value>
   <data name="Status_ModUpdateNotRecognized" xml:space="preserve"><value>This mod could not be identified on Modrinth or CurseForge.</value></data>
   <data name="Status_ModUpdateCheckUnavailable" xml:space="preserve"><value>A complete update check is temporarily unavailable. Please try again later.</value></data>
   <data name="Status_ModUpdateAlreadyRunning" xml:space="preserve"><value>This mod already has an active check or update task.</value></data>
-  <data name="Status_ModUpdateTaskStarted" xml:space="preserve"><value>The update was added to Downloads.</value></data>
+  <data name="Status_ModUpdateTaskStarted" xml:space="preserve"><value>The update was added to Tasks.</value></data>
   <data name="Status_ModUpdatePreparing" xml:space="preserve"><value>Preparing the mod update...</value></data>
   <data name="Status_ModUpdateDownloading" xml:space="preserve"><value>Downloading and verifying the new version...</value></data>
   <data name="Status_ModUpdateApplying" xml:space="preserve"><value>Backing up the old file and applying the update...</value></data>
@@ -3985,4 +4048,21 @@ The current game folder will be backed up first.</value>
   <data name="GameSettings_CleanupResultFormat" xml:space="preserve"><value>Cleanup complete: {0} files deleted, {1} skipped or failed.</value></data>
   <data name="DownloadTask_TooltipSingleFormat" xml:space="preserve"><value>{0} ({1}%)</value></data>
   <data name="DownloadTask_TooltipMultipleFormat" xml:space="preserve"><value>{0} ({1} items · {2}%)</value></data>
+  <data name="DownloadTask_Exporting" xml:space="preserve"><value>Exporting</value></data>
+  <data name="DownloadTask_ModpackExportTitle" xml:space="preserve"><value>Modpack Export</value></data>
+  <data name="Status_ModpackExportTaskStarted" xml:space="preserve"><value>Export added to Tasks.</value></data>
+  <data name="Status_ModpackExportPreparing" xml:space="preserve"><value>Preparing modpack export...</value></data>
+  <data name="Status_ModpackExportCollectingFiles" xml:space="preserve"><value>Collecting files to export...</value></data>
+  <data name="Status_ModpackExportCollectingFilesFormat" xml:space="preserve"><value>Collecting files to export ({0})</value></data>
+  <data name="Status_ModpackExportHashingFiles" xml:space="preserve"><value>Computing file hashes...</value></data>
+  <data name="Status_ModpackExportHashingFilesFormat" xml:space="preserve"><value>Computing file hashes ({0})</value></data>
+  <data name="Status_ModpackExportResolvingOnlineFiles" xml:space="preserve"><value>Matching online resources...</value></data>
+  <data name="Status_ModpackExportResolvingOnlineFilesFormat" xml:space="preserve"><value>Matching online resources ({0})</value></data>
+  <data name="Status_ModpackExportWritingArchive" xml:space="preserve"><value>Writing modpack archive...</value></data>
+  <data name="Status_ModpackExportWritingArchiveFormat" xml:space="preserve"><value>Writing modpack archive ({0})</value></data>
+  <data name="Status_ModpackExportFinalizingArchive" xml:space="preserve"><value>Finalizing modpack archive...</value></data>
+  <data name="Status_DeleteInstanceBlockedByExport" xml:space="preserve"><value>This instance is currently being exported. Wait for the export to finish or cancel it before deleting.</value></data>
+  <data name="Status_RenameInstanceBlockedByExport" xml:space="preserve"><value>This instance is currently being exported. Wait for the export to finish or cancel it before renaming.</value></data>
+  <data name="GameSettings_ExportBundleAllLocallyLabel" xml:space="preserve"><value>Bundle all files locally</value></data>
+  <data name="GameSettings_ExportBundleAllLocallyHint" xml:space="preserve"><value>Skip online platform matching and pack all selected files directly into the archive.</value></data>
 </root>

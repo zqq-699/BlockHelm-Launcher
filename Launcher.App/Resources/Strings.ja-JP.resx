@@ -103,10 +103,10 @@
     <value>削除</value>
   </data>
   <data name="Dialog_CloseWithDownloadsTitle" xml:space="preserve">
-    <value>ダウンロードタスクが実行中です</value>
+    <value>タスクが実行中です</value>
   </data>
   <data name="Dialog_CloseWithDownloadsMessage" xml:space="preserve">
-    <value>ランチャーを閉じると現在のダウンロードがキャンセルされます。それでも閉じますか？</value>
+    <value>ランチャーを閉じると現在実行中のタスクがキャンセルされます。それでも閉じますか？</value>
   </data>
   <data name="Dialog_CloseAnywayButton" xml:space="preserve">
     <value>閉じる</value>
@@ -130,7 +130,7 @@
     <value>ゲームのダウンロード</value>
   </data>
   <data name="Page_Install" xml:space="preserve">
-    <value>ダウンロード</value>
+    <value>タスク</value>
   </data>
   <data name="Page_GameSettings" xml:space="preserve">
     <value>ゲーム設定</value>
@@ -1697,7 +1697,7 @@
     <value>インストールはまだ未対応です</value>
   </data>
   <data name="Install_Empty" xml:space="preserve">
-    <value>現在ダウンロード内容はありません</value>
+    <value>現在タスクはありません</value>
   </data>
   <data name="DownloadTask_Preparing" xml:space="preserve">
     <value>ダウンロードを準備中...</value>
@@ -2433,6 +2433,78 @@
   <data name="GameSettings_ExportSettingsSection" xml:space="preserve">
     <value>エクスポート設定</value>
   </data>
+  <data name="GameSettings_ExportContentSection" xml:space="preserve">
+    <value>エクスポート内容</value>
+  </data>
+  <data name="GameSettings_ExportContentLoading" xml:space="preserve">
+    <value>インスタンスファイルをスキャンしています...</value>
+  </data>
+  <data name="GameSettings_ExportContentEmpty" xml:space="preserve">
+    <value>インスタンスフォルダは空です</value>
+  </data>
+  <data name="GameSettings_ExportContentLoadFailed" xml:space="preserve">
+    <value>インスタンスフォルダの内容を読み込めませんでした</value>
+  </data>
+  <data name="GameSettings_ExportTagMods" xml:space="preserve">
+    <value>Mod</value>
+  </data>
+  <data name="GameSettings_ExportTagResourcePacks" xml:space="preserve">
+    <value>リソースパック</value>
+  </data>
+  <data name="GameSettings_ExportTagShaderPacks" xml:space="preserve">
+    <value>シェーダーパック</value>
+  </data>
+  <data name="GameSettings_ExportTagSaves" xml:space="preserve">
+    <value>セーブデータ</value>
+  </data>
+  <data name="GameSettings_ExportTagDataPacks" xml:space="preserve">
+    <value>データパック</value>
+  </data>
+  <data name="GameSettings_ExportTagTexturePacks" xml:space="preserve">
+    <value>テクスチャパック</value>
+  </data>
+  <data name="GameSettings_ExportTagConfig" xml:space="preserve">
+    <value>Mod 設定</value>
+  </data>
+  <data name="GameSettings_ExportTagDefaultConfigs" xml:space="preserve">
+    <value>デフォルト設定</value>
+  </data>
+  <data name="GameSettings_ExportTagScreenshots" xml:space="preserve">
+    <value>スクリーンショット</value>
+  </data>
+  <data name="GameSettings_ExportTagLogs" xml:space="preserve">
+    <value>ログ</value>
+  </data>
+  <data name="GameSettings_ExportTagCrashReports" xml:space="preserve">
+    <value>クラッシュレポート</value>
+  </data>
+  <data name="GameSettings_ExportTagSchematics" xml:space="preserve">
+    <value>設計図</value>
+  </data>
+  <data name="GameSettings_ExportTagKubeJs" xml:space="preserve">
+    <value>スクリプト・リソース</value>
+  </data>
+  <data name="GameSettings_ExportTagScripts" xml:space="preserve">
+    <value>スクリプト</value>
+  </data>
+  <data name="GameSettings_ExportTagNatives" xml:space="preserve">
+    <value>ネイティブライブラリ</value>
+  </data>
+  <data name="GameSettings_ExportTagLauncherConfig" xml:space="preserve">
+    <value>ランチャー設定</value>
+  </data>
+  <data name="GameSettings_ExportTagOptions" xml:space="preserve">
+    <value>ゲーム設定</value>
+  </data>
+  <data name="GameSettings_ExportTagOptiFineOptions" xml:space="preserve">
+    <value>OptiFine 設定</value>
+  </data>
+  <data name="GameSettings_ExportTagShaderOptions" xml:space="preserve">
+    <value>シェーダー設定</value>
+  </data>
+  <data name="GameSettings_ExportTagServers" xml:space="preserve">
+    <value>サーバーリスト</value>
+  </data>
   <data name="GameSettings_ExportModpackTypeLabel" xml:space="preserve">
     <value>エクスポートする Modパック形式</value>
   </data>
@@ -2454,29 +2526,14 @@
   <data name="GameSettings_ExportAuthorLabel" xml:space="preserve">
     <value>作者</value>
   </data>
-  <data name="GameSettings_ExportAuthorHint" xml:space="preserve">
-    <value>作者は CurseForge Modパック形式でのみ有効です。Modrinth 形式には作者フィールドはありません。</value>
+  <data name="GameSettings_ExportDescriptionLabel" xml:space="preserve">
+    <value>説明</value>
   </data>
   <data name="GameSettings_ExportVersionLabel" xml:space="preserve">
     <value>バージョン</value>
   </data>
   <data name="GameSettings_ExportVersionPlaceholder" xml:space="preserve">
     <value>1.0.0</value>
-  </data>
-  <data name="GameSettings_ExportPackModsLabel" xml:space="preserve">
-    <value>Mods をエクスポート</value>
-  </data>
-  <data name="GameSettings_ExportPackDisabledModsLabel" xml:space="preserve">
-    <value>無効化された Mod をエクスポート</value>
-  </data>
-  <data name="GameSettings_ExportPackResourcePacksLabel" xml:space="preserve">
-    <value>リソースパックをエクスポート</value>
-  </data>
-  <data name="GameSettings_ExportPackShaderPacksLabel" xml:space="preserve">
-    <value>シェーダーパックをエクスポート</value>
-  </data>
-  <data name="GameSettings_ExportPackSavesLabel" xml:space="preserve">
-    <value>設定をエクスポート</value>
   </data>
   <data name="Status_ModpackExporting" xml:space="preserve">
     <value>Modパックをエクスポート中...</value>
@@ -2486,6 +2543,12 @@
   </data>
   <data name="Status_ModpackExportedFormat" xml:space="preserve">
     <value>Modパックを {0} にエクスポートしました</value>
+  </data>
+  <data name="Status_ModpackExportedWithSkippedMissingFormat" xml:space="preserve">
+    <value>Modパックをエクスポートしました（存在しない {0} 件のファイルをスキップしました）</value>
+  </data>
+  <data name="Status_ModpackExportNoFilesSelected" xml:space="preserve">
+    <value>エクスポートするファイルを 1 つ以上選択してください。</value>
   </data>
   <data name="Status_ModpackExportFailed" xml:space="preserve">
     <value>Modパックのエクスポートに失敗しました。しばらくしてから再試行してください。</value>
@@ -3915,7 +3978,7 @@
   <data name="Status_ModUpdateNotRecognized" xml:space="preserve"><value>Modrinth または CurseForge でこの Mod を識別できませんでした。</value></data>
   <data name="Status_ModUpdateCheckUnavailable" xml:space="preserve"><value>現在、更新を完全に確認できません。しばらくしてから再試行してください。</value></data>
   <data name="Status_ModUpdateAlreadyRunning" xml:space="preserve"><value>この Mod の確認または更新タスクは既に実行中です。</value></data>
-  <data name="Status_ModUpdateTaskStarted" xml:space="preserve"><value>更新をダウンロードタスクに追加しました。</value></data>
+  <data name="Status_ModUpdateTaskStarted" xml:space="preserve"><value>更新をタスクに追加しました。</value></data>
   <data name="Status_ModUpdatePreparing" xml:space="preserve"><value>Mod の更新を準備しています...</value></data>
   <data name="Status_ModUpdateDownloading" xml:space="preserve"><value>新しいバージョンをダウンロードして検証しています...</value></data>
   <data name="Status_ModUpdateApplying" xml:space="preserve"><value>旧ファイルをバックアップして更新を適用しています...</value></data>
@@ -3985,4 +4048,21 @@
   <data name="GameSettings_CleanupResultFormat" xml:space="preserve"><value>削除完了: {0} ファイルを削除、{1} ファイルをスキップまたは削除失敗。</value></data>
   <data name="DownloadTask_TooltipSingleFormat" xml:space="preserve"><value>{0}（{1}%）</value></data>
   <data name="DownloadTask_TooltipMultipleFormat" xml:space="preserve"><value>{0}（{1} 件 · {2}%）</value></data>
+  <data name="DownloadTask_Exporting" xml:space="preserve"><value>エクスポート中</value></data>
+  <data name="DownloadTask_ModpackExportTitle" xml:space="preserve"><value>Modパックのエクスポート</value></data>
+  <data name="Status_ModpackExportTaskStarted" xml:space="preserve"><value>エクスポートをタスクに追加しました。</value></data>
+  <data name="Status_ModpackExportPreparing" xml:space="preserve"><value>Modパックのエクスポートを準備しています...</value></data>
+  <data name="Status_ModpackExportCollectingFiles" xml:space="preserve"><value>エクスポート対象ファイルを収集しています...</value></data>
+  <data name="Status_ModpackExportCollectingFilesFormat" xml:space="preserve"><value>エクスポート対象ファイルを収集しています（{0}）</value></data>
+  <data name="Status_ModpackExportHashingFiles" xml:space="preserve"><value>ファイルハッシュを計算しています...</value></data>
+  <data name="Status_ModpackExportHashingFilesFormat" xml:space="preserve"><value>ファイルハッシュを計算しています（{0}）</value></data>
+  <data name="Status_ModpackExportResolvingOnlineFiles" xml:space="preserve"><value>オンラインリソースを照合しています...</value></data>
+  <data name="Status_ModpackExportResolvingOnlineFilesFormat" xml:space="preserve"><value>オンラインリソースを照合しています（{0}）</value></data>
+  <data name="Status_ModpackExportWritingArchive" xml:space="preserve"><value>Modパックアーカイブを作成しています...</value></data>
+  <data name="Status_ModpackExportWritingArchiveFormat" xml:space="preserve"><value>Modパックアーカイブを作成しています（{0}）</value></data>
+  <data name="Status_ModpackExportFinalizingArchive" xml:space="preserve"><value>Modパックアーカイブを完了しています...</value></data>
+  <data name="Status_DeleteInstanceBlockedByExport" xml:space="preserve"><value>このインスタンスは現在 Modパックとしてエクスポート中です。完了またはキャンセルしてから削除してください。</value></data>
+  <data name="Status_RenameInstanceBlockedByExport" xml:space="preserve"><value>このインスタンスは現在 Modパックとしてエクスポート中です。完了またはキャンセルしてから名前を変更してください。</value></data>
+  <data name="GameSettings_ExportBundleAllLocallyLabel" xml:space="preserve"><value>すべてローカルに同梱</value></data>
+  <data name="GameSettings_ExportBundleAllLocallyHint" xml:space="preserve"><value>オンライン照合をスキップし、選択したすべてのファイルを直接アーカイブに含めます。</value></data>
 </root>

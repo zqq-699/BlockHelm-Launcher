@@ -380,6 +380,97 @@ public sealed class LocalModpackPackageServiceTests : TestTempDirectory
         Assert.False(File.Exists(Path.Combine(instance.InstanceDirectory, "mods", "first.jar")));
     }
 
+    [Fact]
+    public async Task CurseForgeImportRoutesModsResourcePacksAndShaderPacksToTargetDirectories()
+    {
+        var projectLookupCount = 0;
+        var handler = new DelegateHttpMessageHandler(request =>
+        {
+            var uri = request.RequestUri!;
+            if (string.Equals(uri.Host, "api.curseforge.com", StringComparison.OrdinalIgnoreCase))
+            {
+                var path = uri.AbsolutePath;
+                if (path.EndsWith("/download-url", StringComparison.Ordinal))
+                {
+                    var fileName = path switch
+                    {
+                        "/v1/mods/1/files/101/download-url" => "example.jar",
+                        "/v1/mods/2/files/202/download-url" => "textures.zip",
+                        "/v1/mods/3/files/303/download-url" => "complementary.zip",
+                        "/v1/mods/4/files/404/download-url" => "fallback-shader.zip",
+                        "/v1/mods/5/files/505/download-url" => "fallback-pack.zip",
+                        _ => "unknown.jar"
+                    };
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent($$"""{"data":"https://download.example/{{fileName}}"}""", Encoding.UTF8, "application/json")
+                    };
+                }
+
+                if (path.Contains("/files/", StringComparison.Ordinal))
+                {
+                    var json = path switch
+                    {
+                        "/v1/mods/1/files/101" => """{"data":{"displayName":"Example Mod","fileName":"example.jar","hashes":[],"modules":[{"name":"META-INF"}]}}""",
+                        "/v1/mods/2/files/202" => """{"data":{"displayName":"Textures","fileName":"textures.zip","hashes":[],"modules":[{"name":"pack.mcmeta"},{"name":"assets"}]}}""",
+                        "/v1/mods/3/files/303" => """{"data":{"displayName":"Complementary","fileName":"complementary.zip","hashes":[],"modules":[{"name":"shaders"}]}}""",
+                        "/v1/mods/4/files/404" => """{"data":{"displayName":"Fallback Shader","fileName":"fallback-shader.zip","hashes":[],"modules":[]}}""",
+                        "/v1/mods/5/files/505" => """{"data":{"displayName":"Fallback Pack","fileName":"fallback-pack.zip","hashes":[],"modules":[]}}""",
+                        _ => """{"data":{"displayName":"Unknown","fileName":"unknown.jar","hashes":[]}}"""
+                    };
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(json, Encoding.UTF8, "application/json")
+                    };
+                }
+
+                Interlocked.Increment(ref projectLookupCount);
+                var classId = path switch
+                {
+                    "/v1/mods/4" => 6552,
+                    "/v1/mods/5" => 12,
+                    _ => 6
+                };
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent($$$"""{"data":{"classId":{{{classId}}}}}""", Encoding.UTF8, "application/json")
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(Encoding.UTF8.GetBytes($"payload:{uri.AbsolutePath}"))
+            };
+        });
+
+        var prepared = new PreparedModpack
+        {
+            PackageKind = ModpackPackageKind.CurseForge,
+            PackageName = "MixedPack",
+            MinecraftVersion = "1.21.1",
+            Files =
+            [
+                new PreparedModpackDownload { ProjectId = 1, FileId = 101, TargetDirectory = "mods" },
+                new PreparedModpackDownload { ProjectId = 2, FileId = 202, TargetDirectory = "mods" },
+                new PreparedModpackDownload { ProjectId = 3, FileId = 303, TargetDirectory = "mods" },
+                new PreparedModpackDownload { ProjectId = 4, FileId = 404, TargetDirectory = "mods" },
+                new PreparedModpackDownload { ProjectId = 5, FileId = 505, TargetDirectory = "mods" }
+            ]
+        };
+
+        var instance = new GameInstance { Name = "MixedPack", InstanceDirectory = Path.Combine(TempRoot, "mixed-instance") };
+        var manualDownloads = await CreateService(new HttpClient(handler), apiKey: "test-key")
+            .DownloadFilesAsync(prepared, instance, progress: null);
+
+        Assert.Empty(manualDownloads);
+        Assert.Equal(2, projectLookupCount); // 仅 modules 无法判定的 2 个 zip 回退查询了 /v1/mods/{projectId}
+        Assert.True(File.Exists(Path.Combine(instance.InstanceDirectory, "mods", "example.jar")));
+        Assert.True(File.Exists(Path.Combine(instance.InstanceDirectory, "resourcepacks", "textures.zip")));
+        Assert.True(File.Exists(Path.Combine(instance.InstanceDirectory, "shaderpacks", "complementary.zip")));
+        Assert.True(File.Exists(Path.Combine(instance.InstanceDirectory, "shaderpacks", "fallback-shader.zip")));
+        Assert.True(File.Exists(Path.Combine(instance.InstanceDirectory, "resourcepacks", "fallback-pack.zip")));
+    }
+
     private LocalModpackPackageService CreateService(
         HttpClient? client = null,
         string? apiKey = null,
@@ -567,6 +658,12 @@ public sealed class LocalModpackPackageServiceTests : TestTempDirectory
             lock (syncRoot)
                 return reports.ToArray();
         }
+    }
+
+    private sealed class DelegateHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> handler) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(handler(request));
     }
 
     private static HttpResponseMessage JsonResponse(string json) => new(HttpStatusCode.OK)

@@ -17,6 +17,7 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -33,6 +34,13 @@ namespace Launcher.Infrastructure.Modpacks;
 /// </summary>
 internal sealed class ModrinthModpackExporter
 {
+    private const int HashBatchSize = 100;
+    private const double HashStartPercent = 12;
+    private const double HashEndPercent = 38;
+    private const double ResolveStartPercent = 38;
+    private const double ResolveEndPercent = 55;
+    private static readonly TimeSpan ProgressReportInterval = TimeSpan.FromMilliseconds(50);
+
     // 可由 Modrinth 识别的文件写入 downloads 清单，其余本地内容作为 override 保证导出完整性。
     private readonly ModpackExportCandidateCollector candidateCollector;
     private readonly ModpackExportArchiveWriter archiveWriter;
@@ -53,12 +61,15 @@ internal sealed class ModrinthModpackExporter
 
     public async Task<ModpackExportResult> ExportAsync(
         ModpackExportRequest request,
+        IProgress<LauncherProgress>? progress,
         CancellationToken cancellationToken)
     {
         // 先冻结候选与哈希，再创建目标压缩包；任何失败都清理未完成输出。
         logger.LogInformation(
-            "Modrinth modpack export started. InstanceDirectory={InstanceDirectory} IncludeMods={IncludeMods} IncludeDisabledMods={IncludeDisabledMods} IncludeResourcePacks={IncludeResourcePacks} IncludeShaderPacks={IncludeShaderPacks} IncludeConfig={IncludeConfig}",
+            "Modrinth modpack export started. InstanceDirectory={InstanceDirectory} SelectedPathCount={SelectedPathCount} BundleAllFilesLocally={BundleAllFilesLocally} IncludeMods={IncludeMods} IncludeDisabledMods={IncludeDisabledMods} IncludeResourcePacks={IncludeResourcePacks} IncludeShaderPacks={IncludeShaderPacks} IncludeConfig={IncludeConfig}",
             request.Instance.InstanceDirectory,
+            request.SelectedRelativePaths?.Count,
+            request.BundleAllFilesLocally,
             request.IncludeMods,
             request.IncludeDisabledMods,
             request.IncludeResourcePacks,
@@ -68,9 +79,22 @@ internal sealed class ModrinthModpackExporter
         try
         {
             // 清单和 overrides 写入同一 ZipArchive 会话，关闭归档后才报告成功。
-            var candidates = await candidateCollector.CollectAsync(request, cancellationToken).ConfigureAwait(false);
-            var resolvedCandidates = await CreateCandidatesAsync(candidates, cancellationToken).ConfigureAwait(false);
-            var matches = await ResolveMatchesAsync(resolvedCandidates, cancellationToken).ConfigureAwait(false);
+            var collected = await candidateCollector
+                .CollectAsync(request, progress, cancellationToken)
+                .ConfigureAwait(false);
+            var candidates = collected.Candidates;
+            if (request.SelectedRelativePaths is not null && candidates.Count == 0)
+            {
+                return new ModpackExportResult(
+                    false,
+                    ModpackExportFailureReason.NoSelectedFiles,
+                    SkippedMissingFileCount: collected.SkippedMissingFileCount);
+            }
+
+            var (resolvedCandidates, hashMissingCount) = await CreateCandidatesAsync(candidates, progress, cancellationToken)
+                .ConfigureAwait(false);
+            var matches = await ResolveMatchesAsync(resolvedCandidates, progress, cancellationToken)
+                .ConfigureAwait(false);
 
             var manifestFiles = new List<ModrinthManifestFile>();
             var manifestFileKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -88,7 +112,7 @@ internal sealed class ModrinthModpackExporter
                         new ModrinthManifestHashes(
                             candidate.Sha1,
                             string.IsNullOrWhiteSpace(candidate.Sha512) ? match.Sha512 : candidate.Sha512),
-                        new ModrinthManifestEnvironment("required", "unsupported"),
+                        Environment: null,
                         [match.Url],
                         candidate.SizeBytes ?? match.Size));
                     continue;
@@ -97,29 +121,49 @@ internal sealed class ModrinthModpackExporter
                 overrideFiles.Add(new ModpackExportArchiveFile(candidate.SourcePath, candidate.OverridePath));
             }
 
-            if (request.IncludeConfig)
+            if (request.SelectedRelativePaths is null && request.IncludeConfig)
                 overrideFiles.AddRange(ModpackExportCandidateCollector.CollectConfigFiles(request.Instance.InstanceDirectory));
 
-            var outputPath = await archiveWriter.WriteAsync(
+            if (request.SelectedRelativePaths is not null && manifestFiles.Count == 0 && overrideFiles.Count == 0)
+            {
+                return new ModpackExportResult(
+                    false,
+                    ModpackExportFailureReason.NoSelectedFiles,
+                    SkippedMissingFileCount: collected.SkippedMissingFileCount + hashMissingCount);
+            }
+
+            var writeResult = await archiveWriter.WriteAsync(
                     request.OutputArchivePath,
                     "modrinth.index.json",
                     CreateManifest(request, manifestFiles),
                     overrideFiles,
-                    cancellationToken)
+                    progress,
+                    cancellationToken,
+                    allowEmptyOverrides: request.SelectedRelativePaths is null || manifestFiles.Count > 0)
                 .ConfigureAwait(false);
 
+            var totalSkippedMissing = collected.SkippedMissingFileCount + hashMissingCount + writeResult.SkippedMissingFileCount;
+            if (!writeResult.ArchiveWritten)
+            {
+                return new ModpackExportResult(
+                    false,
+                    ModpackExportFailureReason.NoSelectedFiles,
+                    SkippedMissingFileCount: totalSkippedMissing);
+            }
             logger.LogInformation(
-                "Modrinth modpack export completed. InstanceDirectory={InstanceDirectory} ManifestFileCount={ManifestFileCount} OverrideFileCount={OverrideFileCount}",
+                "Modrinth modpack export completed. InstanceDirectory={InstanceDirectory} ManifestFileCount={ManifestFileCount} OverrideFileCount={OverrideFileCount} SkippedMissingFileCount={SkippedMissingFileCount}",
                 request.Instance.InstanceDirectory,
                 manifestFiles.Count,
-                overrideFiles.Count);
-            logger.LogDebug("Modrinth modpack export path resolved. OutputArchivePath={OutputArchivePath}", outputPath);
+                writeResult.WrittenOverrideFileCount,
+                totalSkippedMissing);
+            logger.LogDebug("Modrinth modpack export path resolved. OutputArchivePath={OutputArchivePath}", writeResult.OutputArchivePath);
 
             return new ModpackExportResult(
                 true,
-                OutputArchivePath: outputPath,
+                OutputArchivePath: writeResult.OutputArchivePath,
                 ManifestFileCount: manifestFiles.Count,
-                OverrideFileCount: overrideFiles.Count);
+                OverrideFileCount: writeResult.WrittenOverrideFileCount,
+                SkippedMissingFileCount: totalSkippedMissing);
         }
         catch (OperationCanceledException)
         {
@@ -152,14 +196,30 @@ internal sealed class ModrinthModpackExporter
         }
     }
 
-    private async Task<IReadOnlyList<ResolvedCandidate>> CreateCandidatesAsync(
+    private async Task<(IReadOnlyList<ResolvedCandidate> Candidates, int MissingCount)> CreateCandidatesAsync(
         IReadOnlyList<ModpackExportFileCandidate> candidates,
+        IProgress<LauncherProgress>? progress,
         CancellationToken cancellationToken)
     {
         // 对普通文件计算双哈希，目录或不支持条目直接进入 override，不丢弃用户内容。
         var result = new List<ResolvedCandidate>(candidates.Count);
+        var missingCount = 0;
+        var hashableCount = candidates.Count(candidate => !candidate.IsOverrideOnly);
+        var hashedCount = 0;
+
+        if (hashableCount > 0)
+        {
+            progress?.Report(new LauncherProgress(
+                ExportProgressStages.HashingFiles,
+                $"0/{hashableCount}",
+                HashStartPercent));
+        }
+
+        var lastReportTimestamp = Stopwatch.GetTimestamp();
         foreach (var candidate in candidates)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (candidate.IsOverrideOnly)
             {
                 result.Add(ResolvedCandidate.OverrideOnly(candidate));
@@ -181,6 +241,14 @@ internal sealed class ModrinthModpackExporter
             {
                 throw;
             }
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+            {
+                missingCount++;
+                logger.LogWarning(
+                    exception,
+                    "Skipped export file that disappeared before hashing. FilePath={FilePath}",
+                    candidate.SourcePath);
+            }
             catch (Exception exception) when (
                 exception is IOException
                 or UnauthorizedAccessException
@@ -194,13 +262,33 @@ internal sealed class ModrinthModpackExporter
                     candidate.SourcePath);
                 result.Add(ResolvedCandidate.OverrideOnly(candidate));
             }
+            finally
+            {
+                if (!cancellationToken.IsCancellationRequested)
+                {
+                    hashedCount++;
+                    if (hashableCount > 0
+                        && (hashedCount == hashableCount
+                            || Stopwatch.GetElapsedTime(lastReportTimestamp) >= ProgressReportInterval))
+                    {
+                        lastReportTimestamp = Stopwatch.GetTimestamp();
+                        var percent = HashStartPercent
+                            + ((HashEndPercent - HashStartPercent) * hashedCount / hashableCount);
+                        progress?.Report(new LauncherProgress(
+                            ExportProgressStages.HashingFiles,
+                            $"{hashedCount}/{hashableCount}",
+                            percent));
+                    }
+                }
+            }
         }
 
-        return result;
+        return (result, missingCount);
     }
 
     private async Task<IReadOnlyDictionary<string, ModrinthApiClient.ModrinthVersionFileMatch>> ResolveMatchesAsync(
         IReadOnlyList<ResolvedCandidate> candidates,
+        IProgress<LauncherProgress>? progress,
         CancellationToken cancellationToken)
     {
         // 哈希查询批量执行，结果以规范路径关联，防止同名不同目录文件错配。
@@ -214,7 +302,30 @@ internal sealed class ModrinthModpackExporter
         if (hashes.Length == 0)
             return new Dictionary<string, ModrinthApiClient.ModrinthVersionFileMatch>(StringComparer.OrdinalIgnoreCase);
 
-        return await apiClient.GetVersionFileMatchesAsync(hashes, cancellationToken).ConfigureAwait(false);
+        progress?.Report(new LauncherProgress(
+            ExportProgressStages.ResolvingOnlineFiles,
+            $"0/{hashes.Length}",
+            ResolveStartPercent));
+
+        var combined = new Dictionary<string, ModrinthApiClient.ModrinthVersionFileMatch>(StringComparer.OrdinalIgnoreCase);
+        var resolvedCount = 0;
+        foreach (var batch in hashes.Chunk(HashBatchSize))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var batchMatches = await apiClient.GetVersionFileMatchesAsync(batch, cancellationToken).ConfigureAwait(false);
+            foreach (var pair in batchMatches)
+                combined[pair.Key] = pair.Value;
+
+            resolvedCount += batch.Length;
+            var percent = ResolveStartPercent
+                + ((ResolveEndPercent - ResolveStartPercent) * resolvedCount / hashes.Length);
+            progress?.Report(new LauncherProgress(
+                ExportProgressStages.ResolvingOnlineFiles,
+                $"{resolvedCount}/{hashes.Length}",
+                percent));
+        }
+
+        return combined;
     }
 
     private static async Task<(string Sha1, string Sha512, long SizeBytes)> ComputeHashesAsync(
@@ -266,7 +377,7 @@ internal sealed class ModrinthModpackExporter
             "minecraft",
             request.Version.Trim(),
             request.Name.Trim(),
-            string.Empty,
+            request.Description?.Trim() ?? string.Empty,
             files,
             dependencies);
     }
@@ -314,7 +425,7 @@ internal sealed class ModrinthModpackExporter
     private sealed record ModrinthManifestFile(
         [property: JsonPropertyName("path")] string Path,
         [property: JsonPropertyName("hashes")] ModrinthManifestHashes Hashes,
-        [property: JsonPropertyName("env")] ModrinthManifestEnvironment Environment,
+        [property: JsonPropertyName("env")] ModrinthManifestEnvironment? Environment,
         [property: JsonPropertyName("downloads")] IReadOnlyList<string> Downloads,
         [property: JsonPropertyName("fileSize")] long FileSize);
 

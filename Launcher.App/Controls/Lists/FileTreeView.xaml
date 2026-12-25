@@ -153,6 +153,14 @@
                                         <CubicEase EasingMode="EaseOut" />
                                     </DoubleAnimation.EasingFunction>
                                 </DoubleAnimation>
+                                <DoubleAnimation Storyboard.TargetName="OpenLocationButton"
+                                                 Storyboard.TargetProperty="Opacity"
+                                                 To="1"
+                                                 Duration="0:0:0.12">
+                                    <DoubleAnimation.EasingFunction>
+                                        <CubicEase EasingMode="EaseOut" />
+                                    </DoubleAnimation.EasingFunction>
+                                </DoubleAnimation>
                             </Storyboard>
                         </BeginStoryboard>
                     </EventTrigger>
@@ -160,6 +168,14 @@
                         <BeginStoryboard>
                             <Storyboard>
                                 <DoubleAnimation Storyboard.TargetName="HoverBackground"
+                                                 Storyboard.TargetProperty="Opacity"
+                                                 To="0"
+                                                 Duration="0:0:0.16">
+                                    <DoubleAnimation.EasingFunction>
+                                        <CubicEase EasingMode="EaseOut" />
+                                    </DoubleAnimation.EasingFunction>
+                                </DoubleAnimation>
+                                <DoubleAnimation Storyboard.TargetName="OpenLocationButton"
                                                  Storyboard.TargetProperty="Opacity"
                                                  To="0"
                                                  Duration="0:0:0.16">
@@ -179,81 +195,187 @@
                             Background="{DynamicResource Brush.List.Item.Hover}"
                             Opacity="0" />
 
-                    <Grid Margin="{Binding IndentMargin}"
-                          VerticalAlignment="Center">
+                    <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="22" />
-                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <Button Grid.Column="0"
-                                Click="ExpandButton_Click"
-                                Visibility="{Binding CanExpand, Converter={StaticResource FileTreeExpandVisibilityConverter}}"
-                                Style="{StaticResource FileTreeExpandButtonStyle}" />
-
-                        <CheckBox Grid.Column="1"
-                                  Margin="2,0,8,0"
-                                  IsThreeState="False"
-                                  IsChecked="{Binding IsChecked, Mode=TwoWay}"
-                                  Style="{StaticResource LauncherTickBoxStyle}" />
-
-                        <Grid Grid.Column="2"
-                              HorizontalAlignment="Left"
+                        <Grid Grid.Column="0"
+                              Margin="{Binding IndentMargin}"
                               VerticalAlignment="Center">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="22" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
-                            <TextBlock Grid.Column="0"
-                                       Text="{Binding Name}"
-                                       Foreground="{DynamicResource Brush.Text.Primary}"
-                                       FontSize="13"
-                                       FontWeight="Normal"
-                                       TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center" />
+                            <Button Grid.Column="0"
+                                    Click="ExpandButton_Click"
+                                    Visibility="{Binding CanExpand, Converter={StaticResource FileTreeExpandVisibilityConverter}}"
+                                    Style="{StaticResource FileTreeExpandButtonStyle}" />
 
-                            <TextBlock Grid.Column="1"
-                                       Margin="8,0,0,0"
-                                       MaxWidth="240"
-                                       Text="{Binding Description}"
-                                       Foreground="{DynamicResource Brush.Text.Description}"
-                                       FontSize="12"
-                                       FontWeight="Normal"
-                                       TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center"
-                                       Visibility="{Binding HasDescription, Converter={StaticResource BooleanToMenuTextVisibilityConverter}}" />
+                            <CheckBox Grid.Column="1"
+                                      Margin="2,0,8,0"
+                                      IsThreeState="False"
+                                      IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                      Style="{StaticResource LauncherTickBoxStyle}" />
+
+                            <Grid Grid.Column="2"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding Name}"
+                                           Foreground="{DynamicResource Brush.Text.Primary}"
+                                           FontSize="13"
+                                           FontWeight="Normal"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" />
+
+                                <Border Grid.Column="1"
+                                        MinWidth="24"
+                                        Margin="8,0,0,0"
+                                        Padding="6,1,6,1"
+                                        VerticalAlignment="Center"
+                                        CornerRadius="{StaticResource LauncherCornerRadiusSmall}"
+                                        Background="{DynamicResource Brush.14FFFFFF}"
+                                        Visibility="{Binding HasDescription, Converter={StaticResource BooleanToMenuTextVisibilityConverter}}">
+                                    <TextBlock MaxWidth="240"
+                                               Text="{Binding Description}"
+                                               Foreground="{DynamicResource Brush.Text.Secondary}"
+                                               FontSize="11"
+                                               FontWeight="Normal"
+                                               TextTrimming="CharacterEllipsis"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                                </Border>
+                            </Grid>
                         </Grid>
+
+                        <Button x:Name="OpenLocationButton"
+                                Grid.Column="1"
+                                Width="26"
+                                Height="26"
+                                Margin="8,-2,-4,-2"
+                                VerticalAlignment="Center"
+                                Opacity="0"
+                                Command="{Binding OpenItemLocationCommand, RelativeSource={RelativeSource AncestorType={x:Type controls:FileTreeView}}}"
+                                CommandParameter="{Binding}"
+                                ToolTip="{Binding OpenItemLocationToolTip, RelativeSource={RelativeSource AncestorType={x:Type controls:FileTreeView}}}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource InlineIconButtonStyle}">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Setter Property="IsHitTestVisible" Value="False" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding OpenItemLocationCommand, RelativeSource={RelativeSource AncestorType={x:Type controls:FileTreeView}}}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsMouseOver, ElementName=AnimatedRowContent}" Value="True">
+                                            <Setter Property="IsHitTestVisible" Value="True" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <controls:SvgIcon Width="15"
+                                              Height="15"
+                                              IconKey="general/general_folder"
+                                              Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                        </Button>
                     </Grid>
                 </Grid>
             </Border>
         </DataTemplate>
+        <Style x:Key="EmbeddedFileTreeListBoxStyle" TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0,0,4,0" />
+            <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+            <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
+            <Setter Property="behaviors:SmoothScrollBehavior.IsEnabled" Value="True" />
+            <Setter Property="behaviors:SmoothScrollBehavior.AllowContentScroll" Value="True" />
+            <Setter Property="behaviors:SmoothScrollBehavior.ScrollAmount" Value="92" />
+            <Setter Property="behaviors:SmoothScrollBehavior.WheelAnimationDurationMilliseconds" Value="130" />
+        </Style>
+
+        <GroupStyle x:Key="PageHostGroupStyle">
+            <GroupStyle.Panel>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+            </GroupStyle.Panel>
+            <GroupStyle.ContainerStyle>
+                <Style TargetType="GroupItem">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="GroupItem">
+                                <StackPanel Margin="{Binding PageContentMargin, RelativeSource={RelativeSource AncestorType={x:Type controls:FileTreeView}}}"
+                                            MaxWidth="{StaticResource DetailPageContentMaxWidth}"
+                                            HorizontalAlignment="Stretch"
+                                            behaviors:SelfBringIntoViewSuppression.IsEnabled="True"
+                                            DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType={x:Type controls:FileTreeView}}}">
+                                    <ContentPresenter Content="{Binding PageHeaderContent, RelativeSource={RelativeSource AncestorType={x:Type controls:FileTreeView}}}" />
+
+                                    <GroupBox Margin="0,26,0,0"
+                                              Header="{Binding SectionHeader, RelativeSource={RelativeSource AncestorType={x:Type controls:FileTreeView}}}"
+                                              Style="{StaticResource LauncherContentSectionStyle}">
+                                        <Border Padding="6"
+                                                Style="{StaticResource SectionFieldSurfaceStyle}">
+                                            <Grid>
+                                                <ItemsPresenter />
+                                                <ContentPresenter Content="{Binding OverlayContent, RelativeSource={RelativeSource AncestorType={x:Type controls:FileTreeView}}}" />
+                                            </Grid>
+                                        </Border>
+                                    </GroupBox>
+                                </StackPanel>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </GroupStyle.ContainerStyle>
+        </GroupStyle>
     </UserControl.Resources>
 
-    <Border Background="{DynamicResource Brush.Field.ReadOnly.Surface}"
-            BorderBrush="{DynamicResource Brush.Field.ReadOnly.Border}"
-            BorderThickness="1"
-            CornerRadius="10"
-            Padding="6,6,4,6">
+    <Border CornerRadius="10">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource Brush.Field.ReadOnly.Surface}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.Field.ReadOnly.Border}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="6,6,4,6" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding ShowContainerSurface, ElementName=Root}" Value="False">
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="BorderBrush" Value="Transparent" />
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="Padding" Value="0" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding UsePageScrollHost, ElementName=Root}" Value="True">
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="BorderBrush" Value="Transparent" />
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="Padding" Value="0" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
         <ListBox x:Name="PART_TreeListBox"
                  ItemsSource="{Binding DisplayItems, ElementName=Root}"
                  ItemContainerStyle="{StaticResource FileTreeListBoxItemStyle}"
-                 Background="Transparent"
-                 BorderThickness="0"
-                 Padding="0,0,4,0"
+                 Style="{StaticResource EmbeddedFileTreeListBoxStyle}"
                  SelectionMode="Single"
                  MouseDoubleClick="TreeListBox_MouseDoubleClick"
-                 ScrollViewer.CanContentScroll="True"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                 ScrollViewer.VerticalScrollBarVisibility="Auto"
                  VirtualizingPanel.IsVirtualizing="True"
                  VirtualizingPanel.VirtualizationMode="Recycling"
-                 VirtualizingPanel.ScrollUnit="Pixel"
-                 behaviors:SmoothScrollBehavior.IsEnabled="True"
-                 behaviors:SmoothScrollBehavior.AllowContentScroll="True"
-                 behaviors:SmoothScrollBehavior.ScrollAmount="92"
-                 behaviors:SmoothScrollBehavior.WheelAnimationDurationMilliseconds="130">
+                 VirtualizingPanel.ScrollUnit="Pixel">
             <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
                     <VirtualizingStackPanel VirtualizingPanel.IsVirtualizing="True"

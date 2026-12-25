@@ -345,7 +345,9 @@ internal sealed class ModpackFileResolutionService
             var resolved = await curseForgeApiClient
                 .GetFileDownloadAsync(projectId, fileId, context.CurseForgeApiKey, cancellationToken)
                 .ConfigureAwait(false);
-            var targetDirectory = string.IsNullOrWhiteSpace(file.TargetDirectory) ? "mods" : file.TargetDirectory;
+            var targetDirectory = !string.IsNullOrWhiteSpace(resolved.TargetDirectory)
+                ? resolved.TargetDirectory
+                : string.IsNullOrWhiteSpace(file.TargetDirectory) ? "mods" : file.TargetDirectory;
             var relativePath = string.IsNullOrWhiteSpace(file.RelativePath)
                 ? Path.Combine(targetDirectory, resolved.FileName)
                 : file.RelativePath;

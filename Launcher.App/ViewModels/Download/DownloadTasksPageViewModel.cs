@@ -131,20 +131,28 @@ public sealed partial class DownloadTasksPageViewModel : ObservableObject
 
     public event EventHandler? ActivityChanged;
 
-    public DownloadTaskItem BeginTask(string title, string subtitle)
+    public DownloadTaskItem BeginTask(
+        string title,
+        string subtitle,
+        string? runningStateText = null,
+        string? initialStatusMessage = null)
     {
         // 调用方可来自后台线程，通过 Dispatcher 建立任务后再返回稳定任务对象。
         if (uiDispatcher.HasAccess)
-            return BeginTaskCore(title, subtitle);
+            return BeginTaskCore(title, subtitle, runningStateText, initialStatusMessage);
 
         DownloadTaskItem? task = null;
-        uiDispatcher.Invoke(() => task = BeginTaskCore(title, subtitle));
+        uiDispatcher.Invoke(() => task = BeginTaskCore(title, subtitle, runningStateText, initialStatusMessage));
         return task!;
     }
 
-    private DownloadTaskItem BeginTaskCore(string title, string subtitle)
+    private DownloadTaskItem BeginTaskCore(
+        string title,
+        string subtitle,
+        string? runningStateText,
+        string? initialStatusMessage)
     {
-        var task = new DownloadTaskItem(title, subtitle);
+        var task = new DownloadTaskItem(title, subtitle, runningStateText, initialStatusMessage);
         task.PropertyChanged += Task_PropertyChanged;
         Tasks.Insert(0, task);
         TaskStarted?.Invoke(this, task);
@@ -157,8 +165,8 @@ public sealed partial class DownloadTasksPageViewModel : ObservableObject
         if (task is null)
             return;
 
-        task.Cancel();
         RemoveTask(task, force: true);
+        task.Cancel();
     }
 
     public void CancelAllRunningTasks()
@@ -339,7 +347,7 @@ public sealed partial class DownloadTasksPageViewModel : ObservableObject
             return;
         }
 
-        if (force || task.State is DownloadTaskState.Completed)
+        if ((force || task.State is DownloadTaskState.Completed) && task.TryMarkRemoved())
             Tasks.Remove(task);
     }
 }
@@ -351,13 +359,25 @@ public sealed partial class DownloadTaskItem : ObservableObject
 {
     private readonly CancellationTokenSource cancellation = new();
     private readonly string? diagnosticOperationId;
+    private readonly string runningStateText;
     private readonly IDisposable speedMeterLifetime;
     private readonly IProgress<LauncherProgress> speedMeterProgress;
+    private int removedFlag;
 
-    public DownloadTaskItem(string title, string subtitle)
+    public DownloadTaskItem(
+        string title,
+        string subtitle,
+        string? runningStateText = null,
+        string? initialStatusMessage = null)
     {
         Title = title;
         Subtitle = subtitle;
+        this.runningStateText = string.IsNullOrWhiteSpace(runningStateText)
+            ? Strings.DownloadTask_Running
+            : runningStateText;
+        statusMessage = string.IsNullOrWhiteSpace(initialStatusMessage)
+            ? Strings.DownloadTask_Preparing
+            : initialStatusMessage;
         diagnosticOperationId = DownloadDiagnostics.Capture().TryGetValue("OperationId", out var operationId) ? operationId as string : null;
         var synchronizationContext = SynchronizationContext.Current;
         void ReportOnCapturedContext(LauncherProgress value)
@@ -403,7 +423,7 @@ public sealed partial class DownloadTaskItem : ObservableObject
     {
         DownloadTaskState.Completed => Strings.DownloadTask_Completed,
         DownloadTaskState.Failed => Strings.DownloadTask_Failed,
-        _ => Strings.DownloadTask_Running
+        _ => runningStateText
     };
 
     public string ProgressText => $"{Math.Clamp(ProgressPercent, 0, 100):0}%";
@@ -457,6 +477,8 @@ public sealed partial class DownloadTaskItem : ObservableObject
     }
 
     public void Cancel() => Cancel("User");
+
+    internal bool TryMarkRemoved() => Interlocked.Exchange(ref removedFlag, 1) == 0;
 
     internal void Cancel(string cancellationOrigin)
     {

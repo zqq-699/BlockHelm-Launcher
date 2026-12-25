@@ -36,6 +36,7 @@ namespace Launcher.App.Controls;
 public partial class FileTreeView : UserControl
 {
     private const double FallbackRowHeight = 32d;
+    private const int BulkDisplayMutationThreshold = 32;
     private static readonly TimeSpan CollapseExitOverlap = TimeSpan.FromMilliseconds(300);
 
     public static readonly DependencyProperty TreeProperty = DependencyProperty.Register(
@@ -44,6 +45,54 @@ public partial class FileTreeView : UserControl
         typeof(FileTreeView),
         new PropertyMetadata(null, OnTreeChanged));
 
+    public static readonly DependencyProperty ShowContainerSurfaceProperty = DependencyProperty.Register(
+        nameof(ShowContainerSurface),
+        typeof(bool),
+        typeof(FileTreeView),
+        new PropertyMetadata(true));
+
+    public static readonly DependencyProperty UsePageScrollHostProperty = DependencyProperty.Register(
+        nameof(UsePageScrollHost),
+        typeof(bool),
+        typeof(FileTreeView),
+        new PropertyMetadata(false, OnUsePageScrollHostChanged));
+
+    public static readonly DependencyProperty PageHeaderContentProperty = DependencyProperty.Register(
+        nameof(PageHeaderContent),
+        typeof(object),
+        typeof(FileTreeView),
+        new PropertyMetadata(null));
+
+    public static readonly DependencyProperty SectionHeaderProperty = DependencyProperty.Register(
+        nameof(SectionHeader),
+        typeof(object),
+        typeof(FileTreeView),
+        new PropertyMetadata(null));
+
+    public static readonly DependencyProperty OverlayContentProperty = DependencyProperty.Register(
+        nameof(OverlayContent),
+        typeof(object),
+        typeof(FileTreeView),
+        new PropertyMetadata(null));
+
+    public static readonly DependencyProperty PageContentMarginProperty = DependencyProperty.Register(
+        nameof(PageContentMargin),
+        typeof(Thickness),
+        typeof(FileTreeView),
+        new PropertyMetadata(new Thickness(12, 132, 12, 96)));
+
+    public static readonly DependencyProperty OpenItemLocationCommandProperty = DependencyProperty.Register(
+        nameof(OpenItemLocationCommand),
+        typeof(ICommand),
+        typeof(FileTreeView),
+        new PropertyMetadata(null));
+
+    public static readonly DependencyProperty OpenItemLocationToolTipProperty = DependencyProperty.Register(
+        nameof(OpenItemLocationToolTip),
+        typeof(string),
+        typeof(FileTreeView),
+        new PropertyMetadata(null));
+
     private readonly Dictionary<FileTreeNode, int> nodeTransitionGenerations = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<FileTreeNode, FileTreeCollapseSpacer> activeSpacers = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<FileTreeNode> pendingEntranceNodes = new(ReferenceEqualityComparer.Instance);
@@ -51,7 +100,9 @@ public partial class FileTreeView : UserControl
     private readonly ConditionalWeakTable<FrameworkElement, StrongBox<int>> rowAnimationGenerations = new();
     private readonly ConditionalWeakTable<Border, FileTreeCollapseSpacer> animatedSpacersByBorder = new();
     private readonly List<ActiveLayoutShift> activeLayoutShifts = [];
+    private readonly RangeObservableCollection<object> displayItems = [];
     private FileTreeState? subscribedTree;
+    private CollectionViewSource? groupedDisplayItemsSource;
     private bool isTreeEventsSubscribed;
     private bool isSyncingDisplayItems;
     private int treeRevision;
@@ -59,6 +110,7 @@ public partial class FileTreeView : UserControl
     public FileTreeView()
     {
         InitializeComponent();
+        ApplyHostMode();
         Loaded += FileTreeView_Loaded;
         Unloaded += FileTreeView_Unloaded;
     }
@@ -69,7 +121,55 @@ public partial class FileTreeView : UserControl
         set => SetValue(TreeProperty, value);
     }
 
-    public ObservableCollection<object> DisplayItems { get; } = [];
+    public bool ShowContainerSurface
+    {
+        get => (bool)GetValue(ShowContainerSurfaceProperty);
+        set => SetValue(ShowContainerSurfaceProperty, value);
+    }
+
+    public bool UsePageScrollHost
+    {
+        get => (bool)GetValue(UsePageScrollHostProperty);
+        set => SetValue(UsePageScrollHostProperty, value);
+    }
+
+    public object? PageHeaderContent
+    {
+        get => GetValue(PageHeaderContentProperty);
+        set => SetValue(PageHeaderContentProperty, value);
+    }
+
+    public object? SectionHeader
+    {
+        get => GetValue(SectionHeaderProperty);
+        set => SetValue(SectionHeaderProperty, value);
+    }
+
+    public object? OverlayContent
+    {
+        get => GetValue(OverlayContentProperty);
+        set => SetValue(OverlayContentProperty, value);
+    }
+
+    public Thickness PageContentMargin
+    {
+        get => (Thickness)GetValue(PageContentMarginProperty);
+        set => SetValue(PageContentMarginProperty, value);
+    }
+
+    public ICommand? OpenItemLocationCommand
+    {
+        get => (ICommand?)GetValue(OpenItemLocationCommandProperty);
+        set => SetValue(OpenItemLocationCommandProperty, value);
+    }
+
+    public string? OpenItemLocationToolTip
+    {
+        get => (string?)GetValue(OpenItemLocationToolTipProperty);
+        set => SetValue(OpenItemLocationToolTipProperty, value);
+    }
+
+    public ObservableCollection<object> DisplayItems => displayItems;
 
     private static void OnTreeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
@@ -77,8 +177,49 @@ public partial class FileTreeView : UserControl
             view.AttachTree(e.NewValue as FileTreeState);
     }
 
+    private static void OnUsePageScrollHostChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is FileTreeView view)
+            view.ApplyHostMode();
+    }
+
+    private void ApplyHostMode()
+    {
+        if (PART_TreeListBox is null)
+            return;
+
+        if (UsePageScrollHost)
+        {
+            groupedDisplayItemsSource ??= CreateGroupedDisplayItemsSource();
+            PART_TreeListBox.Style = TryFindResource("SettingsVirtualizedPageListStyle") as Style;
+            PART_TreeListBox.MaxWidth = double.PositiveInfinity;
+            VirtualizingPanel.SetIsVirtualizingWhenGrouping(PART_TreeListBox, true);
+            PART_TreeListBox.GroupStyle.Clear();
+            if (TryFindResource("PageHostGroupStyle") is GroupStyle groupStyle)
+                PART_TreeListBox.GroupStyle.Add(groupStyle);
+            PART_TreeListBox.ItemsSource = groupedDisplayItemsSource.View;
+            return;
+        }
+
+        PART_TreeListBox.GroupStyle.Clear();
+        VirtualizingPanel.SetIsVirtualizingWhenGrouping(PART_TreeListBox, false);
+        PART_TreeListBox.ClearValue(MaxWidthProperty);
+        PART_TreeListBox.Style = TryFindResource("EmbeddedFileTreeListBoxStyle") as Style;
+        PART_TreeListBox.ItemsSource = DisplayItems;
+    }
+
+    private CollectionViewSource CreateGroupedDisplayItemsSource()
+    {
+        var source = new CollectionViewSource { Source = DisplayItems };
+        source.GroupDescriptions.Add(new SingleSettingsSectionGroupDescription());
+        return source;
+    }
+
     private void FileTreeView_Loaded(object sender, RoutedEventArgs e)
     {
+        if (UsePageScrollHost && PART_TreeListBox.Style is null)
+            ApplyHostMode();
+
         if (subscribedTree is not null && !isTreeEventsSubscribed)
         {
             SubscribeTreeEvents(subscribedTree);
@@ -189,12 +330,14 @@ public partial class FileTreeView : UserControl
 
     private void RebuildDisplayItemsFromTree()
     {
-        DisplayItems.Clear();
         if (subscribedTree is null)
+        {
+            if (displayItems.Count > 0)
+                displayItems.Clear();
             return;
+        }
 
-        foreach (var node in subscribedTree.VisibleNodes)
-            DisplayItems.Add(node);
+        displayItems.ReplaceAll(subscribedTree.VisibleNodes);
     }
 
     private void CommitPendingCollapses()
@@ -303,10 +446,11 @@ public partial class FileTreeView : UserControl
         PART_TreeListBox.UpdateLayout();
         ApplyLayoutShift(previousTops);
 
+        var realizedContainers = BuildRealizedContainerMap();
         var entranceRows = new List<(FileTreeNode Node, FrameworkElement Row)>();
         foreach (var child in insertedNodes)
         {
-            if (PART_TreeListBox.ItemContainerGenerator.ContainerFromItem(child) is ListBoxItem container
+            if (realizedContainers.TryGetValue(child, out var container)
                 && FindRowContent(container) is { } rowContent)
             {
                 if (IsContainerInViewport(container))
@@ -369,10 +513,11 @@ public partial class FileTreeView : UserControl
         foreach (var child in descendants)
             pendingEntranceNodes.Remove(child);
 
+        var realizedContainers = BuildRealizedContainerMap();
         var visibleRows = new List<(FrameworkElement Row, double Height)>();
         foreach (var child in descendants)
         {
-            if (PART_TreeListBox.ItemContainerGenerator.ContainerFromItem(child) is not ListBoxItem container
+            if (!realizedContainers.TryGetValue(child, out var container)
                 || container.ActualHeight <= 0
                 || !IsContainerInViewport(container))
             {
@@ -422,14 +567,33 @@ public partial class FileTreeView : UserControl
             // 等待退场动画期间，用户可能展开了某个子节点；此处需重新快照当前可见后代再统一清理。
             var currentDescendants = subscribedTree.GetVisibleDescendants(node);
             subscribedTree.CommitCollapse(node);
-            RemoveNodesFromDisplay(currentDescendants);
 
-            var parentDisplayIndex = DisplayItems.IndexOf(node);
-            if (parentDisplayIndex >= 0 && collapseHeight > 0.5)
+            if (currentDescendants.Count > BulkDisplayMutationThreshold)
             {
-                spacer = new FileTreeCollapseSpacer(collapseHeight, ListEntranceAnimationDefaults.LayoutShiftDuration);
-                activeSpacers[node] = spacer;
-                DisplayItems.Insert(parentDisplayIndex + 1, spacer);
+                var toRemove = new HashSet<object>(currentDescendants, ReferenceEqualityComparer.Instance);
+                ExecuteBatchDisplayMutation(list =>
+                {
+                    list.RemoveAll(item => ShouldRemoveDisplayItem(item, toRemove));
+                    var parentDisplayIndex = list.IndexOf(node);
+                    if (parentDisplayIndex >= 0 && collapseHeight > 0.5)
+                    {
+                        spacer = new FileTreeCollapseSpacer(collapseHeight, ListEntranceAnimationDefaults.LayoutShiftDuration);
+                        activeSpacers[node] = spacer;
+                        list.Insert(parentDisplayIndex + 1, spacer);
+                    }
+                });
+            }
+            else
+            {
+                RemoveNodesFromDisplay(currentDescendants);
+
+                var parentDisplayIndex = displayItems.IndexOf(node);
+                if (parentDisplayIndex >= 0 && collapseHeight > 0.5)
+                {
+                    spacer = new FileTreeCollapseSpacer(collapseHeight, ListEntranceAnimationDefaults.LayoutShiftDuration);
+                    activeSpacers[node] = spacer;
+                    displayItems.Insert(parentDisplayIndex + 1, spacer);
+                }
             }
         }
         finally
@@ -455,18 +619,27 @@ public partial class FileTreeView : UserControl
 
     private void InsertMissingNodesIntoDisplay(FileTreeNode parent, IReadOnlyList<FileTreeNode> nodes)
     {
-        var parentDisplayIndex = DisplayItems.IndexOf(parent);
+        if (nodes.Count == 0)
+            return;
+
+        if (nodes.Count > BulkDisplayMutationThreshold)
+        {
+            ExecuteBatchDisplayMutation(list => InsertMissingNodesIntoList(list, parent, nodes));
+            return;
+        }
+
+        var parentDisplayIndex = displayItems.IndexOf(parent);
         if (parentDisplayIndex < 0)
             return;
 
-        var existingSet = new HashSet<object>(DisplayItems, ReferenceEqualityComparer.Instance);
+        var existingSet = new HashSet<object>(displayItems, ReferenceEqualityComparer.Instance);
         var insertIndex = parentDisplayIndex + 1;
         foreach (var child in nodes)
         {
-            while (insertIndex < DisplayItems.Count && DisplayItems[insertIndex] is FileTreeCollapseSpacer)
+            while (insertIndex < displayItems.Count && displayItems[insertIndex] is FileTreeCollapseSpacer)
                 insertIndex++;
 
-            if (insertIndex < DisplayItems.Count && ReferenceEquals(DisplayItems[insertIndex], child))
+            if (insertIndex < displayItems.Count && ReferenceEquals(displayItems[insertIndex], child))
             {
                 insertIndex++;
                 continue;
@@ -474,28 +647,106 @@ public partial class FileTreeView : UserControl
 
             if (existingSet.Contains(child))
             {
-                var existingIndex = DisplayItems.IndexOf(child);
+                var existingIndex = displayItems.IndexOf(child);
                 if (existingIndex >= 0)
                     insertIndex = existingIndex + 1;
                 continue;
             }
 
-            DisplayItems.Insert(insertIndex++, child);
+            displayItems.Insert(insertIndex++, child);
+            existingSet.Add(child);
+        }
+    }
+
+    private static void InsertMissingNodesIntoList(
+        List<object> list,
+        FileTreeNode parent,
+        IReadOnlyList<FileTreeNode> nodes)
+    {
+        var parentDisplayIndex = list.IndexOf(parent);
+        if (parentDisplayIndex < 0)
+            return;
+
+        var existingSet = new HashSet<object>(list, ReferenceEqualityComparer.Instance);
+        var insertIndex = parentDisplayIndex + 1;
+        while (insertIndex < list.Count && list[insertIndex] is FileTreeCollapseSpacer)
+            insertIndex++;
+
+        var hasExistingChild = false;
+        for (var i = 0; i < nodes.Count; i++)
+        {
+            if (existingSet.Contains(nodes[i]))
+            {
+                hasExistingChild = true;
+                break;
+            }
+        }
+
+        if (!hasExistingChild)
+        {
+            list.InsertRange(insertIndex, nodes);
+            return;
+        }
+
+        foreach (var child in nodes)
+        {
+            while (insertIndex < list.Count && list[insertIndex] is FileTreeCollapseSpacer)
+                insertIndex++;
+
+            if (insertIndex < list.Count && ReferenceEquals(list[insertIndex], child))
+            {
+                insertIndex++;
+                continue;
+            }
+
+            if (existingSet.Contains(child))
+            {
+                var existingIndex = list.IndexOf(child);
+                if (existingIndex >= 0)
+                    insertIndex = existingIndex + 1;
+                continue;
+            }
+
+            list.Insert(insertIndex++, child);
             existingSet.Add(child);
         }
     }
 
     private void RemoveNodesFromDisplay(IReadOnlyList<FileTreeNode> nodes)
     {
+        if (nodes.Count == 0)
+            return;
+
         var toRemove = new HashSet<object>(nodes, ReferenceEqualityComparer.Instance);
-        for (var i = DisplayItems.Count - 1; i >= 0; i--)
+        if (nodes.Count > BulkDisplayMutationThreshold)
         {
-            if (toRemove.Contains(DisplayItems[i])
-                || (DisplayItems[i] is FileTreeCollapseSpacer spacer
-                    && IsSpacerOwnedByRemovedNode(spacer, toRemove)))
-            {
-                DisplayItems.RemoveAt(i);
-            }
+            ExecuteBatchDisplayMutation(list => list.RemoveAll(item => ShouldRemoveDisplayItem(item, toRemove)));
+            return;
+        }
+
+        for (var i = displayItems.Count - 1; i >= 0; i--)
+        {
+            if (ShouldRemoveDisplayItem(displayItems[i], toRemove))
+                displayItems.RemoveAt(i);
+        }
+    }
+
+    private bool ShouldRemoveDisplayItem(object item, HashSet<object> removedNodes) =>
+        removedNodes.Contains(item)
+        || (item is FileTreeCollapseSpacer spacer && IsSpacerOwnedByRemovedNode(spacer, removedNodes));
+
+    private void ExecuteBatchDisplayMutation(Action<List<object>> mutate)
+    {
+        var scrollViewer = FindDescendant<ScrollViewer>(PART_TreeListBox);
+        var previousVerticalOffset = scrollViewer?.VerticalOffset;
+
+        displayItems.ApplyBatch(mutate);
+
+        if (scrollViewer is not null && previousVerticalOffset is { } offset)
+        {
+            PART_TreeListBox.UpdateLayout();
+            if (Math.Abs(scrollViewer.VerticalOffset - offset) > 0.5)
+                scrollViewer.ScrollToVerticalOffset(offset);
         }
     }
 
@@ -574,6 +825,7 @@ public partial class FileTreeView : UserControl
         {
             ClearRecycledContainerLayoutShift(row);
             SyncRowInitialVisual(row);
+            ResetRowHoverVisuals(row);
         }
     }
 
@@ -619,6 +871,24 @@ public partial class FileTreeView : UserControl
         row.BeginAnimation(OpacityProperty, null);
         row.Opacity = 1;
         row.RenderTransform = null;
+    }
+
+    private static void ResetRowHoverVisuals(FrameworkElement row)
+    {
+        if (row.IsMouseOver)
+            return;
+
+        if (FindDescendant<Border>(row, border => string.Equals(border.Name, "HoverBackground", StringComparison.Ordinal)) is { } hoverBackground)
+        {
+            hoverBackground.BeginAnimation(OpacityProperty, null);
+            hoverBackground.Opacity = 0;
+        }
+
+        if (FindDescendant<Button>(row, button => string.Equals(button.Name, "OpenLocationButton", StringComparison.Ordinal)) is { } openLocationButton)
+        {
+            openLocationButton.BeginAnimation(OpacityProperty, null);
+            openLocationButton.Opacity = 0;
+        }
     }
 
     private void PlayRowEnterAnimation(FrameworkElement row, int index)
@@ -809,17 +1079,76 @@ public partial class FileTreeView : UserControl
         activeLayoutShifts.Clear();
     }
 
+    private Dictionary<object, ListBoxItem> BuildRealizedContainerMap()
+    {
+        var containers = new Dictionary<object, ListBoxItem>(ReferenceEqualityComparer.Instance);
+        foreach (var container in FindRealizedContainers())
+        {
+            if (container.DataContext is { } item)
+                containers[item] = container;
+        }
+
+        return containers;
+    }
+
     private IEnumerable<ListBoxItem> FindRealizedContainers()
     {
-        for (var i = 0; i < DisplayItems.Count; i++)
+        if (PART_TreeListBox.IsGrouping)
+        {
+            if (FindDescendant<GroupItem>(PART_TreeListBox) is { } groupItem
+                && FindDescendant<ItemsPresenter>(groupItem) is { } groupItemsPresenter)
+            {
+                foreach (var container in CollectRealizedListBoxItems(groupItemsPresenter))
+                    yield return container;
+            }
+
+            yield break;
+        }
+
+        if (FindDescendant<ItemsPresenter>(PART_TreeListBox) is { } itemsPresenter)
+        {
+            foreach (var container in CollectRealizedListBoxItems(itemsPresenter))
+                yield return container;
+            yield break;
+        }
+
+        for (var i = 0; i < displayItems.Count; i++)
         {
             if (PART_TreeListBox.ItemContainerGenerator.ContainerFromIndex(i) is ListBoxItem container)
                 yield return container;
         }
     }
 
-    private Visual? GetLayoutShiftAncestor() =>
-        FindDescendant<ItemsPresenter>(PART_TreeListBox) ?? (Visual?)FindDescendant<ScrollViewer>(PART_TreeListBox) ?? PART_TreeListBox;
+    private static IEnumerable<ListBoxItem> CollectRealizedListBoxItems(DependencyObject root)
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is ListBoxItem container)
+            {
+                yield return container;
+                continue;
+            }
+
+            foreach (var nested in CollectRealizedListBoxItems(child))
+                yield return nested;
+        }
+    }
+
+    private Visual? GetLayoutShiftAncestor()
+    {
+        if (PART_TreeListBox.IsGrouping
+            && FindDescendant<GroupItem>(PART_TreeListBox) is { } groupItem
+            && FindDescendant<ItemsPresenter>(groupItem) is { } groupItemsPresenter)
+        {
+            return groupItemsPresenter;
+        }
+
+        return FindDescendant<ItemsPresenter>(PART_TreeListBox)
+            ?? (Visual?)FindDescendant<ScrollViewer>(PART_TreeListBox)
+            ?? PART_TreeListBox;
+    }
 
     private static double GetContainerTop(ListBoxItem container, Visual ancestor)
     {

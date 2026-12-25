@@ -25,6 +25,7 @@ public interface IModpackExportService
 {
     Task<ModpackExportResult> ExportAsync(
         ModpackExportRequest request,
+        IProgress<LauncherProgress>? progress = null,
         CancellationToken cancellationToken = default);
 }
 
@@ -39,14 +40,18 @@ public sealed record ModpackExportRequest(
     bool IncludeDisabledMods,
     bool IncludeResourcePacks,
     bool IncludeShaderPacks,
-    bool IncludeConfig);
+    bool IncludeConfig,
+    IReadOnlyList<string>? SelectedRelativePaths = null,
+    bool BundleAllFilesLocally = false,
+    string Description = "");
 
 public sealed record ModpackExportResult(
     bool IsSuccess,
     ModpackExportFailureReason FailureReason = ModpackExportFailureReason.None,
     string? OutputArchivePath = null,
     int ManifestFileCount = 0,
-    int OverrideFileCount = 0);
+    int OverrideFileCount = 0,
+    int SkippedMissingFileCount = 0);
 
 public enum ModpackExportKind
 {
@@ -59,6 +64,7 @@ public enum ModpackExportFailureReason
     None,
     UnsupportedType,
     InvalidRequest,
+    NoSelectedFiles,
     MissingCurseForgeApiKey,
     MissingLoaderVersion,
     CurseForgeApiFailed,

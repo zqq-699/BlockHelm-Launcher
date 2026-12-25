@@ -111,11 +111,15 @@ public sealed class CurseForgeApiClient
             && file.FileLength.TryGetInt64(out var length) && length > 0
             ? length
             : (long?)null;
+        var targetDirectory = TryResolveTargetDirectoryFromMetadata(file.FileName, file.Modules)
+            ?? ResolveTargetDirectoryFromClassId(
+                await TryGetProjectClassIdAsync(projectId, apiKey, cancellationToken).ConfigureAwait(false));
         logger.LogDebug(
-            "Resolved CurseForge file download candidates. ProjectId={ProjectId} FileId={FileId} FileName={FileName} DownloadUrlStatusCode={DownloadUrlStatusCode} HasDirectDownloadUrl={HasDirectDownloadUrl} FallbackUrlCount={FallbackUrlCount}",
+            "Resolved CurseForge file download candidates. ProjectId={ProjectId} FileId={FileId} FileName={FileName} TargetDirectory={TargetDirectory} DownloadUrlStatusCode={DownloadUrlStatusCode} HasDirectDownloadUrl={HasDirectDownloadUrl} FallbackUrlCount={FallbackUrlCount}",
             projectId,
             fileId,
             file.FileName,
+            targetDirectory,
             (int?)downloadUrlResult.StatusCode,
             !string.IsNullOrWhiteSpace(file.DownloadUrl),
             fallbackUrls.Count);
@@ -130,7 +134,8 @@ public sealed class CurseForgeApiClient
             fileSize,
             hashes.Sha1,
             hashes.Sha512,
-            isDistributionRestricted);
+            isDistributionRestricted,
+            targetDirectory);
     }
 
     internal async Task<IReadOnlyDictionary<long, CurseForgeFingerprintMatch>> GetFingerprintMatchesAsync(
@@ -192,6 +197,99 @@ public sealed class CurseForgeApiClient
             },
             cancellationToken).ConfigureAwait(false);
     }
+
+    private async Task<int?> TryGetProjectClassIdAsync(
+        long projectId,
+        string apiKey,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await SendMetadataAsync(
+                () => CreateRequest($"{BaseUrl}/mods/{projectId}", apiKey),
+                async (response, token) =>
+                {
+                    if (!response.IsSuccessStatusCode)
+                        return (int?)null;
+
+                    var projectResponse = await response.Content
+                        .ReadFromJsonAsync<CurseForgeProjectResponse>(cancellationToken: token)
+                        .ConfigureAwait(false);
+                    return projectResponse?.Data?.ClassId;
+                },
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogDebug(
+                exception,
+                "Failed to query CurseForge project classId; defaulting target directory to mods. ProjectId={ProjectId}",
+                projectId);
+            return null;
+        }
+    }
+
+    internal static string? TryResolveTargetDirectoryFromMetadata(
+        string fileName,
+        IReadOnlyList<CurseForgeFileModule>? modules)
+    {
+        if (fileName.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)
+            || fileName.EndsWith(".litemod", StringComparison.OrdinalIgnoreCase))
+        {
+            return "mods";
+        }
+
+        if (modules is not { Count: > 0 })
+            return null;
+
+        var hasModMarker = false;
+        var hasShaders = false;
+        var hasResourcePackMarker = false;
+        foreach (var module in modules)
+        {
+            var name = module.Name;
+            if (string.IsNullOrWhiteSpace(name))
+                continue;
+
+            if (name.Equals("META-INF", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("mcmod.info", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("fabric.mod.json", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("quilt.mod.json", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("mods.toml", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("neoforge.mods.toml", StringComparison.OrdinalIgnoreCase))
+            {
+                hasModMarker = true;
+            }
+            else if (name.Equals("shaders", StringComparison.OrdinalIgnoreCase))
+            {
+                hasShaders = true;
+            }
+            else if (name.Equals("pack.mcmeta", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("assets", StringComparison.OrdinalIgnoreCase))
+            {
+                hasResourcePackMarker = true;
+            }
+        }
+
+        if (hasModMarker)
+            return "mods";
+        if (hasShaders)
+            return "shaderpacks";
+        if (hasResourcePackMarker)
+            return "resourcepacks";
+        return null;
+    }
+
+    internal static string ResolveTargetDirectoryFromClassId(int? classId) => classId switch
+    {
+        12 or 6945 => "resourcepacks",
+        6552 => "shaderpacks",
+        _ => "mods"
+    };
 
     private async Task<DownloadUrlResult> TryGetDownloadUrlAsync(
         long projectId,
@@ -495,7 +593,8 @@ public sealed class CurseForgeApiClient
         long? FileSize,
         string? Sha1,
         string? Sha512,
-        bool IsDistributionRestricted);
+        bool IsDistributionRestricted,
+        string TargetDirectory = "mods");
 
     internal sealed record CurseForgeFingerprintMatch(
         long ProjectId,
@@ -553,6 +652,27 @@ public sealed class CurseForgeApiClient
 
         [JsonPropertyName("hashes")]
         public IReadOnlyList<CurseForgeFileHash>? Hashes { get; init; }
+
+        [JsonPropertyName("modules")]
+        public IReadOnlyList<CurseForgeFileModule>? Modules { get; init; }
+    }
+
+    internal sealed class CurseForgeFileModule
+    {
+        [JsonPropertyName("name")]
+        public string Name { get; init; } = string.Empty;
+    }
+
+    private sealed class CurseForgeProjectResponse
+    {
+        [JsonPropertyName("data")]
+        public CurseForgeProject? Data { get; init; }
+    }
+
+    private sealed class CurseForgeProject
+    {
+        [JsonPropertyName("classId")]
+        public int? ClassId { get; init; }
     }
 
     private sealed class CurseForgeFileHash

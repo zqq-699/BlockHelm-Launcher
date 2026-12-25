@@ -28,6 +28,7 @@ namespace Launcher.App.Controls;
 public sealed class FileTreeState : ObservableObject
 {
     private readonly List<FileTreeNode> roots = [];
+    private readonly RangeObservableCollection<FileTreeNode> visibleNodes = [];
 
     public FileTreeState(IEnumerable<FileTreeNode>? rootNodes = null)
     {
@@ -37,7 +38,7 @@ public sealed class FileTreeState : ObservableObject
 
     public IReadOnlyList<FileTreeNode> Roots => roots;
 
-    public ObservableCollection<FileTreeNode> VisibleNodes { get; } = [];
+    public ObservableCollection<FileTreeNode> VisibleNodes => visibleNodes;
 
     internal bool IsBatchUpdating { get; private set; }
 
@@ -50,15 +51,17 @@ public sealed class FileTreeState : ObservableObject
         try
         {
             roots.Clear();
-            VisibleNodes.Clear();
+            var nextVisible = new List<FileTreeNode>();
 
             foreach (var root in rootNodes)
             {
                 root.AttachCheckedCallback(OnNodeUserCheckedChanged);
                 SyncDirectoryCheckedStateBottomUp(root);
                 roots.Add(root);
-                AppendVisibleSubtree(root);
+                AppendVisibleSubtree(root, nextVisible);
             }
+
+            visibleNodes.ReplaceAll(nextVisible);
         }
         finally
         {
@@ -92,8 +95,9 @@ public sealed class FileTreeState : ObservableObject
             if (GetVisibleDescendants(node).Count > 0)
                 return;
 
-            var insertIndex = index + 1;
-            InsertVisibleDescendants(node, ref insertIndex);
+            var inserted = new List<FileTreeNode>();
+            CollectVisibleDescendants(node, inserted);
+            visibleNodes.InsertRange(index + 1, inserted);
         }
         else
         {
@@ -136,8 +140,8 @@ public sealed class FileTreeState : ObservableObject
 
         node.IsExpanded = true;
         var inserted = new List<FileTreeNode>();
-        var insertIndex = index + 1;
-        InsertVisibleDescendants(node, ref insertIndex, inserted);
+        CollectVisibleDescendants(node, inserted);
+        visibleNodes.InsertRange(index + 1, inserted);
         return inserted;
     }
 
@@ -275,35 +279,34 @@ public sealed class FileTreeState : ObservableObject
         return hasChecked;
     }
 
-    private void AppendVisibleSubtree(FileTreeNode node)
+    private static void AppendVisibleSubtree(FileTreeNode node, List<FileTreeNode> target)
     {
-        VisibleNodes.Add(node);
+        target.Add(node);
         if (!node.IsExpanded || !node.HasChildren)
             return;
 
         foreach (var child in node.Children)
-            AppendVisibleSubtree(child);
+            AppendVisibleSubtree(child, target);
     }
 
-    private void InsertVisibleDescendants(
-        FileTreeNode parent,
-        ref int insertIndex,
-        List<FileTreeNode>? inserted = null)
+    private static void CollectVisibleDescendants(FileTreeNode parent, List<FileTreeNode> target)
     {
         foreach (var child in parent.Children)
         {
-            VisibleNodes.Insert(insertIndex++, child);
-            inserted?.Add(child);
+            target.Add(child);
             if (child.IsExpanded && child.HasChildren)
-                InsertVisibleDescendants(child, ref insertIndex, inserted);
+                CollectVisibleDescendants(child, target);
         }
     }
 
     private void RemoveVisibleDescendantsAt(int parentIndex, int parentDepth)
     {
-        var removeIndex = parentIndex + 1;
-        while (removeIndex < VisibleNodes.Count && VisibleNodes[removeIndex].Depth > parentDepth)
-            VisibleNodes.RemoveAt(removeIndex);
+        var startIndex = parentIndex + 1;
+        var endIndex = startIndex;
+        while (endIndex < visibleNodes.Count && visibleNodes[endIndex].Depth > parentDepth)
+            endIndex++;
+
+        visibleNodes.RemoveRange(startIndex, endIndex - startIndex);
     }
 
     private void RebuildVisibleNodes()
@@ -311,9 +314,11 @@ public sealed class FileTreeState : ObservableObject
         IsBatchUpdating = true;
         try
         {
-            VisibleNodes.Clear();
+            var nextVisible = new List<FileTreeNode>();
             foreach (var root in roots)
-                AppendVisibleSubtree(root);
+                AppendVisibleSubtree(root, nextVisible);
+
+            visibleNodes.ReplaceAll(nextVisible);
         }
         finally
         {

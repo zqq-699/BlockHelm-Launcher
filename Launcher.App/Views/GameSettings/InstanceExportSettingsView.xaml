@@ -43,199 +43,169 @@
     </UserControl.Resources>
 
     <Grid ClipToBounds="True">
-        <ScrollViewer Style="{StaticResource ListPageScrollViewerStyle}">
-            <StackPanel Margin="12,132,12,96"
-                        MaxWidth="{StaticResource DetailPageContentMaxWidth}"
-                        HorizontalAlignment="Stretch">
-                <GroupBox Header="{x:Static res:Strings.GameSettings_ExportModpackInfoSection}"
-                          Style="{StaticResource LauncherContentSectionStyle}">
-                    <Border Style="{StaticResource SectionFieldSurfaceStyle}">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
+        <controls:FileTreeView UsePageScrollHost="True"
+                               PageContentMargin="12,132,12,96"
+                               SectionHeader="{x:Static res:Strings.GameSettings_ExportContentSection}"
+                               OpenItemLocationCommand="{Binding OpenExportItemLocationCommand}"
+                               OpenItemLocationToolTip="{x:Static res:Strings.GameSettings_OpenInstanceFolderTooltip}"
+                               Tree="{Binding ExportContentTree}">
+            <controls:FileTreeView.PageHeaderContent>
+                <StackPanel>
+                    <GroupBox Header="{x:Static res:Strings.GameSettings_ExportModpackInfoSection}"
+                              Style="{StaticResource LauncherContentSectionStyle}">
+                        <Border Style="{StaticResource SectionFieldSurfaceStyle}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
 
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="2*" MinWidth="160" />
-                                <ColumnDefinition Width="16" />
-                                <ColumnDefinition Width="*" MinWidth="96" />
-                                <ColumnDefinition Width="16" />
-                                <ColumnDefinition Width="*" MinWidth="96" />
-                            </Grid.ColumnDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*" MinWidth="160" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" MinWidth="96" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" MinWidth="96" />
+                                </Grid.ColumnDefinitions>
 
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Margin="0,0,0,8"
-                                           Text="{x:Static res:Strings.GameSettings_ExportModpackNameLabel}"
-                                           Style="{StaticResource SettingsOptionTextStyle}" />
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Margin="0,0,0,8"
+                                               Text="{x:Static res:Strings.GameSettings_ExportModpackNameLabel}"
+                                               Style="{StaticResource SettingsOptionTextStyle}" />
 
-                                <TextBox Text="{Binding ExportModpackName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         Style="{StaticResource LauncherDialogTextBoxStyle}" />
+                                    <TextBox Text="{Binding ExportModpackName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource LauncherDialogTextBoxStyle}" />
 
-                                <TextBlock Margin="0,6,0,0"
-                                           Text="{x:Static res:Strings.GameSettings_ExportModpackNameRequired}"
-                                           Foreground="{DynamicResource Brush.Text.Danger}"
-                                           FontSize="12">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsExportModpackNameEmpty}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
+                                    <TextBlock Margin="0,6,0,0"
+                                               Text="{x:Static res:Strings.GameSettings_ExportModpackNameRequired}"
+                                               Foreground="{DynamicResource Brush.Text.Danger}"
+                                               FontSize="12"
+                                               FontWeight="Normal">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsExportModpackNameEmpty}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Margin="0,0,0,8"
+                                               Text="{x:Static res:Strings.GameSettings_ExportAuthorLabel}"
+                                               Style="{StaticResource SettingsOptionTextStyle}" />
+
+                                    <TextBox Text="{Binding ExportAuthor, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource LauncherDialogTextBoxStyle}" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Margin="0,0,0,8"
+                                               Text="{x:Static res:Strings.GameSettings_ExportVersionLabel}"
+                                               Style="{StaticResource SettingsOptionTextStyle}" />
+
+                                    <TextBox Text="{Binding ExportVersion, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource LauncherDialogTextBoxStyle}"
+                                             behaviors:TextBoxPlaceholder.Text="{x:Static res:Strings.GameSettings_ExportVersionPlaceholder}" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="1"
+                                            Grid.ColumnSpan="5"
+                                            Margin="0,14,0,0">
+                                    <TextBlock Margin="0,0,0,8"
+                                               Text="{x:Static res:Strings.GameSettings_ExportDescriptionLabel}"
+                                               Style="{StaticResource SettingsOptionTextStyle}" />
+
+                                    <TextBox Text="{Binding ExportDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource LauncherDialogTextBoxStyle}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </GroupBox>
+
+                    <GroupBox Margin="0,26,0,0"
+                              Header="{x:Static res:Strings.GameSettings_ExportSettingsSection}"
+                              Style="{StaticResource LauncherContentSectionStyle}">
+                        <Border Style="{StaticResource SectionFieldSurfaceStyle}">
+                            <StackPanel>
+                                <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="220" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Margin="0,0,16,0"
+                                               Text="{x:Static res:Strings.GameSettings_ExportModpackTypeLabel}"
+                                               Style="{StaticResource SettingsOptionTextStyle}" />
+
+                                    <controls:AnimatedComboBox Grid.Column="1"
+                                                               ItemsSource="{Binding ExportTypeOptions}"
+                                                               SelectedItem="{Binding SelectedExportTypeOption, Mode=TwoWay}"
+                                                               ItemTemplate="{StaticResource InstanceExportTypeOptionTemplate}"
+                                                               SelectionItemTemplate="{StaticResource InstanceExportTypeOptionTemplate}"
+                                                               Style="{StaticResource LauncherComboBoxStyle}" />
+                                </Grid>
+
+                                <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                                <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0"
+                                                Margin="0,0,16,0"
+                                                VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Static res:Strings.GameSettings_ExportBundleAllLocallyLabel}"
+                                                   Style="{StaticResource SettingsOptionTextStyle}" />
+                                        <TextBlock Margin="0,2,0,0"
+                                                   Text="{x:Static res:Strings.GameSettings_ExportBundleAllLocallyHint}"
+                                                   Style="{StaticResource SettingsDescriptionTextStyle}" />
+                                    </StackPanel>
+
+                                    <CheckBox Grid.Column="1"
+                                              VerticalAlignment="Center"
+                                              IsChecked="{Binding BundleAllFilesLocally, Mode=TwoWay}"
+                                              Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
+                                </Grid>
                             </StackPanel>
+                        </Border>
+                    </GroupBox>
+                </StackPanel>
+            </controls:FileTreeView.PageHeaderContent>
 
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Margin="0,0,0,8"
-                                           Text="{x:Static res:Strings.GameSettings_ExportAuthorLabel}"
-                                           Style="{StaticResource SettingsOptionTextStyle}" />
+            <controls:FileTreeView.OverlayContent>
+                <Grid IsHitTestVisible="False">
+                    <TextBlock Padding="0,28"
+                               Text="{x:Static res:Strings.GameSettings_ExportContentLoading}"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               FontSize="13"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Visibility="{Binding ShowExportContentLoadingState, Converter={StaticResource BooleanToMenuTextVisibilityConverter}}" />
 
-                                <TextBox Text="{Binding ExportAuthor, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         Style="{StaticResource LauncherDialogTextBoxStyle}" />
-                            </StackPanel>
+                    <TextBlock Padding="0,28"
+                               Text="{x:Static res:Strings.GameSettings_ExportContentEmpty}"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               FontSize="13"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Visibility="{Binding ShowExportContentEmptyState, Converter={StaticResource BooleanToMenuTextVisibilityConverter}}" />
 
-                            <StackPanel Grid.Column="4">
-                                <TextBlock Margin="0,0,0,8"
-                                           Text="{x:Static res:Strings.GameSettings_ExportVersionLabel}"
-                                           Style="{StaticResource SettingsOptionTextStyle}" />
-
-                                <TextBox Text="{Binding ExportVersion, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         Style="{StaticResource LauncherDialogTextBoxStyle}"
-                                         behaviors:TextBoxPlaceholder.Text="{x:Static res:Strings.GameSettings_ExportVersionPlaceholder}" />
-                            </StackPanel>
-
-                            <TextBlock Grid.Row="1"
-                                       Grid.ColumnSpan="5"
-                                       Margin="0,8,0,0"
-                                       Text="{x:Static res:Strings.GameSettings_ExportAuthorHint}"
-                                       Foreground="{DynamicResource Brush.Text.Muted}"
-                                       FontSize="12"
-                                       TextWrapping="Wrap" />
-                        </Grid>
-                    </Border>
-                </GroupBox>
-
-                <GroupBox Margin="0,26,0,0"
-                          Header="{x:Static res:Strings.GameSettings_ExportSettingsSection}"
-                          Style="{StaticResource LauncherContentSectionStyle}">
-                    <Border Style="{StaticResource SectionFieldSurfaceStyle}">
-                        <StackPanel>
-                            <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="220" />
-                                </Grid.ColumnDefinitions>
-
-                                <TextBlock Margin="0,0,16,0"
-                                           Text="{x:Static res:Strings.GameSettings_ExportModpackTypeLabel}"
-                                           Style="{StaticResource SettingsOptionTextStyle}" />
-
-                                <controls:AnimatedComboBox Grid.Column="1"
-                                                           ItemsSource="{Binding ExportTypeOptions}"
-                                                           SelectedItem="{Binding SelectedExportTypeOption, Mode=TwoWay}"
-                                                           ItemTemplate="{StaticResource InstanceExportTypeOptionTemplate}"
-                                                           SelectionItemTemplate="{StaticResource InstanceExportTypeOptionTemplate}"
-                                                           Style="{StaticResource LauncherComboBoxStyle}" />
-                            </Grid>
-
-                            <Border Style="{StaticResource SettingsOptionDividerStyle}" />
-
-                            <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <TextBlock Text="{x:Static res:Strings.GameSettings_ExportPackModsLabel}"
-                                           Style="{StaticResource SettingsOptionTextStyle}" />
-
-                                <CheckBox Grid.Column="1"
-                                          IsChecked="{Binding PackMods, Mode=TwoWay}"
-                                          Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
-                            </Grid>
-
-                            <Border Style="{StaticResource SettingsOptionDividerStyle}" />
-
-                            <Grid IsEnabled="{Binding CanPackDisabledMods}"
-                                  Style="{StaticResource SettingsOptionRowBaseStyle}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <TextBlock Text="{x:Static res:Strings.GameSettings_ExportPackDisabledModsLabel}">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource SettingsOptionTextStyle}">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding CanPackDisabledMods}" Value="False">
-                                                    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Disabled}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-
-                                <CheckBox Grid.Column="1"
-                                          IsChecked="{Binding PackDisabledMods, Mode=TwoWay}"
-                                          Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
-                            </Grid>
-
-                            <Border Style="{StaticResource SettingsOptionDividerStyle}" />
-
-                            <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <TextBlock Text="{x:Static res:Strings.GameSettings_ExportPackResourcePacksLabel}"
-                                           Style="{StaticResource SettingsOptionTextStyle}" />
-
-                                <CheckBox Grid.Column="1"
-                                          IsChecked="{Binding PackResourcePacks, Mode=TwoWay}"
-                                          Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
-                            </Grid>
-
-                            <Border Style="{StaticResource SettingsOptionDividerStyle}" />
-
-                            <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <TextBlock Text="{x:Static res:Strings.GameSettings_ExportPackShaderPacksLabel}"
-                                           Style="{StaticResource SettingsOptionTextStyle}" />
-
-                                <CheckBox Grid.Column="1"
-                                          IsChecked="{Binding PackShaderPacks, Mode=TwoWay}"
-                                          Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
-                            </Grid>
-
-                            <Border Style="{StaticResource SettingsOptionDividerStyle}" />
-
-                            <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <TextBlock Text="{x:Static res:Strings.GameSettings_ExportPackSavesLabel}"
-                                           Style="{StaticResource SettingsOptionTextStyle}" />
-
-                                <CheckBox Grid.Column="1"
-                                          IsChecked="{Binding PackSaves, Mode=TwoWay}"
-                                          Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-                </GroupBox>
-            </StackPanel>
-        </ScrollViewer>
-
+                    <TextBlock Padding="0,28"
+                               Text="{x:Static res:Strings.GameSettings_ExportContentLoadFailed}"
+                               Foreground="{DynamicResource Brush.Text.Danger}"
+                               FontSize="13"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Visibility="{Binding ShowExportContentErrorState, Converter={StaticResource BooleanToMenuTextVisibilityConverter}}" />
+                </Grid>
+            </controls:FileTreeView.OverlayContent>
+        </controls:FileTreeView>
     </Grid>
 </UserControl>

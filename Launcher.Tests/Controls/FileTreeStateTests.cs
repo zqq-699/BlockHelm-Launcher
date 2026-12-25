@@ -118,4 +118,27 @@ public sealed class FileTreeStateTests
         Assert.True(folder.IsExpanded);
         Assert.Equal(["config", "a.toml", "b.toml"], tree.VisibleNodes.Select(node => node.Name));
     }
+
+    [Fact]
+    public void LargeFolderExpandAndCollapseRaiseSingleCollectionNotificationEach()
+    {
+        var mods = new FileTreeNode("mods", "mods", isDirectory: true, isExpanded: false);
+        for (var i = 0; i < 120; i++)
+            mods.AddChild(new FileTreeNode($"mod-{i:000}.jar", $"mods/mod-{i:000}.jar", isDirectory: false));
+        var tail = new FileTreeNode("options.txt", "options.txt", isDirectory: false);
+        var tree = new FileTreeState([mods, tail]);
+
+        var notificationCount = 0;
+        tree.VisibleNodes.CollectionChanged += (_, _) => notificationCount++;
+
+        tree.SetExpanded(mods, true);
+        Assert.Equal(1, notificationCount);
+        Assert.Equal(122, tree.VisibleNodes.Count);
+        Assert.Equal("mod-000.jar", tree.VisibleNodes[1].Name);
+        Assert.Equal("options.txt", tree.VisibleNodes[^1].Name);
+
+        tree.SetExpanded(mods, false);
+        Assert.Equal(2, notificationCount);
+        Assert.Equal(["mods", "options.txt"], tree.VisibleNodes.Select(node => node.Name));
+    }
 }

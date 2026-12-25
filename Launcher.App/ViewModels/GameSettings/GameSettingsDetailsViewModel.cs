@@ -71,7 +71,8 @@ public sealed partial class GameSettingsDetailsViewModel : ObservableObject, IDi
         IModUpdateService? modUpdateService = null,
         IInstanceCleanupService? instanceCleanupService = null,
         IInstanceDiskUsageService? instanceDiskUsageService = null,
-        IJavaRuntimeSelectionService? javaRuntimeSelectionService = null)
+        IJavaRuntimeSelectionService? javaRuntimeSelectionService = null,
+        IInstanceFileTreeService? instanceFileTreeService = null)
     {
         var resolvedLogger = logger ?? NullLogger<GameSettingsDetailsViewModel>.Instance;
         this.logger = resolvedLogger;
@@ -169,7 +170,12 @@ public sealed partial class GameSettingsDetailsViewModel : ObservableObject, IDi
             filePickerService,
             statusService,
             floatingMessageService,
-            modpackExportService);
+            modpackExportService,
+            instanceFileTreeService,
+            instanceFolderService,
+            uiDispatcher,
+            loggerFactory?.CreateLogger<InstanceExportSettingsViewModel>(),
+            downloadTasksPage);
         Placeholder = new InstancePlaceholderSettingsViewModel(this);
         CurrentSectionViewModel = General;
     }

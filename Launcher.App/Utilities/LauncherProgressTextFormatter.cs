@@ -80,6 +80,20 @@ internal static class LauncherProgressTextFormatter
             ImportProgressStages.ProcessingPackFiles => Strings.Status_ModpackProcessingFiles,
             ImportProgressStages.CopyingOverrides => Strings.Status_ModpackCopyingOverrides,
             ImportProgressStages.CleaningUp => Strings.Status_ModpackCleaningUp,
+            ExportProgressStages.Preparing => Strings.Status_ModpackExportPreparing,
+            ExportProgressStages.CollectingFiles when !string.IsNullOrWhiteSpace(progress.Message)
+                => string.Format(Strings.Status_ModpackExportCollectingFilesFormat, progress.Message),
+            ExportProgressStages.CollectingFiles => Strings.Status_ModpackExportCollectingFiles,
+            ExportProgressStages.HashingFiles when !string.IsNullOrWhiteSpace(progress.Message)
+                => string.Format(Strings.Status_ModpackExportHashingFilesFormat, progress.Message),
+            ExportProgressStages.HashingFiles => Strings.Status_ModpackExportHashingFiles,
+            ExportProgressStages.ResolvingOnlineFiles when !string.IsNullOrWhiteSpace(progress.Message)
+                => string.Format(Strings.Status_ModpackExportResolvingOnlineFilesFormat, progress.Message),
+            ExportProgressStages.ResolvingOnlineFiles => Strings.Status_ModpackExportResolvingOnlineFiles,
+            ExportProgressStages.WritingArchive when !string.IsNullOrWhiteSpace(progress.Message)
+                => string.Format(Strings.Status_ModpackExportWritingArchiveFormat, progress.Message),
+            ExportProgressStages.WritingArchive => Strings.Status_ModpackExportWritingArchive,
+            ExportProgressStages.FinalizingArchive => Strings.Status_ModpackExportFinalizingArchive,
             LaunchProgressStages.CheckingJava => Strings.Status_LaunchCheckingJava,
             LaunchProgressStages.DownloadingJava => Strings.Status_InstallDownloadingJava,
             LaunchProgressStages.CheckingFiles => Strings.Status_InstallCheckingFiles,

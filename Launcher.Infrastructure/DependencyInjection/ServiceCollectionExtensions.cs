@@ -36,6 +36,7 @@ using Launcher.Infrastructure.Resources;
 using Launcher.Infrastructure.Resources.ResourceLocalization;
 using Launcher.Infrastructure.Updates;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
 namespace Launcher.Infrastructure.DependencyInjection;
@@ -107,7 +108,7 @@ public static class ServiceCollectionExtensions
             serviceProvider.GetService<IDownloadSpeedLimitState>(),
             serviceProvider.GetService<Microsoft.Extensions.Logging.ILogger<GameFileIntegrityService>>(),
             serviceProvider.GetServices<ILoaderFileManifestContributor>()));
-        services.AddSingleton<InstanceActivityCoordinator>();
+        services.TryAddSingleton<InstanceActivityCoordinator>();
         services.AddSingleton<LaunchService>();
         services.AddSingleton<ILaunchService>(provider => new CoordinatedLaunchService(
             provider.GetRequiredService<LaunchService>(),
@@ -116,6 +117,7 @@ public static class ServiceCollectionExtensions
             provider.GetService<Microsoft.Extensions.Logging.ILogger<CoordinatedLaunchService>>()));
         services.AddSingleton<IInstanceCleanupService, InstanceCleanupService>();
         services.AddSingleton<IInstanceDiskUsageService, InstanceDiskUsageService>();
+        services.AddSingleton<IInstanceFileTreeService, InstanceFileTreeService>();
         services.AddSingleton<ILaunchDiagnosticExportService, LaunchDiagnosticExportService>();
         services.AddSingleton<IGameLanguageService, GameLanguageService>();
         services.AddSingleton<IJavaRuntimeDiscoveryService, JavaRuntimeDiscoveryService>();

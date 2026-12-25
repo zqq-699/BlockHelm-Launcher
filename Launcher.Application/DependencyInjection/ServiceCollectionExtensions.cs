@@ -20,6 +20,7 @@
 using Launcher.Application.Accounts;
 using Launcher.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Launcher.Application.DependencyInjection;
 
@@ -27,6 +28,7 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddLauncherApplication(this IServiceCollection services)
     {
+        services.TryAddSingleton<InstanceActivityCoordinator>();
         services.AddSingleton<IAccountStore, AccountStore>();
         services.AddSingleton<IGameInstallCoordinator, GameInstallCoordinator>();
         services.AddSingleton<IGameInstanceService, GameInstanceService>();

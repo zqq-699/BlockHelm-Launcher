@@ -29,6 +29,10 @@ namespace Launcher.Infrastructure.Modpacks;
 
 internal sealed class CurseForgeModpackExporter
 {
+    private const int FingerprintBatchSize = 100;
+    private const double ResolveStartPercent = 38;
+    private const double ResolveEndPercent = 55;
+
     private readonly ModpackExportCandidateCollector candidateCollector;
     private readonly ModpackExportArchiveWriter archiveWriter;
     private readonly ICurseForgeApiKeyResolver apiKeyResolver;
@@ -51,11 +55,14 @@ internal sealed class CurseForgeModpackExporter
 
     public async Task<ModpackExportResult> ExportAsync(
         ModpackExportRequest request,
+        IProgress<LauncherProgress>? progress,
         CancellationToken cancellationToken)
     {
         logger.LogInformation(
-            "CurseForge modpack export started. InstanceDirectory={InstanceDirectory} IncludeMods={IncludeMods} IncludeDisabledMods={IncludeDisabledMods} IncludeResourcePacks={IncludeResourcePacks} IncludeShaderPacks={IncludeShaderPacks} IncludeConfig={IncludeConfig}",
+            "CurseForge modpack export started. InstanceDirectory={InstanceDirectory} SelectedPathCount={SelectedPathCount} BundleAllFilesLocally={BundleAllFilesLocally} IncludeMods={IncludeMods} IncludeDisabledMods={IncludeDisabledMods} IncludeResourcePacks={IncludeResourcePacks} IncludeShaderPacks={IncludeShaderPacks} IncludeConfig={IncludeConfig}",
             request.Instance.InstanceDirectory,
+            request.SelectedRelativePaths?.Count,
+            request.BundleAllFilesLocally,
             request.IncludeMods,
             request.IncludeDisabledMods,
             request.IncludeResourcePacks,
@@ -64,8 +71,19 @@ internal sealed class CurseForgeModpackExporter
 
         try
         {
-            var candidates = await candidateCollector.CollectAsync(request, cancellationToken).ConfigureAwait(false);
-            var fingerprintMatches = await ResolveFingerprintMatchesAsync(candidates, cancellationToken)
+            var collected = await candidateCollector
+                .CollectAsync(request, progress, cancellationToken)
+                .ConfigureAwait(false);
+            var candidates = collected.Candidates;
+            if (request.SelectedRelativePaths is not null && candidates.Count == 0)
+            {
+                return new ModpackExportResult(
+                    false,
+                    ModpackExportFailureReason.NoSelectedFiles,
+                    SkippedMissingFileCount: collected.SkippedMissingFileCount);
+            }
+
+            var fingerprintMatches = await ResolveFingerprintMatchesAsync(candidates, progress, cancellationToken)
                 .ConfigureAwait(false);
 
             var manifestFiles = new List<CurseForgeManifestFile>();
@@ -73,7 +91,8 @@ internal sealed class CurseForgeModpackExporter
             var overrideFiles = new List<ModpackExportArchiveFile>();
             foreach (var candidate in candidates)
             {
-                if (candidate.Fingerprint is { } fingerprint
+                if (!candidate.IsOverrideOnly
+                    && candidate.Fingerprint is { } fingerprint
                     && fingerprintMatches.TryGetValue(fingerprint, out var match)
                     && manifestFileKeys.Add($"{match.ProjectId}:{match.FileId}"))
                 {
@@ -84,29 +103,49 @@ internal sealed class CurseForgeModpackExporter
                 overrideFiles.Add(new ModpackExportArchiveFile(candidate.SourcePath, candidate.OverridePath));
             }
 
-            if (request.IncludeConfig)
+            if (request.SelectedRelativePaths is null && request.IncludeConfig)
                 overrideFiles.AddRange(ModpackExportCandidateCollector.CollectConfigFiles(request.Instance.InstanceDirectory));
 
-            var outputPath = await archiveWriter.WriteAsync(
+            if (request.SelectedRelativePaths is not null && manifestFiles.Count == 0 && overrideFiles.Count == 0)
+            {
+                return new ModpackExportResult(
+                    false,
+                    ModpackExportFailureReason.NoSelectedFiles,
+                    SkippedMissingFileCount: collected.SkippedMissingFileCount);
+            }
+
+            var writeResult = await archiveWriter.WriteAsync(
                     request.OutputArchivePath,
                     "manifest.json",
                     CreateManifest(request, manifestFiles),
                     overrideFiles,
-                    cancellationToken)
+                    progress,
+                    cancellationToken,
+                    allowEmptyOverrides: request.SelectedRelativePaths is null || manifestFiles.Count > 0)
                 .ConfigureAwait(false);
 
+            var totalSkippedMissing = collected.SkippedMissingFileCount + writeResult.SkippedMissingFileCount;
+            if (!writeResult.ArchiveWritten)
+            {
+                return new ModpackExportResult(
+                    false,
+                    ModpackExportFailureReason.NoSelectedFiles,
+                    SkippedMissingFileCount: totalSkippedMissing);
+            }
             logger.LogInformation(
-                "CurseForge modpack export completed. InstanceDirectory={InstanceDirectory} ManifestFileCount={ManifestFileCount} OverrideFileCount={OverrideFileCount}",
+                "CurseForge modpack export completed. InstanceDirectory={InstanceDirectory} ManifestFileCount={ManifestFileCount} OverrideFileCount={OverrideFileCount} SkippedMissingFileCount={SkippedMissingFileCount}",
                 request.Instance.InstanceDirectory,
                 manifestFiles.Count,
-                overrideFiles.Count);
-            logger.LogDebug("CurseForge modpack export path resolved. OutputArchivePath={OutputArchivePath}", outputPath);
+                writeResult.WrittenOverrideFileCount,
+                totalSkippedMissing);
+            logger.LogDebug("CurseForge modpack export path resolved. OutputArchivePath={OutputArchivePath}", writeResult.OutputArchivePath);
 
             return new ModpackExportResult(
                 true,
-                OutputArchivePath: outputPath,
+                OutputArchivePath: writeResult.OutputArchivePath,
                 ManifestFileCount: manifestFiles.Count,
-                OverrideFileCount: overrideFiles.Count);
+                OverrideFileCount: writeResult.WrittenOverrideFileCount,
+                SkippedMissingFileCount: totalSkippedMissing);
         }
         catch (OperationCanceledException)
         {
@@ -140,6 +179,7 @@ internal sealed class CurseForgeModpackExporter
 
     private async Task<IReadOnlyDictionary<long, CurseForgeApiClient.CurseForgeFingerprintMatch>> ResolveFingerprintMatchesAsync(
         IReadOnlyList<ModpackExportFileCandidate> candidates,
+        IProgress<LauncherProgress>? progress,
         CancellationToken cancellationToken)
     {
         var fingerprints = candidates
@@ -157,8 +197,31 @@ internal sealed class CurseForgeModpackExporter
             throw new MissingApiKeyException();
         }
 
-        return await apiClient.GetFingerprintMatchesAsync(fingerprints, apiKey, cancellationToken)
-            .ConfigureAwait(false);
+        progress?.Report(new LauncherProgress(
+            ExportProgressStages.ResolvingOnlineFiles,
+            $"0/{fingerprints.Length}",
+            ResolveStartPercent));
+
+        var combinedMatches = new Dictionary<long, CurseForgeApiClient.CurseForgeFingerprintMatch>();
+        var resolvedCount = 0;
+        foreach (var batch in fingerprints.Chunk(FingerprintBatchSize))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var batchMatches = await apiClient.GetFingerprintMatchesAsync(batch, apiKey, cancellationToken)
+                .ConfigureAwait(false);
+            foreach (var pair in batchMatches)
+                combinedMatches[pair.Key] = pair.Value;
+
+            resolvedCount += batch.Length;
+            var percent = ResolveStartPercent
+                + ((ResolveEndPercent - ResolveStartPercent) * resolvedCount / fingerprints.Length);
+            progress?.Report(new LauncherProgress(
+                ExportProgressStages.ResolvingOnlineFiles,
+                $"{resolvedCount}/{fingerprints.Length}",
+                percent));
+        }
+
+        return combinedMatches;
     }
 
     private static CurseForgeManifest CreateManifest(

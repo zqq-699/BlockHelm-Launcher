@@ -35,12 +35,15 @@ public sealed partial class GameSettingsDialogsViewModel : ObservableObject
     private readonly IGameInstanceService instanceService;
     private readonly IStatusService statusService;
     private readonly GameSettingsDetailsViewModel details;
+    private readonly InstanceActivityCoordinator? activityCoordinator;
+    private readonly IFloatingMessageService? floatingMessageService;
     private readonly ILogger<GameSettingsDialogsViewModel> logger;
 
     [ObservableProperty] private bool isDeleteInstanceDialogOpen;
     [ObservableProperty] private GameSettingsInstanceItem? instancePendingDelete;
     [ObservableProperty] private bool isDeleteInstanceDialogBusy;
     [ObservableProperty] private bool hasDeleteInstanceDialogError;
+    private string? deleteInstanceErrorMessage;
     [ObservableProperty] private bool isDeleteContentDialogOpen;
     private PendingContentDeletion? pendingContentDeletion;
     private GameInstance? pendingDeleteSnapshot;
@@ -58,11 +61,15 @@ public sealed partial class GameSettingsDialogsViewModel : ObservableObject
         IGameInstanceService instanceService,
         IStatusService statusService,
         GameSettingsDetailsViewModel details,
-        ILogger<GameSettingsDialogsViewModel>? logger = null)
+        ILogger<GameSettingsDialogsViewModel>? logger = null,
+        InstanceActivityCoordinator? activityCoordinator = null,
+        IFloatingMessageService? floatingMessageService = null)
     {
         this.instanceService = instanceService;
         this.statusService = statusService;
         this.details = details;
+        this.activityCoordinator = activityCoordinator;
+        this.floatingMessageService = floatingMessageService;
         this.logger = logger ?? NullLogger<GameSettingsDialogsViewModel>.Instance;
     }
 
@@ -79,7 +86,7 @@ public sealed partial class GameSettingsDialogsViewModel : ObservableObject
         : IsDeleteInstanceDialogBusy
             ? string.Format(Strings.Dialog_DeleteInstanceBusyMessageFormat, InstancePendingDelete.Name)
             : HasDeleteInstanceDialogError
-                ? Strings.Status_DeleteInstanceFailed
+                ? deleteInstanceErrorMessage ?? Strings.Status_DeleteInstanceFailed
                 : string.Format(Strings.Dialog_DeleteInstanceMessageFormat, InstancePendingDelete.Name);
 
     public string DeleteInstanceDialogActionText => IsDeleteInstanceDialogBusy
@@ -198,7 +205,18 @@ public sealed partial class GameSettingsDialogsViewModel : ObservableObject
         if (IsDeleteInstanceDialogBusy)
             return;
 
+        if (activityCoordinator?.IsExporting(instance.Instance.InstanceDirectory) == true)
+        {
+            logger.LogInformation(
+                "Blocked opening delete instance dialog while modpack export is running. InstanceDirectory={InstanceDirectory}",
+                instance.Instance.InstanceDirectory);
+            floatingMessageService?.Show(Strings.Status_DeleteInstanceBlockedByExport);
+            statusService.Report(Strings.Status_DeleteInstanceBlockedByExport);
+            return;
+        }
+
         IsDeleteInstanceDialogBusy = false;
+        deleteInstanceErrorMessage = null;
         HasDeleteInstanceDialogError = false;
         InstancePendingDelete = instance;
         pendingDeleteSnapshot = instance.Instance;
@@ -314,6 +332,7 @@ public sealed partial class GameSettingsDialogsViewModel : ObservableObject
 
         var pending = InstancePendingDelete;
         var pendingSnapshot = pendingDeleteSnapshot;
+        deleteInstanceErrorMessage = null;
         HasDeleteInstanceDialogError = false;
         IsDeleteInstanceDialogBusy = true;
         details.SuspendLocalWatchersForInstanceMove();
@@ -322,8 +341,10 @@ public sealed partial class GameSettingsDialogsViewModel : ObservableObject
         {
             if (!await instanceService.DeleteInstanceAsync(pendingSnapshot))
             {
+                deleteInstanceErrorMessage = Strings.Status_DeleteInstanceFailed;
                 statusService.Report(Strings.Status_DeleteInstanceFailed);
                 HasDeleteInstanceDialogError = true;
+                OnPropertyChanged(nameof(DeleteInstanceDialogMessage));
                 return;
             }
 
@@ -334,11 +355,25 @@ public sealed partial class GameSettingsDialogsViewModel : ObservableObject
             IsDeleteInstanceDialogOpen = false;
             InstancePendingDelete = null;
         }
+        catch (InstanceBusyException exception) when (exception.Reason is InstanceBusyReason.Exporting)
+        {
+            logger.LogWarning(
+                exception,
+                "Blocked deleting game instance while modpack export is running. InstanceDirectory={InstanceDirectory}",
+                pending.Instance.InstanceDirectory);
+            deleteInstanceErrorMessage = Strings.Status_DeleteInstanceBlockedByExport;
+            floatingMessageService?.Show(Strings.Status_DeleteInstanceBlockedByExport);
+            statusService.Report(Strings.Status_DeleteInstanceBlockedByExport);
+            HasDeleteInstanceDialogError = true;
+            OnPropertyChanged(nameof(DeleteInstanceDialogMessage));
+        }
         catch (Exception exception)
         {
             logger.LogWarning(exception, "Failed to delete game instance. InstanceDirectory={InstanceDirectory}", pending.Instance.InstanceDirectory);
+            deleteInstanceErrorMessage = Strings.Status_DeleteInstanceFailed;
             statusService.Report(Strings.Status_DeleteInstanceFailed);
             HasDeleteInstanceDialogError = true;
+            OnPropertyChanged(nameof(DeleteInstanceDialogMessage));
         }
         finally
         {

@@ -35,6 +35,8 @@ public sealed partial class GameSettingsEditDialogViewModel : ObservableObject
     private readonly IGameInstanceService instanceService;
     private GameInstance? pendingInstanceSnapshot;
     private readonly IStatusService statusService;
+    private readonly InstanceActivityCoordinator? activityCoordinator;
+    private readonly IFloatingMessageService? floatingMessageService;
     private string originalResolvedIconSource = string.Empty;
     private string? originalExplicitIconSource;
     private GameSettingsIconOption? transientIconOption;
@@ -71,10 +73,14 @@ public sealed partial class GameSettingsEditDialogViewModel : ObservableObject
 
     public GameSettingsEditDialogViewModel(
         IGameInstanceService instanceService,
-        IStatusService statusService)
+        IStatusService statusService,
+        InstanceActivityCoordinator? activityCoordinator = null,
+        IFloatingMessageService? floatingMessageService = null)
     {
         this.instanceService = instanceService;
         this.statusService = statusService;
+        this.activityCoordinator = activityCoordinator;
+        this.floatingMessageService = floatingMessageService;
 
         foreach (var option in GameSettingsIconOptionFactory.Create())
             IconOptions.Add(option);
@@ -184,6 +190,14 @@ public sealed partial class GameSettingsEditDialogViewModel : ObservableObject
             return;
         }
 
+        if (!isNameUnchanged && activityCoordinator?.IsExporting(pendingInstance.InstanceDirectory) == true)
+        {
+            floatingMessageService?.Show(Strings.Status_RenameInstanceBlockedByExport);
+            statusService.Report(Strings.Status_RenameInstanceBlockedByExport);
+            ShowEditInstanceResult(false, Strings.Status_RenameInstanceBlockedByExport);
+            return;
+        }
+
         try
         {
             IsEditInstanceDialogBusy = true;
@@ -206,6 +220,12 @@ public sealed partial class GameSettingsEditDialogViewModel : ObservableObject
         {
             statusService.Report(Strings.Status_DuplicateInstanceName);
             ShowEditInstanceResult(false, Strings.Status_DuplicateInstanceName);
+        }
+        catch (InstanceBusyException exception) when (exception.Reason is InstanceBusyReason.Exporting)
+        {
+            floatingMessageService?.Show(Strings.Status_RenameInstanceBlockedByExport);
+            statusService.Report(Strings.Status_RenameInstanceBlockedByExport);
+            ShowEditInstanceResult(false, Strings.Status_RenameInstanceBlockedByExport);
         }
         catch (Exception)
         {

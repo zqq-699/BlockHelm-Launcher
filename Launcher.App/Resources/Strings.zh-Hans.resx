@@ -42,8 +42,8 @@
   <data name="Cancel_Button" xml:space="preserve"><value>取消</value></data>
   <data name="Confirm_Button" xml:space="preserve"><value>确定</value></data>
   <data name="Delete_Button" xml:space="preserve"><value>删除</value></data>
-  <data name="Dialog_CloseWithDownloadsTitle" xml:space="preserve"><value>&#x6709;&#x4E0B;&#x8F7D;&#x4EFB;&#x52A1;&#x6B63;&#x5728;&#x8FDB;&#x884C;</value></data>
-  <data name="Dialog_CloseWithDownloadsMessage" xml:space="preserve"><value>&#x5173;&#x95ED;&#x542F;&#x52A8;&#x5668;&#x4F1A;&#x53D6;&#x6D88;&#x5F53;&#x524D;&#x4E0B;&#x8F7D;&#x3002;&#x662F;&#x5426;&#x4ECD;&#x7136;&#x5173;&#x95ED;&#xFF1F;</value></data>
+  <data name="Dialog_CloseWithDownloadsTitle" xml:space="preserve"><value>有任务正在进行</value></data>
+  <data name="Dialog_CloseWithDownloadsMessage" xml:space="preserve"><value>关闭启动器会取消当前正在进行的任务。是否仍然关闭？</value></data>
   <data name="Dialog_CloseAnywayButton" xml:space="preserve"><value>&#x4ECD;&#x7136;&#x5173;&#x95ED;</value></data>
   <data name="Refresh_Button" xml:space="preserve"><value>刷新</value></data>
   <data name="ManualImport_Button" xml:space="preserve"><value>导入</value></data>
@@ -51,7 +51,7 @@
   <data name="Page_Account" xml:space="preserve"><value>账户</value></data>
   <data name="Page_Home" xml:space="preserve"><value>主页</value></data>
   <data name="Page_Download" xml:space="preserve"><value>游戏下载</value></data>
-  <data name="Page_Install" xml:space="preserve"><value>下载</value></data>
+  <data name="Page_Install" xml:space="preserve"><value>任务</value></data>
   <data name="Page_GameSettings" xml:space="preserve"><value>游戏设置</value></data>
   <data name="Page_Resources" xml:space="preserve"><value>资源中心</value></data>
   <data name="Page_Multiplayer" xml:space="preserve"><value>联机</value></data>
@@ -586,7 +586,7 @@
   <data name="Download_SelectVersionPlaceholder" xml:space="preserve"><value>选择版本</value></data>
   <data name="Download_LoaderVersionLoadFailedShort" xml:space="preserve"><value>获取失败</value></data>
   <data name="Download_LoaderPendingSubtitle" xml:space="preserve"><value>暂未接入安装</value></data>
-  <data name="Install_Empty" xml:space="preserve"><value>当前没有下载内容</value></data>
+  <data name="Install_Empty" xml:space="preserve"><value>当前没有任务</value></data>
   <data name="DownloadTask_Preparing" xml:space="preserve"><value>准备下载...</value></data>
   <data name="DownloadTask_Completed" xml:space="preserve"><value>已完成</value></data>
   <data name="DownloadTask_Failed" xml:space="preserve"><value>失败</value></data>
@@ -833,6 +833,30 @@
   <data name="GameSettings_BackupInfoSection" xml:space="preserve"><value>备份概览</value></data>
   <data name="GameSettings_BackupListSection" xml:space="preserve"><value>备份列表</value></data>
   <data name="GameSettings_ExportSettingsSection" xml:space="preserve"><value>导出设置</value></data>
+  <data name="GameSettings_ExportContentSection" xml:space="preserve"><value>导出内容</value></data>
+  <data name="GameSettings_ExportContentLoading" xml:space="preserve"><value>正在扫描实例文件...</value></data>
+  <data name="GameSettings_ExportContentEmpty" xml:space="preserve"><value>实例文件夹为空</value></data>
+  <data name="GameSettings_ExportContentLoadFailed" xml:space="preserve"><value>无法读取实例文件夹内容</value></data>
+  <data name="GameSettings_ExportTagMods" xml:space="preserve"><value>模组</value></data>
+  <data name="GameSettings_ExportTagResourcePacks" xml:space="preserve"><value>资源包</value></data>
+  <data name="GameSettings_ExportTagShaderPacks" xml:space="preserve"><value>光影包</value></data>
+  <data name="GameSettings_ExportTagSaves" xml:space="preserve"><value>存档</value></data>
+  <data name="GameSettings_ExportTagDataPacks" xml:space="preserve"><value>数据包</value></data>
+  <data name="GameSettings_ExportTagTexturePacks" xml:space="preserve"><value>材质包</value></data>
+  <data name="GameSettings_ExportTagConfig" xml:space="preserve"><value>模组配置文件</value></data>
+  <data name="GameSettings_ExportTagDefaultConfigs" xml:space="preserve"><value>默认配置</value></data>
+  <data name="GameSettings_ExportTagScreenshots" xml:space="preserve"><value>截图</value></data>
+  <data name="GameSettings_ExportTagLogs" xml:space="preserve"><value>日志</value></data>
+  <data name="GameSettings_ExportTagCrashReports" xml:space="preserve"><value>崩溃报告</value></data>
+  <data name="GameSettings_ExportTagSchematics" xml:space="preserve"><value>原理图</value></data>
+  <data name="GameSettings_ExportTagKubeJs" xml:space="preserve"><value>脚本与资源</value></data>
+  <data name="GameSettings_ExportTagScripts" xml:space="preserve"><value>脚本</value></data>
+  <data name="GameSettings_ExportTagNatives" xml:space="preserve"><value>原生运行库</value></data>
+  <data name="GameSettings_ExportTagLauncherConfig" xml:space="preserve"><value>启动器配置</value></data>
+  <data name="GameSettings_ExportTagOptions" xml:space="preserve"><value>游戏设置</value></data>
+  <data name="GameSettings_ExportTagOptiFineOptions" xml:space="preserve"><value>OptiFine 设置</value></data>
+  <data name="GameSettings_ExportTagShaderOptions" xml:space="preserve"><value>光影设置</value></data>
+  <data name="GameSettings_ExportTagServers" xml:space="preserve"><value>服务器列表</value></data>
   <data name="GameSettings_ExportModpackTypeLabel" xml:space="preserve"><value>导出整合包类型</value></data>
   <data name="GameSettings_ExportTypeCurseForge" xml:space="preserve"><value>CurseForge</value></data>
   <data name="GameSettings_ExportTypeModrinth" xml:space="preserve"><value>Modrinth</value></data>
@@ -840,17 +864,14 @@
   <data name="GameSettings_ExportModpackNameLabel" xml:space="preserve"><value>整合包名称</value></data>
   <data name="GameSettings_ExportModpackNameRequired" xml:space="preserve"><value>整合包名称不可为空</value></data>
   <data name="GameSettings_ExportAuthorLabel" xml:space="preserve"><value>作者</value></data>
-  <data name="GameSettings_ExportAuthorHint" xml:space="preserve"><value>作者仅对 CurseForge 整合包格式生效，Modrinth 格式不包含作者字段。</value></data>
+  <data name="GameSettings_ExportDescriptionLabel" xml:space="preserve"><value>描述</value></data>
   <data name="GameSettings_ExportVersionLabel" xml:space="preserve"><value>版本</value></data>
   <data name="GameSettings_ExportVersionPlaceholder" xml:space="preserve"><value>1.0.0</value></data>
-  <data name="GameSettings_ExportPackModsLabel" xml:space="preserve"><value>导出模组</value></data>
-  <data name="GameSettings_ExportPackDisabledModsLabel" xml:space="preserve"><value>导出已禁用模组</value></data>
-  <data name="GameSettings_ExportPackResourcePacksLabel" xml:space="preserve"><value>导出资源包</value></data>
-  <data name="GameSettings_ExportPackShaderPacksLabel" xml:space="preserve"><value>导出光影包</value></data>
-  <data name="GameSettings_ExportPackSavesLabel" xml:space="preserve"><value>导出配置</value></data>
   <data name="Status_ModpackExporting" xml:space="preserve"><value>正在导出整合包...</value></data>
   <data name="Status_ModpackExported" xml:space="preserve"><value>整合包已导出</value></data>
   <data name="Status_ModpackExportedFormat" xml:space="preserve"><value>整合包已导出到 {0}</value></data>
+  <data name="Status_ModpackExportedWithSkippedMissingFormat" xml:space="preserve"><value>整合包已导出（已跳过 {0} 个不存在的文件）</value></data>
+  <data name="Status_ModpackExportNoFilesSelected" xml:space="preserve"><value>请至少选择一个要导出的文件。</value></data>
   <data name="Status_ModpackExportFailed" xml:space="preserve"><value>导出整合包失败，请稍后重试。</value></data>
   <data name="Status_ModpackExportMissingCurseForgeApiKey" xml:space="preserve"><value>缺少 CurseForge API Key，无法识别本地文件。</value></data>
   <data name="Status_ModpackExportMissingLoaderVersion" xml:space="preserve"><value>实例加载器版本不完整，无法导出整合包。</value></data>
@@ -1417,7 +1438,7 @@
   <data name="Status_ModUpdateNotRecognized" xml:space="preserve"><value>无法在 Modrinth 或 CurseForge 识别这个模组。</value></data>
   <data name="Status_ModUpdateCheckUnavailable" xml:space="preserve"><value>暂时无法完整检查该模组的更新，请稍后重试。</value></data>
   <data name="Status_ModUpdateAlreadyRunning" xml:space="preserve"><value>这个模组已有正在进行的检查或更新任务。</value></data>
-  <data name="Status_ModUpdateTaskStarted" xml:space="preserve"><value>更新已加入下载任务。</value></data>
+  <data name="Status_ModUpdateTaskStarted" xml:space="preserve"><value>更新已加入任务列表。</value></data>
   <data name="Status_ModUpdatePreparing" xml:space="preserve"><value>正在准备模组更新...</value></data>
   <data name="Status_ModUpdateDownloading" xml:space="preserve"><value>正在下载并校验新版本...</value></data>
   <data name="Status_ModUpdateApplying" xml:space="preserve"><value>正在备份旧文件并应用更新...</value></data>
@@ -1487,4 +1508,21 @@
   <data name="GameSettings_CleanupResultFormat" xml:space="preserve"><value>清理完成：删除 {0} 个文件，跳过或未能删除 {1} 个文件。</value></data>
   <data name="DownloadTask_TooltipSingleFormat" xml:space="preserve"><value>{0}（{1}%）</value></data>
   <data name="DownloadTask_TooltipMultipleFormat" xml:space="preserve"><value>{0}（{1} 项 · {2}%）</value></data>
+  <data name="DownloadTask_Exporting" xml:space="preserve"><value>导出中</value></data>
+  <data name="DownloadTask_ModpackExportTitle" xml:space="preserve"><value>整合包导出</value></data>
+  <data name="Status_ModpackExportTaskStarted" xml:space="preserve"><value>导出已加入任务列表。</value></data>
+  <data name="Status_ModpackExportPreparing" xml:space="preserve"><value>正在准备导出整合包...</value></data>
+  <data name="Status_ModpackExportCollectingFiles" xml:space="preserve"><value>正在整理待导出文件...</value></data>
+  <data name="Status_ModpackExportCollectingFilesFormat" xml:space="preserve"><value>正在整理待导出文件（{0}）</value></data>
+  <data name="Status_ModpackExportHashingFiles" xml:space="preserve"><value>正在计算文件校验值...</value></data>
+  <data name="Status_ModpackExportHashingFilesFormat" xml:space="preserve"><value>正在计算文件校验值（{0}）</value></data>
+  <data name="Status_ModpackExportResolvingOnlineFiles" xml:space="preserve"><value>正在匹配在线资源...</value></data>
+  <data name="Status_ModpackExportResolvingOnlineFilesFormat" xml:space="preserve"><value>正在匹配在线资源（{0}）</value></data>
+  <data name="Status_ModpackExportWritingArchive" xml:space="preserve"><value>正在打包整合包文件...</value></data>
+  <data name="Status_ModpackExportWritingArchiveFormat" xml:space="preserve"><value>正在打包整合包文件（{0}）</value></data>
+  <data name="Status_ModpackExportFinalizingArchive" xml:space="preserve"><value>正在完成整合包归档...</value></data>
+  <data name="Status_DeleteInstanceBlockedByExport" xml:space="preserve"><value>该实例正在导出整合包，请等待导出完成或取消后再删除。</value></data>
+  <data name="Status_RenameInstanceBlockedByExport" xml:space="preserve"><value>该实例正在导出整合包，请等待导出完成或取消后再重命名。</value></data>
+  <data name="GameSettings_ExportBundleAllLocallyLabel" xml:space="preserve"><value>全部本地打包</value></data>
+  <data name="GameSettings_ExportBundleAllLocallyHint" xml:space="preserve"><value>跳过在线平台匹配，将所有已选文件直接打包到整合包中。</value></data>
 </root>

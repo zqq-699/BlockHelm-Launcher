@@ -103,10 +103,10 @@
     <value>刪除</value>
   </data>
   <data name="Dialog_CloseWithDownloadsTitle" xml:space="preserve">
-    <value>有下載任務正在進行</value>
+    <value>有任務正在進行</value>
   </data>
   <data name="Dialog_CloseWithDownloadsMessage" xml:space="preserve">
-    <value>關閉啟動器會取消目前下載。是否仍然關閉？</value>
+    <value>關閉啟動器會取消目前正在進行的任務。是否仍然關閉？</value>
   </data>
   <data name="Dialog_CloseAnywayButton" xml:space="preserve">
     <value>仍然關閉</value>
@@ -130,7 +130,7 @@
     <value>遊戲下載</value>
   </data>
   <data name="Page_Install" xml:space="preserve">
-    <value>下載</value>
+    <value>任務</value>
   </data>
   <data name="Page_GameSettings" xml:space="preserve">
     <value>遊戲設定</value>
@@ -1697,7 +1697,7 @@
     <value>暫未支援安裝</value>
   </data>
   <data name="Install_Empty" xml:space="preserve">
-    <value>目前沒有下載內容</value>
+    <value>目前沒有任務</value>
   </data>
   <data name="DownloadTask_Preparing" xml:space="preserve">
     <value>準備下載...</value>
@@ -2433,6 +2433,78 @@
   <data name="GameSettings_ExportSettingsSection" xml:space="preserve">
     <value>匯出設定</value>
   </data>
+  <data name="GameSettings_ExportContentSection" xml:space="preserve">
+    <value>匯出內容</value>
+  </data>
+  <data name="GameSettings_ExportContentLoading" xml:space="preserve">
+    <value>正在掃描實例檔案...</value>
+  </data>
+  <data name="GameSettings_ExportContentEmpty" xml:space="preserve">
+    <value>實例資料夾為空</value>
+  </data>
+  <data name="GameSettings_ExportContentLoadFailed" xml:space="preserve">
+    <value>無法讀取實例資料夾內容</value>
+  </data>
+  <data name="GameSettings_ExportTagMods" xml:space="preserve">
+    <value>模組</value>
+  </data>
+  <data name="GameSettings_ExportTagResourcePacks" xml:space="preserve">
+    <value>資源包</value>
+  </data>
+  <data name="GameSettings_ExportTagShaderPacks" xml:space="preserve">
+    <value>光影包</value>
+  </data>
+  <data name="GameSettings_ExportTagSaves" xml:space="preserve">
+    <value>存檔</value>
+  </data>
+  <data name="GameSettings_ExportTagDataPacks" xml:space="preserve">
+    <value>資料包</value>
+  </data>
+  <data name="GameSettings_ExportTagTexturePacks" xml:space="preserve">
+    <value>材質包</value>
+  </data>
+  <data name="GameSettings_ExportTagConfig" xml:space="preserve">
+    <value>模組設定檔</value>
+  </data>
+  <data name="GameSettings_ExportTagDefaultConfigs" xml:space="preserve">
+    <value>預設設定</value>
+  </data>
+  <data name="GameSettings_ExportTagScreenshots" xml:space="preserve">
+    <value>截圖</value>
+  </data>
+  <data name="GameSettings_ExportTagLogs" xml:space="preserve">
+    <value>日誌</value>
+  </data>
+  <data name="GameSettings_ExportTagCrashReports" xml:space="preserve">
+    <value>崩潰報告</value>
+  </data>
+  <data name="GameSettings_ExportTagSchematics" xml:space="preserve">
+    <value>原理圖</value>
+  </data>
+  <data name="GameSettings_ExportTagKubeJs" xml:space="preserve">
+    <value>腳本與資源</value>
+  </data>
+  <data name="GameSettings_ExportTagScripts" xml:space="preserve">
+    <value>腳本</value>
+  </data>
+  <data name="GameSettings_ExportTagNatives" xml:space="preserve">
+    <value>原生函式庫</value>
+  </data>
+  <data name="GameSettings_ExportTagLauncherConfig" xml:space="preserve">
+    <value>啟動器設定</value>
+  </data>
+  <data name="GameSettings_ExportTagOptions" xml:space="preserve">
+    <value>遊戲設定</value>
+  </data>
+  <data name="GameSettings_ExportTagOptiFineOptions" xml:space="preserve">
+    <value>OptiFine 設定</value>
+  </data>
+  <data name="GameSettings_ExportTagShaderOptions" xml:space="preserve">
+    <value>光影設定</value>
+  </data>
+  <data name="GameSettings_ExportTagServers" xml:space="preserve">
+    <value>伺服器清單</value>
+  </data>
   <data name="GameSettings_ExportModpackTypeLabel" xml:space="preserve">
     <value>匯出整合包類型</value>
   </data>
@@ -2454,29 +2526,14 @@
   <data name="GameSettings_ExportAuthorLabel" xml:space="preserve">
     <value>作者</value>
   </data>
-  <data name="GameSettings_ExportAuthorHint" xml:space="preserve">
-    <value>作者僅對 CurseForge 整合包格式生效，Modrinth 格式不包含作者字段。</value>
+  <data name="GameSettings_ExportDescriptionLabel" xml:space="preserve">
+    <value>描述</value>
   </data>
   <data name="GameSettings_ExportVersionLabel" xml:space="preserve">
     <value>版本</value>
   </data>
   <data name="GameSettings_ExportVersionPlaceholder" xml:space="preserve">
     <value>1.0.0</value>
-  </data>
-  <data name="GameSettings_ExportPackModsLabel" xml:space="preserve">
-    <value>匯出模組</value>
-  </data>
-  <data name="GameSettings_ExportPackDisabledModsLabel" xml:space="preserve">
-    <value>匯出已停用模組</value>
-  </data>
-  <data name="GameSettings_ExportPackResourcePacksLabel" xml:space="preserve">
-    <value>匯出資源包</value>
-  </data>
-  <data name="GameSettings_ExportPackShaderPacksLabel" xml:space="preserve">
-    <value>匯出光影包</value>
-  </data>
-  <data name="GameSettings_ExportPackSavesLabel" xml:space="preserve">
-    <value>匯出設定</value>
   </data>
   <data name="Status_ModpackExporting" xml:space="preserve">
     <value>正在匯出整合包...</value>
@@ -2486,6 +2543,12 @@
   </data>
   <data name="Status_ModpackExportedFormat" xml:space="preserve">
     <value>整合包已匯出到 {0}</value>
+  </data>
+  <data name="Status_ModpackExportedWithSkippedMissingFormat" xml:space="preserve">
+    <value>整合包已匯出（已略過 {0} 個不存在的檔案）</value>
+  </data>
+  <data name="Status_ModpackExportNoFilesSelected" xml:space="preserve">
+    <value>請至少選擇一個要匯出的檔案。</value>
   </data>
   <data name="Status_ModpackExportFailed" xml:space="preserve">
     <value>匯出整合包失敗，請稍後再試。</value>
@@ -3915,7 +3978,7 @@
   <data name="Status_ModUpdateNotRecognized" xml:space="preserve"><value>無法在 Modrinth 或 CurseForge 識別這個模組。</value></data>
   <data name="Status_ModUpdateCheckUnavailable" xml:space="preserve"><value>暫時無法完整檢查此模組的更新，請稍後再試。</value></data>
   <data name="Status_ModUpdateAlreadyRunning" xml:space="preserve"><value>這個模組已有正在進行的檢查或更新工作。</value></data>
-  <data name="Status_ModUpdateTaskStarted" xml:space="preserve"><value>更新已加入下載工作。</value></data>
+  <data name="Status_ModUpdateTaskStarted" xml:space="preserve"><value>更新已加入任務列表。</value></data>
   <data name="Status_ModUpdatePreparing" xml:space="preserve"><value>正在準備模組更新...</value></data>
   <data name="Status_ModUpdateDownloading" xml:space="preserve"><value>正在下載並驗證新版本...</value></data>
   <data name="Status_ModUpdateApplying" xml:space="preserve"><value>正在備份舊檔案並套用更新...</value></data>
@@ -3985,4 +4048,21 @@
   <data name="GameSettings_CleanupResultFormat" xml:space="preserve"><value>清理完成：刪除 {0} 個檔案，略過或未能刪除 {1} 個檔案。</value></data>
   <data name="DownloadTask_TooltipSingleFormat" xml:space="preserve"><value>{0}（{1}%）</value></data>
   <data name="DownloadTask_TooltipMultipleFormat" xml:space="preserve"><value>{0}（{1} 項 · {2}%）</value></data>
+  <data name="DownloadTask_Exporting" xml:space="preserve"><value>匯出中</value></data>
+  <data name="DownloadTask_ModpackExportTitle" xml:space="preserve"><value>整合包匯出</value></data>
+  <data name="Status_ModpackExportTaskStarted" xml:space="preserve"><value>匯出已加入任務列表。</value></data>
+  <data name="Status_ModpackExportPreparing" xml:space="preserve"><value>正在準備匯出整合包...</value></data>
+  <data name="Status_ModpackExportCollectingFiles" xml:space="preserve"><value>正在整理待匯出檔案...</value></data>
+  <data name="Status_ModpackExportCollectingFilesFormat" xml:space="preserve"><value>正在整理待匯出檔案（{0}）</value></data>
+  <data name="Status_ModpackExportHashingFiles" xml:space="preserve"><value>正在計算檔案雜湊值...</value></data>
+  <data name="Status_ModpackExportHashingFilesFormat" xml:space="preserve"><value>正在計算檔案雜湊值（{0}）</value></data>
+  <data name="Status_ModpackExportResolvingOnlineFiles" xml:space="preserve"><value>正在比對線上資源...</value></data>
+  <data name="Status_ModpackExportResolvingOnlineFilesFormat" xml:space="preserve"><value>正在比對線上資源（{0}）</value></data>
+  <data name="Status_ModpackExportWritingArchive" xml:space="preserve"><value>正在打包整合包檔案...</value></data>
+  <data name="Status_ModpackExportWritingArchiveFormat" xml:space="preserve"><value>正在打包整合包檔案（{0}）</value></data>
+  <data name="Status_ModpackExportFinalizingArchive" xml:space="preserve"><value>正在完成整合包封存...</value></data>
+  <data name="Status_DeleteInstanceBlockedByExport" xml:space="preserve"><value>此實例正在匯出整合包，請等待匯出完成或取消後再刪除。</value></data>
+  <data name="Status_RenameInstanceBlockedByExport" xml:space="preserve"><value>此實例正在匯出整合包，請等待匯出完成或取消後再重新命名。</value></data>
+  <data name="GameSettings_ExportBundleAllLocallyLabel" xml:space="preserve"><value>全部本機打包</value></data>
+  <data name="GameSettings_ExportBundleAllLocallyHint" xml:space="preserve"><value>略過線上平台比對，將所有已選檔案直接打包至整合包中。</value></data>
 </root>

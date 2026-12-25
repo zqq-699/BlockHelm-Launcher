@@ -36,6 +36,7 @@ public sealed partial class GameInstanceService : IGameInstanceService
     private readonly IGameInstanceRepository repository;
     private readonly IGameInstallCoordinator installCoordinator;
     private readonly GameInstanceCreationCoordinator creationCoordinator;
+    private readonly InstanceActivityCoordinator? activityCoordinator;
     private readonly ILogger<GameInstanceService> logger;
     private readonly ConcurrentDictionary<string, string> pendingInstanceMutations = new(StringComparer.OrdinalIgnoreCase);
 
@@ -47,11 +48,13 @@ public sealed partial class GameInstanceService : IGameInstanceService
         IModpackGameInstaller? modpackGameInstaller = null,
         ILogger<GameInstanceService>? logger = null,
         IGameInstallCoordinator? installCoordinator = null,
-        IInstanceInstallTransactionService? installTransactionService = null)
+        IInstanceInstallTransactionService? installTransactionService = null,
+        InstanceActivityCoordinator? activityCoordinator = null)
     {
         this.settingsService = settingsService;
         this.repository = repository;
         this.installCoordinator = installCoordinator ?? new GameInstallCoordinator();
+        this.activityCoordinator = activityCoordinator;
         this.logger = logger ?? NullLogger<GameInstanceService>.Instance;
         var providerMap = providers.ToDictionary(provider => provider.Kind);
         creationCoordinator = new GameInstanceCreationCoordinator(
