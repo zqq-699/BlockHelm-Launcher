@@ -688,7 +688,7 @@
         <Setter Property="Height" Value="22" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Background" Value="{DynamicResource Brush.6E6E6E}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.12FFFFFF}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
@@ -836,27 +836,9 @@
                             </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Opacity" Value="1" />
+                            <Setter Property="Opacity" Value="0.48" />
                             <Setter Property="Cursor" Value="Arrow" />
-                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource Brush.434343}" />
-                            <Setter TargetName="TrackOutline" Property="BorderBrush" Value="{DynamicResource Brush.18FFFFFF}" />
-                            <Setter TargetName="ActiveTrack" Property="Background" Value="{DynamicResource Brush.434343}" />
-                            <Setter TargetName="ActiveTrack" Property="Opacity" Value="0" />
-                            <Setter TargetName="ThumbVisual" Property="Background" Value="{DynamicResource Brush.C8D0D9}" />
-                            <Setter TargetName="Thumb" Property="Opacity" Value="0.62" />
                         </Trigger>
-                        <MultiTrigger>
-                            <MultiTrigger.Conditions>
-                                <Condition Property="IsEnabled" Value="False" />
-                                <Condition Property="IsChecked" Value="True" />
-                            </MultiTrigger.Conditions>
-                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource Brush.434343}" />
-                            <Setter TargetName="TrackOutline" Property="BorderBrush" Value="{DynamicResource Brush.Accent.Border}" />
-                            <Setter TargetName="ActiveTrack" Property="Background" Value="{DynamicResource Brush.Accent.Border}" />
-                            <Setter TargetName="ActiveTrack" Property="Opacity" Value="1" />
-                            <Setter TargetName="ThumbVisual" Property="Background" Value="{DynamicResource Brush.FFFFFF}" />
-                            <Setter TargetName="Thumb" Property="Opacity" Value="0.82" />
-                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
