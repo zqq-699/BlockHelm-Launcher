@@ -30,6 +30,7 @@ internal sealed class ResumableDownloadFileSession : IAsyncDisposable
     private readonly string? managedRoot;
     private readonly bool allowUnverifiedSegmentedDownload;
     private readonly bool useHiddenTemporaryFile;
+    private readonly bool rejectHtmlContent;
     private readonly IDisposable? assetLock;
     private string? sourceCandidateKey;
     private string? strongETag;
@@ -52,6 +53,7 @@ internal sealed class ResumableDownloadFileSession : IAsyncDisposable
         string? managedRoot,
         bool allowUnverifiedSegmentedDownload,
         bool useHiddenTemporaryFile,
+        bool rejectHtmlContent,
         IDisposable? assetLock)
     {
         this.destinationPath = destinationPath;
@@ -62,11 +64,13 @@ internal sealed class ResumableDownloadFileSession : IAsyncDisposable
         this.managedRoot = managedRoot;
         this.allowUnverifiedSegmentedDownload = allowUnverifiedSegmentedDownload;
         this.useHiddenTemporaryFile = useHiddenTemporaryFile;
+        this.rejectHtmlContent = rejectHtmlContent;
         this.assetLock = assetLock;
     }
 
     public bool IsComplete { get; private set; }
     public bool IsResumeRequested { get; private set; }
+    public bool RejectHtmlContent => rejectHtmlContent;
     public static Task<ResumableDownloadFileSession> AcquireAsync(
         string destinationPath,
         string? expectedSha1,
@@ -135,7 +139,7 @@ internal sealed class ResumableDownloadFileSession : IAsyncDisposable
                     return new ResumableDownloadFileSession(
                         normalizedDestination, string.Empty, integrity, options.PersistenceMode,
                         options.OperationContext, managedRoot, options.AllowUnverifiedSegmentedDownload,
-                        options.UseHiddenTemporaryFile, assetLock) { IsComplete = true };
+                        options.UseHiddenTemporaryFile, options.RejectHtmlContent, assetLock) { IsComplete = true };
                 }
             }
 
@@ -152,7 +156,7 @@ internal sealed class ResumableDownloadFileSession : IAsyncDisposable
             return new ResumableDownloadFileSession(
                 normalizedDestination, temporaryPath, integrity, options.PersistenceMode,
                 options.OperationContext, managedRoot, options.AllowUnverifiedSegmentedDownload,
-                options.UseHiddenTemporaryFile, assetLock);
+                options.UseHiddenTemporaryFile, options.RejectHtmlContent, assetLock);
         }
         catch
         {
@@ -411,6 +415,15 @@ internal sealed class ResumableDownloadFileSession : IAsyncDisposable
 
         var candidateKey = CreateSourceCandidateKey(resolution);
         var resumed = IsResumeRequested && response.StatusCode == HttpStatusCode.PartialContent;
+        if (rejectHtmlContent && IsHtmlResponse(response))
+        {
+            DeleteTemporary();
+            throw SafeExceptionLog.Describe(
+                new DownloadContentValidationException("The server returned an HTML document instead of the expected binary file."),
+                "DownloadContentValidationException",
+                ("Reason", "UnexpectedHtmlContent"),
+                ("ContentType", response.Content.Headers.ContentType?.MediaType));
+        }
         if (resumed && !ValidatePartialResponse(response, candidateKey))
         {
             DeleteTemporary();
@@ -437,59 +450,85 @@ internal sealed class ResumableDownloadFileSession : IAsyncDisposable
             if (existingLength > 0)
                 await AppendExistingTemporaryToHashAsync(hashers.Values, cancellationToken).ConfigureAwait(false);
 
-            await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            EnsureManagedDestinationIsSafe();
-            await using var destination = OpenTemporaryFile(resumed, canRead: tail is not null);
-            if (useHiddenTemporaryFile)
-                TryMarkTemporaryHidden(temporaryPath);
-            var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
-            var persisted = existingLength;
-            var verifiedWithTail = false;
-            try
+            var exceededExpectedSize = false;
+            long exceededActualBytes = 0;
+            await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
             {
-                while (true)
+                EnsureManagedDestinationIsSafe();
+                await using var destination = OpenTemporaryFile(resumed, canRead: tail is not null);
+                if (useHiddenTemporaryFile)
+                    TryMarkTemporaryHidden(temporaryPath);
+                var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+                var persisted = existingLength;
+                var verifiedWithTail = false;
+                try
                 {
-                    if (tail?.TakeReadyTail(persisted) is { } suffix)
+                    while (true)
                     {
-                        await using (suffix)
+                        if (tail?.TakeReadyTail(persisted) is { } suffix)
                         {
-                            verifiedWithTail = await TryAppendTailAsync(destination, suffix, persisted, tail.Start,
-                                cancellationToken).ConfigureAwait(false);
+                            await using (suffix)
+                            {
+                                verifiedWithTail = await TryAppendTailAsync(destination, suffix, persisted, tail.Start,
+                                    cancellationToken).ConfigureAwait(false);
+                            }
+                            if (verifiedWithTail)
+                            {
+                                tail.ReportUsed(totalLength!.Value - persisted);
+                                persisted = totalLength!.Value;
+                                reportAttemptProgress?.Invoke(attemptNumber, persisted, totalLength);
+                                break;
+                            }
                         }
-                        if (verifiedWithTail)
+
+                        var readStarted = tail?.Timestamp ?? 0;
+                        var read = await ReadNetworkAsync(source, buffer, cancellationToken).ConfigureAwait(false);
+                        if (read == 0)
+                            break;
+                        if (integrity.ExpectedSize.HasValue && persisted + read > integrity.ExpectedSize.Value)
                         {
-                            tail.ReportUsed(totalLength!.Value - persisted);
-                            persisted = totalLength!.Value;
-                            reportAttemptProgress?.Invoke(attemptNumber, persisted, totalLength);
+                            exceededExpectedSize = true;
+                            exceededActualBytes = persisted + read;
                             break;
                         }
+                        var readDuration = tail?.GetElapsedTime(readStarted) ?? TimeSpan.Zero;
+                        reportTransferredBytes?.Invoke(read);
+                        await WriteLocalAsync(destination, buffer, read, cancellationToken).ConfigureAwait(false);
+                        foreach (var hasher in hashers.Values)
+                            hasher.AppendData(buffer, 0, read);
+                        persisted += read;
+                        reportAttemptProgress?.Invoke(attemptNumber, persisted, integrity.ExpectedSize ?? totalLength);
+                        tail?.Observe(read, readDuration, persisted);
                     }
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(buffer);
+                }
 
-                    var readStarted = tail?.Timestamp ?? 0;
-                    var read = await ReadNetworkAsync(source, buffer, cancellationToken).ConfigureAwait(false);
-                    if (read == 0)
-                        break;
-                    var readDuration = tail?.GetElapsedTime(readStarted) ?? TimeSpan.Zero;
-                    reportTransferredBytes?.Invoke(read);
-                    await WriteLocalAsync(destination, buffer, read, cancellationToken).ConfigureAwait(false);
-                    foreach (var hasher in hashers.Values)
-                        hasher.AppendData(buffer, 0, read);
-                    persisted += read;
-                    reportAttemptProgress?.Invoke(attemptNumber, persisted, integrity.ExpectedSize ?? totalLength);
-                    tail?.Observe(read, readDuration, persisted);
+                if (!exceededExpectedSize)
+                {
+                    await FlushLocalAsync(destination, cancellationToken).ConfigureAwait(false);
+                    ValidateCompletedLength(persisted, totalLength);
+                    if (!verifiedWithTail && integrity.IsVerifiable && !integrity.Verify(hashers))
+                    {
+                        DeleteTemporary();
+                        ResetResumeMetadata();
+                        throw integrity.DescribeFailure(new DownloadHashMismatchException("The downloaded file did not match its expected hash."));
+                    }
                 }
             }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(buffer);
-            }
 
-            await FlushLocalAsync(destination, cancellationToken).ConfigureAwait(false);
-            ValidateCompletedLength(persisted, totalLength);
-            if (!verifiedWithTail && integrity.IsVerifiable && !integrity.Verify(hashers))
+            if (exceededExpectedSize)
             {
                 DeleteTemporary();
-                throw integrity.DescribeFailure(new DownloadHashMismatchException("The downloaded file did not match its expected hash."));
+                ResetResumeMetadata();
+                throw SafeExceptionLog.Describe(
+                    new DownloadContentValidationException("The response body exceeded the expected file size."),
+                    "DownloadContentValidationException",
+                    ("Reason", "ResponseExceededExpectedSize"),
+                    ("ExpectedBytes", integrity.ExpectedSize!.Value),
+                    ("ActualBytes", exceededActualBytes));
             }
         }
         finally
@@ -776,9 +815,29 @@ internal sealed class ResumableDownloadFileSession : IAsyncDisposable
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
     }
-    private static string CreateSourceCandidateKey(ResolvedDownloadRequest resolution) { var uri = new Uri(resolution.ActualUrl, UriKind.Absolute); return $"{resolution.ResolvedSourceKind}:{uri.Host.ToLowerInvariant()}:{uri.AbsolutePath}"; }
+    private void ResetResumeMetadata()
+    {
+        knownTotalLength = null;
+        sourceCandidateKey = null;
+        strongETag = null;
+        lastModified = null;
+        IsResumeRequested = false;
+    }
+
+    private static string CreateSourceCandidateKey(ResolvedDownloadRequest resolution)
+    {
+        var uri = new Uri(resolution.ActualUrl, UriKind.Absolute);
+        return $"{resolution.ResolvedSourceKind}:{uri.Host.ToLowerInvariant()}:{uri.Port}{uri.AbsolutePath}{uri.Query}";
+    }
+
     private static string? GetStrongETag(HttpResponseMessage response) { var tag = response.Headers.ETag?.Tag; return tag is not null && !response.Headers.ETag!.IsWeak ? tag : null; }
     private static string? GetLastModified(HttpResponseMessage response) => response.Content.Headers.LastModified?.ToString("R");
+    internal static bool IsHtmlResponse(HttpResponseMessage response)
+    {
+        var mediaType = response.Content.Headers.ContentType?.MediaType;
+        return string.Equals(mediaType, "text/html", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(mediaType, "application/xhtml+xml", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static Task<int> ReadNetworkAsync(Stream source, byte[] buffer, CancellationToken cancellationToken) =>
         ReadNetworkAsync(source, buffer.AsMemory(0, buffer.Length), cancellationToken);

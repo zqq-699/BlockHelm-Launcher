@@ -53,7 +53,10 @@ public sealed class LauncherUpdateCacheCleaner
 
         try
         {
-            var protectedDirectory = ResolveProtectedDirectory(currentExecutablePath);
+            var (protectedDirectory, skipCleanup) = ResolveProtectedDirectory(currentExecutablePath);
+            if (skipCleanup)
+                return;
+
             foreach (var directory in Directory.EnumerateDirectories(updatesRoot, "*", SearchOption.TopDirectoryOnly))
             {
                 if (protectedDirectory is not null && PathsEqual(directory, protectedDirectory))
@@ -72,6 +75,7 @@ public sealed class LauncherUpdateCacheCleaner
                 or UnauthorizedAccessException
                 or ArgumentException
                 or NotSupportedException
+                or InvalidOperationException
                 or JsonException)
         {
             logger?.LogWarning(exception, "Failed to enumerate launcher update cache for pruning.");
@@ -125,28 +129,33 @@ public sealed class LauncherUpdateCacheCleaner
         }
     }
 
-    private string? ResolveProtectedDirectory(string? currentExecutablePath)
+    private (string? ProtectedDirectory, bool SkipCleanup) ResolveProtectedDirectory(string? currentExecutablePath)
     {
         if (string.IsNullOrWhiteSpace(currentExecutablePath))
-            return null;
+            return (null, false);
 
         try
         {
             var transaction = new LauncherUpdateFileOperations().ReadTransaction(
                 LauncherUpdateTransaction.GetMarkerPath(currentExecutablePath));
             if (transaction is null || !transaction.HasValidDerivedPaths())
-                return null;
-            return ResolveCachedVersionDirectory(transaction.UpdaterPath);
+                return (null, false);
+            return (ResolveCachedVersionDirectory(transaction.UpdaterPath), false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Fail closed when the pending marker cannot be read due to a transient file lock.
+            logger?.LogWarning(exception, "Failed to inspect pending launcher update while pruning cache; skipping pruning.");
+            return (null, true);
         }
         catch (Exception exception) when (
-            exception is IOException
-                or UnauthorizedAccessException
-                or ArgumentException
+            exception is ArgumentException
                 or NotSupportedException
+                or InvalidOperationException
                 or JsonException)
         {
-            logger?.LogWarning(exception, "Failed to inspect pending launcher update while pruning cache.");
-            return null;
+            logger?.LogWarning(exception, "Pending launcher update marker was unreadable while pruning cache.");
+            return (null, false);
         }
     }
 

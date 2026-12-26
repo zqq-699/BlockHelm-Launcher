@@ -41,6 +41,7 @@ public sealed class LauncherSettings
     public int LauncherBackgroundOpacityPercent { get; set; } = LauncherDefaults.DefaultLauncherBackgroundOpacityPercent;
     public bool EnableImageBackgroundControlBlur { get; set; } = LauncherDefaults.DefaultEnableImageBackgroundControlBlur;
     public LauncherUpdateChannel UpdateChannel { get; set; } = LauncherDefaults.DefaultUpdateChannel;
+    public bool AutoUpdateEnabled { get; set; } = LauncherDefaults.DefaultAutoUpdateEnabled;
     public string DataDirectory { get; set; } = string.Empty;
     public string MinecraftDirectory { get; set; } = string.Empty;
     public List<string> MinecraftDirectories { get; set; } = [];

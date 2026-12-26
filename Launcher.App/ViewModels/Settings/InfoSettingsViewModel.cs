@@ -47,8 +47,24 @@ public sealed partial class InfoSettingsViewModel : SettingsSectionViewModelBase
     private LauncherUpdateInfo? availableUpdate;
     private string? updateDialogReleasePageUrl;
     private string? updateDialogDownloadUrl;
+    private CancellationTokenSource? activeUpdateCheckCts;
+    private CancellationTokenSource? activeUpdateWaitCts;
+    private Task? activeBackgroundStageTask;
+    private LauncherUpdateInfo? activeBackgroundStageTarget;
     private bool isUpdateCheckRunning;
+    private int updateCheckGeneration;
     private bool isUpdateDialogPreview;
+#if DEBUG
+    private LauncherUpdateInfo? previewUpdate;
+    private CancellationTokenSource? previewDownloadCts;
+    private Task? previewDownloadTask;
+    private bool isPreviewUpdateStaged;
+    private double previewDownloadProgressPercent;
+#endif
+    private bool userRequestedBackgroundDownload;
+    private bool pendingRestartForUpdate;
+    private bool updateMovedToBackground;
+    private bool updateCanceledFromDialog;
 
     internal InfoSettingsViewModel(
         SettingsPersistenceCoordinator persistence,
@@ -92,7 +108,26 @@ public sealed partial class InfoSettingsViewModel : SettingsSectionViewModelBase
     private SettingsUpdateChannelOption? selectedUpdateChannelOption;
 
     [ObservableProperty]
+    private bool autoUpdateEnabled = LauncherDefaults.DefaultAutoUpdateEnabled;
+
+    [ObservableProperty]
+    private bool isStagedUpdateReady;
+
+    [ObservableProperty]
     private bool isUpdateAvailableDialogOpen;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsUpdateNotesDialogPageVisible))]
+    private bool isUpdateDownloadingDialogPageVisible;
+
+    [ObservableProperty]
+    private double updateDownloadProgressPercent;
+
+    [ObservableProperty]
+    private string updateDownloadProgressText = string.Empty;
+
+    [ObservableProperty]
+    private string updateDownloadingMessage = string.Empty;
 
     [ObservableProperty]
     private string updateDialogVersionText = string.Empty;
@@ -113,9 +148,15 @@ public sealed partial class InfoSettingsViewModel : SettingsSectionViewModelBase
     public void Load(LauncherSettings settings)
     {
         // 这里只读取更新偏好和当前版本，不在设置页加载时自动发起网络请求。
-        LoadState(() => SelectedUpdateChannelOption = UpdateChannelOptions.FirstOrDefault(option =>
-            option.Channel == settings.UpdateChannel) ?? UpdateChannelOptions[0]);
+        LoadState(() =>
+        {
+            SelectedUpdateChannelOption = UpdateChannelOptions.FirstOrDefault(option =>
+                option.Channel == settings.UpdateChannel) ?? UpdateChannelOptions[0];
+            AutoUpdateEnabled = settings.AutoUpdateEnabled;
+        });
     }
+
+    public bool IsUpdateNotesDialogPageVisible => !IsUpdateDownloadingDialogPageVisible;
 
     public string CheckUpdatesButtonText => IsCheckingUpdates
         ? Strings.Status_CheckingUpdates

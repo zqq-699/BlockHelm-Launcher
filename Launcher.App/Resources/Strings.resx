@@ -282,6 +282,9 @@
   <data name="Settings_UpdateChannelLabel" xml:space="preserve"><value>更新通道</value></data>
   <data name="Settings_UpdateChannelReleaseTitle" xml:space="preserve"><value>正式版</value></data>
   <data name="Settings_UpdateChannelBetaTitle" xml:space="preserve"><value>测试版</value></data>
+  <data name="Settings_AutoUpdateLabel" xml:space="preserve"><value>自动更新</value></data>
+  <data name="Settings_StagedUpdateReadyLabel" xml:space="preserve"><value>新版本已就绪</value></data>
+  <data name="Settings_RestartToApplyUpdateButton" xml:space="preserve"><value>立即重启</value></data>
   <data name="Settings_ReferenceProjectsSection" xml:space="preserve"><value>引用的项目</value></data>
   <data name="Settings_GeneralAccountSection" xml:space="preserve"><value>离线玩家</value></data>
   <data name="Settings_OfflineUsernameLabel" xml:space="preserve"><value>默认离线玩家名称</value></data>
@@ -1304,6 +1307,10 @@
   <data name="Dialog_UpdateAvailableVersionFormat" xml:space="preserve"><value>&#x53EF;&#x7528;&#x7248;&#x672C;&#xFF1A;{0}</value></data>
   <data name="Dialog_OpenUpdateChangelogButton" xml:space="preserve"><value>&#x6253;&#x5F00;&#x66F4;&#x65B0;&#x65E5;&#x5FD7;</value></data>
   <data name="Dialog_UpdateButton" xml:space="preserve"><value>&#x66F4;&#x65B0;</value></data>
+  <data name="Dialog_UpdateLaterButton" xml:space="preserve"><value>稍后</value></data>
+  <data name="Dialog_UpdateDownloadingTitle" xml:space="preserve"><value>正在下载更新</value></data>
+  <data name="Dialog_UpdateDownloadingMessageFormat" xml:space="preserve"><value>正在下载 BlockHelm Launcher {0}，下载完成后将自动重启完成更新。</value></data>
+  <data name="Dialog_UpdateBackgroundDownloadButton" xml:space="preserve"><value>后台下载</value></data>
   <data name="Status_CheckingUpdates" xml:space="preserve"><value>&#x6B63;&#x5728;&#x68C0;&#x67E5;&#x66F4;&#x65B0;...</value></data>
   <data name="Status_LauncherAlreadyLatest" xml:space="preserve"><value>&#x5F53;&#x524D;&#x5DF2;&#x662F;&#x6700;&#x65B0;&#x7248;&#x672C;</value></data>
   <data name="Status_CheckUpdatesFailed" xml:space="preserve"><value>&#x68C0;&#x67E5;&#x66F4;&#x65B0;&#x5931;&#x8D25;&#xFF0C;&#x8BF7;&#x7A0D;&#x540E;&#x91CD;&#x8BD5;&#x3002;</value></data>

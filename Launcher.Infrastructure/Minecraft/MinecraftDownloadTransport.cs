@@ -191,7 +191,7 @@ internal sealed class MinecraftDownloadTransport
                     throw InvalidRedirect("The HTTP redirect target was invalid.", exception);
                 }
 
-                if (!IsHttpUri(nextUri) || !visited.Add(nextUri.AbsoluteUri))
+                if (!IsAllowedUri(nextUri) || !visited.Add(nextUri.AbsoluteUri))
                 {
                     response.Dispose();
                     throw InvalidRedirect("The HTTP redirect target was unsupported or formed a loop.");
@@ -296,17 +296,23 @@ internal sealed class MinecraftDownloadTransport
             innerException).WithDetail("Reason", message);
     }
 
-    private static Uri ParseHttpUri(string value)
+    private Uri ParseHttpUri(string value)
     {
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || !IsHttpUri(uri))
-            throw InvalidRedirect("Download URLs must use HTTP or HTTPS.");
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || !IsAllowedUri(uri))
+        {
+            throw InvalidRedirect(retryOptions.RequireHttps
+                ? "Download URLs must use HTTPS."
+                : "Download URLs must use HTTP or HTTPS.");
+        }
         return uri;
     }
 
-    private static bool IsHttpUri(Uri uri) =>
+    private bool IsAllowedUri(Uri uri) =>
         uri.IsAbsoluteUri
-        && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase));
+        && !string.IsNullOrWhiteSpace(uri.Host)
+        && (string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+            || (!retryOptions.RequireHttps
+                && string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)));
 
     private static bool IsRedirect(HttpStatusCode statusCode)
     {

@@ -23,6 +23,7 @@ public enum LauncherUpdateAssetKind
 {
     None,
     WindowsX64Executable,
+    WindowsExecutable,
     OtherExecutable,
     ZipPackage,
     Installer,

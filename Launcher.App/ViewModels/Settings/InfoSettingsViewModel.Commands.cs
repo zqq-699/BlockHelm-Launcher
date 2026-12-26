@@ -126,6 +126,11 @@ public sealed partial class InfoSettingsViewModel
     private void PreviewUpdateDialog()
     {
 #if DEBUG
+        if (IsStartingUpdate)
+            return;
+
+        CancelPreviewDownload();
+        isPreviewUpdateStaged = false;
         var markdown = new StringBuilder()
             .AppendLine("# 1.0.0-preview")
             .AppendLine()
@@ -171,15 +176,181 @@ public sealed partial class InfoSettingsViewModel
     [RelayCommand]
     private void CancelUpdateDialog()
     {
+#if DEBUG
+        if (isUpdateDialogPreview)
+        {
+            var wasDownloading = IsStartingUpdate;
+            if (wasDownloading)
+            {
+                updateCanceledFromDialog = true;
+                IsUpdateAvailableDialogOpen = false;
+                CancelActiveUpdateWait();
+                if (!AutoUpdateEnabled && !isPreviewUpdateStaged)
+                {
+                    CancelPreviewDownload();
+                    RestoreRealStagedReadyState();
+                }
+                return;
+            }
+
+            IsUpdateAvailableDialogOpen = false;
+            if (AutoUpdateEnabled && !isPreviewUpdateStaged)
+            {
+                _ = EnsurePreviewDownloadRunningAsync();
+            }
+            else if (!isPreviewUpdateStaged)
+            {
+                RestoreRealStagedReadyState();
+            }
+            return;
+        }
+#endif
+        if (IsStartingUpdate)
+        {
+            updateCanceledFromDialog = true;
+            IsUpdateAvailableDialogOpen = false;
+            CancelActiveUpdateWait();
+            if (availableUpdate is { CanAutoInstall: true } update && !isUpdateDialogPreview)
+            {
+                if (launcherSelfUpdateService.IsUpdateStaged(update))
+                {
+                    IsStagedUpdateReady = true;
+                }
+                else if (AutoUpdateEnabled || userRequestedBackgroundDownload)
+                {
+                    StartBackgroundStaging(update);
+                }
+                else
+                {
+                    IsStagedUpdateReady = false;
+                    launcherSelfUpdateService.CancelStagedUpdate();
+                }
+            }
+            return;
+        }
+
         IsUpdateAvailableDialogOpen = false;
+    }
+
+    [RelayCommand]
+    private void MoveUpdateDownloadToBackground()
+    {
+        updateMovedToBackground = true;
+        IsUpdateAvailableDialogOpen = false;
+        CancelActiveUpdateWait();
+#if DEBUG
+        if (isUpdateDialogPreview)
+            return;
+#endif
+        userRequestedBackgroundDownload = true;
+        if (availableUpdate is { CanAutoInstall: true } update && !isUpdateDialogPreview)
+            StartBackgroundStaging(update);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRestartToApplyStagedUpdate))]
+    private async Task RestartToApplyStagedUpdateAsync()
+    {
+#if DEBUG
+        if (isPreviewUpdateStaged)
+        {
+            isPreviewUpdateStaged = false;
+            previewUpdate = null;
+            isUpdateDialogPreview = false;
+            IsUpdateAvailableDialogOpen = false;
+            RestoreRealStagedReadyState();
+            ReportVisibleStatus(Strings.Status_LauncherUpdateRestarting);
+            return;
+        }
+#endif
+        if (IsStartingUpdate || availableUpdate is not { CanAutoInstall: true } update)
+            return;
+
+        using var waitCts = new CancellationTokenSource();
+        activeUpdateWaitCts = waitCts;
+        IsStartingUpdate = true;
+        try
+        {
+            if (!await launcherSelfUpdateService.VerifyStagedUpdateAsync(update, waitCts.Token))
+            {
+                if (ReferenceEquals(availableUpdate, update))
+                    IsStagedUpdateReady = false;
+                ReportVisibleStatus(Strings.Status_LauncherUpdateStartFailed);
+                return;
+            }
+
+            if (waitCts.IsCancellationRequested
+                || !ReferenceEquals(availableUpdate, update)
+                || !launcherSelfUpdateService.IsUpdateStaged(update))
+            {
+                return;
+            }
+
+            pendingRestartForUpdate = true;
+            IsUpdateAvailableDialogOpen = false;
+            ReportStatus(Strings.Status_LauncherUpdateRestarting);
+            applicationExitService.RequestGracefulExit();
+        }
+        catch (OperationCanceledException) when (waitCts.IsCancellationRequested)
+        {
+        }
+        catch (Exception)
+        {
+            if (ReferenceEquals(availableUpdate, update))
+                IsStagedUpdateReady = false;
+            ReportVisibleStatus(Strings.Status_LauncherUpdateStartFailed);
+        }
+        finally
+        {
+            if (ReferenceEquals(activeUpdateWaitCts, waitCts))
+                activeUpdateWaitCts = null;
+            IsStartingUpdate = false;
+        }
+    }
+
+    public void CancelPendingRestartForUpdate()
+    {
+        pendingRestartForUpdate = false;
+    }
+
+    public void OnWindowClosingForExit()
+    {
+        if (IsStartingUpdate)
+        {
+            updateCanceledFromDialog = true;
+            CancelActiveUpdateWait();
+        }
+    }
+
+    public bool TryApplyStagedUpdateOnExit()
+    {
+        if (pendingRestartForUpdate)
+        {
+            pendingRestartForUpdate = false;
+            return launcherSelfUpdateService.TryApplyStagedUpdateOnExit(LauncherVersionText, restart: true);
+        }
+
+        if (AutoUpdateEnabled || userRequestedBackgroundDownload)
+            return launcherSelfUpdateService.TryApplyStagedUpdateOnExit(LauncherVersionText, restart: false);
+
+        launcherSelfUpdateService.CancelStagedUpdate();
+        return false;
     }
 
     [RelayCommand(CanExecute = nameof(CanConfirmUpdate))]
     private async Task ConfirmUpdateAsync()
     {
-        // 自更新开始后不再允许重复确认；下载、校验、替换和退出由专用服务负责。
+        // 自更新开始后不再允许重复确认；下载、校验由服务负责，退出重启统一走窗口优雅关闭保护。
         if (IsStartingUpdate)
             return;
+
+#if DEBUG
+        if (isUpdateDialogPreview)
+        {
+            if (previewUpdate is not null)
+                await RunPreviewUpdateConfirmAsync(previewUpdate);
+            return;
+        }
+#endif
 
         if (availableUpdate is null)
         {
@@ -193,28 +364,181 @@ public sealed partial class InfoSettingsViewModel
             return;
         }
 
+        var update = availableUpdate;
+        using var waitCts = new CancellationTokenSource();
+        activeUpdateWaitCts = waitCts;
+        updateMovedToBackground = false;
+        updateCanceledFromDialog = false;
         IsStartingUpdate = true;
+
         ReportStatus(Strings.Status_DownloadingLauncherUpdate);
+        var progress = new Progress<LauncherUpdateDownloadProgress>(value =>
+        {
+            if (!waitCts.IsCancellationRequested && ReferenceEquals(activeUpdateWaitCts, waitCts))
+                ApplyUpdateDownloadProgress(value);
+        });
         try
         {
-            var result = await launcherSelfUpdateService.StartUpdateAsync(availableUpdate);
+            var alreadyStaged = launcherSelfUpdateService.IsUpdateStaged(update)
+                && await launcherSelfUpdateService.VerifyStagedUpdateAsync(update, waitCts.Token);
+            if (waitCts.IsCancellationRequested || updateMovedToBackground || updateCanceledFromDialog)
+                return;
+
+            if (!alreadyStaged)
+            {
+                IsStagedUpdateReady = false;
+                UpdateDownloadingMessage = string.Format(Strings.Dialog_UpdateDownloadingMessageFormat, update.DisplayVersion);
+                UpdateDownloadProgressPercent = 0;
+                UpdateDownloadProgressText = FormatUpdateDownloadProgress(new LauncherUpdateDownloadProgress(0, update.SizeBytes));
+                IsUpdateDownloadingDialogPageVisible = true;
+            }
+
+            var result = await launcherSelfUpdateService.StageUpdateAsync(update, progress, waitCts.Token);
+            if (waitCts.IsCancellationRequested || updateMovedToBackground || updateCanceledFromDialog)
+            {
+                if (result.Succeeded
+                    && ReferenceEquals(availableUpdate, update)
+                    && launcherSelfUpdateService.IsUpdateStaged(update))
+                {
+                    IsStagedUpdateReady = true;
+                }
+                return;
+            }
+
             if (!result.Succeeded)
             {
+                IsUpdateDownloadingDialogPageVisible = false;
                 ReportVisibleStatus(Strings.Status_LauncherUpdateStartFailed);
                 return;
             }
 
+            if (!ReferenceEquals(availableUpdate, update))
+                return;
+
+            if (!launcherSelfUpdateService.IsUpdateStaged(update))
+            {
+                IsUpdateDownloadingDialogPageVisible = false;
+                IsStagedUpdateReady = false;
+                ReportVisibleStatus(Strings.Status_LauncherUpdateStartFailed);
+                return;
+            }
+
+            IsStagedUpdateReady = true;
+            pendingRestartForUpdate = true;
             IsUpdateAvailableDialogOpen = false;
-            ReportVisibleStatus(Strings.Status_LauncherUpdateRestarting);
-            applicationExitService.Shutdown();
+            ReportStatus(Strings.Status_LauncherUpdateRestarting);
+            applicationExitService.RequestGracefulExit();
+        }
+        catch (OperationCanceledException) when (waitCts.IsCancellationRequested)
+        {
+            if (updateMovedToBackground)
+            {
+                logger.LogInformation("Launcher update download moved to background. Version={Version}", update.Version);
+            }
+            else if (updateCanceledFromDialog)
+            {
+                logger.LogInformation("Foreground launcher update confirmation canceled by user. Version={Version}", update.Version);
+            }
         }
         catch (Exception)
         {
+            IsUpdateDownloadingDialogPageVisible = false;
             ReportVisibleStatus(Strings.Status_LauncherUpdateStartFailed);
         }
         finally
         {
+            if (ReferenceEquals(activeUpdateWaitCts, waitCts))
+                activeUpdateWaitCts = null;
             IsStartingUpdate = false;
+        }
+    }
+
+    private void StartBackgroundStaging(LauncherUpdateInfo update)
+    {
+        if (activeBackgroundStageTask is { IsCompleted: false }
+            && activeBackgroundStageTarget is { } target
+            && string.Equals(target.Version, update.Version, StringComparison.Ordinal)
+            && string.Equals(target.Sha256, update.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        activeBackgroundStageTarget = update;
+        activeBackgroundStageTask = StageUpdateInBackgroundAsync(update);
+    }
+
+    private async Task StageUpdateInBackgroundAsync(LauncherUpdateInfo update)
+    {
+        try
+        {
+            var result = await launcherSelfUpdateService.StageUpdateAsync(update);
+            if (result.Succeeded)
+            {
+                logger.LogInformation("Background launcher update staged for exit apply. Version={Version}", update.Version);
+                if (ReferenceEquals(availableUpdate, update)
+                    && launcherSelfUpdateService.IsUpdateStaged(update))
+                {
+                    IsStagedUpdateReady = true;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Background launcher update staging threw an unexpected exception. Version={Version}", update.Version);
+        }
+        finally
+        {
+            if (ReferenceEquals(activeBackgroundStageTarget, update))
+            {
+                activeBackgroundStageTarget = null;
+                activeBackgroundStageTask = null;
+            }
+        }
+    }
+
+    private void ApplyUpdateDownloadProgress(LauncherUpdateDownloadProgress progress)
+    {
+        UpdateDownloadProgressPercent = progress.Percent;
+        UpdateDownloadProgressText = FormatUpdateDownloadProgress(progress);
+    }
+
+    private static string FormatUpdateDownloadProgress(LauncherUpdateDownloadProgress progress)
+    {
+        var percentText = $"{Math.Round(progress.Percent):0}%";
+        if (progress.TotalBytes is > 0)
+        {
+            var downloadedMb = progress.DownloadedBytes / (1024d * 1024d);
+            var totalMb = progress.TotalBytes.Value / (1024d * 1024d);
+            return string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"{percentText} ({downloadedMb:0.0} / {totalMb:0.0} MB)");
+        }
+
+        return percentText;
+    }
+
+    private void CancelActiveUpdateCheck()
+    {
+        try
+        {
+            activeUpdateCheckCts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private void CancelActiveUpdateWait()
+    {
+        try
+        {
+            activeUpdateWaitCts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
         }
     }
 
@@ -225,7 +549,20 @@ public sealed partial class InfoSettingsViewModel
 
     private bool CanConfirmUpdate()
     {
+#if DEBUG
+        return !IsStartingUpdate;
+#else
         return !IsStartingUpdate && !isUpdateDialogPreview;
+#endif
+    }
+
+    private bool CanRestartToApplyStagedUpdate()
+    {
+#if DEBUG
+        if (isPreviewUpdateStaged)
+            return IsStagedUpdateReady && !IsStartingUpdate;
+#endif
+        return IsStagedUpdateReady && !IsStartingUpdate && availableUpdate is { CanAutoInstall: true };
     }
 
     partial void OnIsCheckingUpdatesChanged(bool value)
@@ -238,6 +575,92 @@ public sealed partial class InfoSettingsViewModel
         OnPropertyChanged(nameof(ConfirmUpdateButtonText));
         CheckUpdatesCommand.NotifyCanExecuteChanged();
         ConfirmUpdateCommand.NotifyCanExecuteChanged();
+        RestartToApplyStagedUpdateCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsStagedUpdateReadyChanged(bool value)
+    {
+        RestartToApplyStagedUpdateCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsUpdateAvailableDialogOpenChanged(bool value)
+    {
+        if (!value)
+        {
+            if (IsStartingUpdate && !updateMovedToBackground && !updateCanceledFromDialog && !pendingRestartForUpdate)
+            {
+#if DEBUG
+                if (isUpdateDialogPreview)
+                {
+                    if (!isPreviewUpdateStaged)
+                    {
+                        updateCanceledFromDialog = true;
+                        CancelActiveUpdateWait();
+                        if (!AutoUpdateEnabled)
+                        {
+                            CancelPreviewDownload();
+                            RestoreRealStagedReadyState();
+                        }
+                    }
+                    return;
+                }
+#endif
+                updateCanceledFromDialog = true;
+                CancelActiveUpdateWait();
+                if (availableUpdate is { CanAutoInstall: true } update && !isUpdateDialogPreview)
+                {
+                    if (launcherSelfUpdateService.IsUpdateStaged(update))
+                    {
+                        IsStagedUpdateReady = true;
+                    }
+                    else if (AutoUpdateEnabled || userRequestedBackgroundDownload)
+                    {
+                        StartBackgroundStaging(update);
+                    }
+                    else
+                    {
+                        IsStagedUpdateReady = false;
+                        launcherSelfUpdateService.CancelStagedUpdate();
+                    }
+                }
+            }
+        }
+    }
+
+    partial void OnAutoUpdateEnabledChanged(bool value)
+    {
+        Persist(settings => settings.AutoUpdateEnabled = value);
+        if (!CanPersist)
+            return;
+
+        if (value)
+        {
+            if (availableUpdate is { CanAutoInstall: true } update
+                && !isUpdateDialogPreview
+                && !launcherSelfUpdateService.IsUpdateStaged(update))
+            {
+                StartBackgroundStaging(update);
+            }
+        }
+        else
+        {
+            var hasReadyStagedUpdate = IsStagedUpdateReady
+                || (availableUpdate is { CanAutoInstall: true } update && launcherSelfUpdateService.IsUpdateStaged(update));
+#if DEBUG
+            if (!isPreviewUpdateStaged && !IsStartingUpdate)
+            {
+                CancelPreviewDownload();
+                if (isUpdateDialogPreview)
+                    RestoreRealStagedReadyState();
+            }
+            hasReadyStagedUpdate |= isPreviewUpdateStaged;
+#endif
+            if (!IsStartingUpdate && !userRequestedBackgroundDownload && !hasReadyStagedUpdate)
+            {
+                IsStagedUpdateReady = false;
+                launcherSelfUpdateService.CancelStagedUpdate();
+            }
+        }
     }
 
     partial void OnSelectedUpdateChannelOptionChanged(
@@ -251,5 +674,141 @@ public sealed partial class InfoSettingsViewModel
         }
 
         Persist(settings => settings.UpdateChannel = newValue.Channel);
+        if (CanPersist)
+        {
+            updateCheckGeneration++;
+            CancelActiveUpdateCheck();
+            CancelActiveUpdateWait();
+            userRequestedBackgroundDownload = false;
+            pendingRestartForUpdate = false;
+            IsUpdateDownloadingDialogPageVisible = false;
+            IsUpdateAvailableDialogOpen = false;
+#if DEBUG
+            CancelPreviewDownload();
+            isPreviewUpdateStaged = false;
+            previewUpdate = null;
+            isUpdateDialogPreview = false;
+#endif
+            IsStagedUpdateReady = false;
+            availableUpdate = null;
+            launcherSelfUpdateService.CancelStagedUpdate();
+        }
     }
+
+#if DEBUG
+    private async Task RunPreviewUpdateConfirmAsync(LauncherUpdateInfo update)
+    {
+        if (isPreviewUpdateStaged)
+        {
+            IsUpdateAvailableDialogOpen = false;
+            ReportVisibleStatus(Strings.Status_LauncherUpdateRestarting);
+            return;
+        }
+
+        using var waitCts = new CancellationTokenSource();
+        activeUpdateWaitCts = waitCts;
+        updateMovedToBackground = false;
+        updateCanceledFromDialog = false;
+        IsStartingUpdate = true;
+        UpdateDownloadingMessage = string.Format(Strings.Dialog_UpdateDownloadingMessageFormat, update.DisplayVersion);
+        ApplyUpdateDownloadProgress(new LauncherUpdateDownloadProgress(
+            (long)(20L * 1024 * 1024 * (previewDownloadProgressPercent / 100d)),
+            20L * 1024 * 1024));
+        IsUpdateDownloadingDialogPageVisible = true;
+        ReportStatus(Strings.Status_DownloadingLauncherUpdate);
+
+        try
+        {
+            var downloadTask = EnsurePreviewDownloadRunningAsync();
+            await downloadTask.WaitAsync(waitCts.Token);
+            if (isPreviewUpdateStaged
+                && !waitCts.IsCancellationRequested
+                && !updateMovedToBackground
+                && !updateCanceledFromDialog)
+            {
+                isPreviewUpdateStaged = false;
+                IsUpdateAvailableDialogOpen = false;
+                RestoreRealStagedReadyState();
+                ReportVisibleStatus(Strings.Status_LauncherUpdateRestarting);
+            }
+        }
+        catch (OperationCanceledException) when (waitCts.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (ReferenceEquals(activeUpdateWaitCts, waitCts))
+                activeUpdateWaitCts = null;
+            IsStartingUpdate = false;
+        }
+    }
+
+    private Task EnsurePreviewDownloadRunningAsync()
+    {
+        if (isPreviewUpdateStaged)
+            return Task.CompletedTask;
+        if (previewDownloadTask is { IsCompleted: false })
+            return previewDownloadTask;
+
+        CancelPreviewDownload();
+        var cts = new CancellationTokenSource();
+        previewDownloadCts = cts;
+        previewDownloadProgressPercent = 0;
+        previewDownloadTask = SimulatePreviewDownloadAsync(cts);
+        return previewDownloadTask;
+    }
+
+    private async Task SimulatePreviewDownloadAsync(CancellationTokenSource cts)
+    {
+        const long previewTotalBytes = 20L * 1024 * 1024;
+        const int steps = 40;
+        try
+        {
+            for (var step = 1; step <= steps; step++)
+            {
+                await Task.Delay(120, cts.Token);
+                var downloaded = previewTotalBytes * step / steps;
+                var progress = new LauncherUpdateDownloadProgress(downloaded, previewTotalBytes);
+                previewDownloadProgressPercent = progress.Percent;
+                if (isUpdateDialogPreview)
+                    ApplyUpdateDownloadProgress(progress);
+            }
+
+            isPreviewUpdateStaged = true;
+            IsStagedUpdateReady = true;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            if (ReferenceEquals(previewDownloadCts, cts))
+            {
+                previewDownloadCts = null;
+                previewDownloadTask = null;
+            }
+            cts.Dispose();
+        }
+    }
+
+    private void RestoreRealStagedReadyState()
+    {
+        isUpdateDialogPreview = false;
+        previewUpdate = null;
+        IsStagedUpdateReady = availableUpdate is { CanAutoInstall: true } update
+            && launcherSelfUpdateService.IsUpdateStaged(update);
+    }
+
+    private void CancelPreviewDownload()
+    {
+        previewDownloadProgressPercent = 0;
+        try
+        {
+            previewDownloadCts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+#endif
 }

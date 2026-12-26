@@ -1,8 +1,8 @@
 # BlockHelm Launcher Remote Update Manifests
 
-This directory stores release notes and the update manifest template for
+This directory stores release notes and update manifest templates for
 BlockHelm Launcher releases. The default branch does not store live
-`latest.json` manifests.
+`latest.v2.json` or `latest.json` manifests.
 
 The `update` directory is not used as the launcher's local runtime configuration.
 
@@ -10,13 +10,15 @@ The `update` directory is not used as the launcher's local runtime configuration
 
 - `release/notes/`: stable release notes.
 - `beta/notes/`: beta release notes.
-- `latest.template.json`: manifest schema/template used by release workflows.
+- `latest.v2.template.json`: v2 manifest schema/template used by release and beta workflows.
+- `latest.template.json`: legacy v1 manifest template retained for the final bridge release (`PUBLISH_LEGACY_V1_MANIFEST=true` in `release.yml`) so `<= 0.11.2` clients can upgrade onto a v2-capable build before `update/release/latest.json` is frozen.
 
 Live channel manifests are written by the release workflows to the
 `update-manifests` branch in both GitHub and Gitee:
 
-- `update/release/latest.json`: stable release channel for normal users.
-- `update/beta/latest.json`: beta channel for test builds and early validation.
+- `update/release/latest.v2.json`: stable release channel manifest (`schemaVersion: 2`).
+- `update/beta/latest.v2.json`: beta channel manifest (`schemaVersion: 2`).
+- `update/release/latest.json`: legacy v1 stable manifest frozen after the bridge release; beta does not publish a v1 manifest.
 
 Update manifests are not signed. The workflows publish the exact same manifest
 bytes to both providers and remove legacy `latest.json.sig` files from the
@@ -53,48 +55,71 @@ loaded, and tables are not enabled. Keep each notes file within 65536
 characters. The release and beta workflows run
 `scripts/validate-release-notes.ps1` before publishing.
 
-The manifest continues to carry the original Markdown in the `releaseNotes`
-string so older launchers remain compatible. Newer launchers render the
-Markdown directly in the update dialog. Historical flat release notes remain
-supported.
+The manifest carries the original Markdown in the `releaseNotes` string and
+renders it directly in the update dialog.
 
 The release workflows parse `versionName` from the Git tag and verify
 `InformationalVersion`, `LauncherBuildChannel`, and `LauncherVersionCode` from
-`Launcher.App/Launcher.App.csproj`. The workflows do not use live `latest.json`
-manifests to decide the version being published.
+`Launcher.App/Launcher.App.csproj`. The workflows do not use live manifests to
+decide the version being published.
+
+## Manifest v2 Schema
 
 After GitHub and Gitee Releases are created successfully, the workflow writes the
-final remote manifest to `update/{channel}/latest.json` on the
+final remote manifest to `update/{channel}/latest.v2.json` on the
 `update-manifests` branch in GitHub and Gitee:
 
+- `schemaVersion`: `2`.
+- `appId`: `"BlockHelm-Launcher"`.
+- `channel`: `"release"` or `"beta"`.
 - `versionName`: user-facing version, for example `1.2.3`.
 - `versionCode`: numeric version used for comparisons, for example `1020399`.
 - `publishedAt`: publish time in ISO 8601 format.
-- `mandatory`: whether this update is mandatory.
-- `minSupportedVersionCode`: local versions below this value must update.
+- `mandatory`: whether this update is marked mandatory.
+- `minSupportedVersionCode`: local versions below this value are marked mandatory.
+- `releasePageUrl`: optional HTTPS release page URL (falls back to GitHub Releases if omitted or invalid).
 - `releaseNotes`: Markdown copied from the matching notes file.
-- `assets`: Windows x64 single-file `exe` package metadata.
-- `fileName`: published executable file name.
-- `size`: executable size in bytes.
-- `sha256`: SHA-256 checksum used for download integrity verification.
-- `urls`: Gitee and GitHub download mirrors, tried from lower `priority` to higher `priority`.
+- `assets`: list of one or more build artifacts, matched dynamically by the client's `(platform, arch, deployment, packageType)`:
+  - `platform`: target OS, for example `"windows"`.
+  - `arch`: target CPU architecture, for example `"x64"` or `"arm64"`.
+  - `deployment`: `"framework-dependent"` or `"self-contained"`.
+  - `packageType`: package format, for example `"exe"`.
+  - `fileName`: published executable file name.
+  - `size`: executable size in bytes.
+  - `sha256`: SHA-256 checksum used for download integrity verification.
+  - `urls`: one or more HTTPS download mirrors, tried from lower `priority` to higher `priority`.
 
-Final manifests contain only `gitee` and `github` download URLs. Gitee is the
-first update manifest source and the first download mirror; GitHub is the
-fallback. The client validates each manifest independently and stops at the
-first structurally valid source; any network or validation failure falls
-through to the next source. Initial update URLs must use the configured official
-GitHub or Gitee HTTPS hosts; redirects may use any HTTPS host, remain limited to
-five hops, and can never downgrade to HTTP. Executable downloads must match the
-manifest's exact byte size and SHA-256 hash before installation.
+## Client Validation and Security Model
+
+- Gitee is the first default update manifest source and GitHub is the fallback.
+  The client validates each manifest independently and stops at the first
+  structurally valid source; any network or validation failure falls through to
+  the next source.
+- Unknown JSON fields and assets that do not match the client's current
+  `(platform, arch, deployment, packageType)` are ignored. If a valid manifest
+  contains a newer version without a matching asset for the current environment,
+  the client treats it as no available update and logs the skip.
+- If a matching executable asset has invalid integrity metadata (`size`,
+  `sha256`, `fileName`) or zero valid HTTPS download URLs, that manifest source
+  fails validation and falls through to the next source.
+- Download URLs are not restricted to a fixed host allowlist: any valid HTTPS
+  mirror may be configured in `assets[].urls`. Individual malformed or non-HTTPS
+  URL entries are skipped without rejecting the whole manifest as long as at
+  least one valid HTTPS URL remains.
+- Initial and redirected requests must use HTTPS (never downgrading to HTTP) and
+  remain limited to 10 hops. Executable downloads reuse the adaptive segmented
+  download transport (multi-threaded range downloads when supported by the
+  mirror, seamless single-stream fallback otherwise), automatically fall back
+  to the next mirror on any per-source failure (including HTTP 200 HTML login
+  pages or checksum mismatches), and must match the manifest's exact byte size
+  and SHA-256 hash before installation.
 
 Because the manifest is unsigned, its size and SHA-256 values protect against
 corrupt or mismatched executable downloads but do not provide an independent
-authenticity guarantee if a manifest publishing account or approved host is
-compromised.
+authenticity guarantee if a manifest publishing account is compromised.
 
 The Gitee repository is not a source-code mirror; its `update-manifests` branch
-only stores `update/release/latest.json`, `update/beta/latest.json`, lightweight
-tags, and Release attachments. Both providers receive the same local manifest;
-the workflow reads each copy back with cache-busting URLs and fails unless both
-copies are byte-identical.
+only stores `update/release/latest.v2.json`, `update/beta/latest.v2.json`, the
+legacy `update/release/latest.json`, lightweight tags, and Release attachments.
+Both providers receive the same local manifest bytes; the workflow reads each
+copy back with cache-busting URLs and fails unless both copies are byte-identical.

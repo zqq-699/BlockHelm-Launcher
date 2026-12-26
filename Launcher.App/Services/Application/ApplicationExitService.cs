@@ -19,10 +19,27 @@
 
 namespace Launcher.App.Services;
 
-public sealed class ApplicationExitService : IApplicationExitService
+public sealed class ApplicationExitService(IWindowService? windowService = null) : IApplicationExitService
 {
     public void Shutdown()
     {
         System.Windows.Application.Current?.Shutdown();
+    }
+
+    public void RequestGracefulExit()
+    {
+        if (System.Windows.Application.Current?.MainWindow is { } mainWindow)
+        {
+            mainWindow.Close();
+            return;
+        }
+
+        if (windowService is not null)
+        {
+            windowService.Close();
+            return;
+        }
+
+        Shutdown();
     }
 }

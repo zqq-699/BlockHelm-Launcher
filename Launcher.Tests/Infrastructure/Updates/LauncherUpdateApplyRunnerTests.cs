@@ -124,6 +124,168 @@ public sealed class LauncherUpdateApplyRunnerTests : IDisposable
         Assert.True(File.Exists(transaction.MarkerPath));
     }
 
+    [Fact]
+    public void TransactionPhaseEnumNumericValuesRemainBackwardCompatible()
+    {
+        Assert.Equal(0, (int)LauncherUpdateTransactionPhase.Prepared);
+        Assert.Equal(1, (int)LauncherUpdateTransactionPhase.Committed);
+        Assert.Equal(2, (int)LauncherUpdateTransactionPhase.Confirmed);
+    }
+
+    [Fact]
+    public void RunWithRestartConfirmsStartupAndCleansTransaction()
+    {
+        var context = CreateContext();
+        context.Processes.OnStart = startInfo =>
+        {
+            var confirmed = LauncherUpdateStartupCoordinator.TryConfirmStartup(
+                startInfo.ArgumentList.ToArray(),
+                context.Options.TargetPath,
+                context.Files,
+                out var updaterPath);
+            Assert.True(confirmed);
+            Assert.Equal(context.Options.SourcePath, updaterPath);
+        };
+
+        var exitCode = context.Runner.Run(context.Options with { Restart = true });
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal("new", File.ReadAllText(context.Options.TargetPath));
+        Assert.False(File.Exists(LauncherUpdateTransaction.GetBackupPath(context.Options.TargetPath)));
+        Assert.False(File.Exists(LauncherUpdateTransaction.GetMarkerPath(context.Options.TargetPath)));
+        var restart = Assert.Single(context.Processes.StartedProcesses);
+        Assert.Contains(LauncherUpdateStartupCoordinator.ConfirmationArgument, restart.ArgumentList);
+    }
+
+    [Theory]
+    [InlineData(UpdateProcessFault.ExitsBeforeConfirmation)]
+    [InlineData(UpdateProcessFault.ConfirmationTimeout)]
+    public void RunWithRestartRollsBackToPreviousVersionWhenUpdatedLauncherFailsToConfirm(UpdateProcessFault fault)
+    {
+        var context = CreateContext(processFault: fault);
+
+        var exitCode = context.Runner.Run(context.Options with { Restart = true });
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal("old", File.ReadAllText(context.Options.TargetPath));
+        Assert.False(File.Exists(LauncherUpdateTransaction.GetBackupPath(context.Options.TargetPath)));
+        Assert.False(File.Exists(LauncherUpdateTransaction.GetMarkerPath(context.Options.TargetPath)));
+        Assert.Equal(2, context.Processes.StartedProcesses.Count);
+        if (fault == UpdateProcessFault.ConfirmationTimeout)
+            Assert.True(context.Processes.FirstProcess?.WasKilled);
+    }
+
+    [Fact]
+    public void StartupCoordinatorSafelyClearsInvalidOrMovedOrMissingUpdaterMarkersWithoutThrowing()
+    {
+        var context = CreateContext();
+        var markerPath = LauncherUpdateTransaction.GetMarkerPath(context.Options.TargetPath);
+
+        // 1. Corrupted JSON marker
+        File.WriteAllText(markerPath, "{corrupt json");
+        Assert.False(LauncherUpdateStartupCoordinator.TryStartPendingRecovery(
+            [], context.Options.TargetPath, Environment.ProcessId, context.Files, _ => true));
+        Assert.False(File.Exists(markerPath));
+
+        // 2. Moved portable directory (TargetPath mismatch)
+        var movedTarget = Path.Combine(tempRoot, "moved", "BlockHelm-Launcher.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(movedTarget)!);
+        File.WriteAllText(movedTarget, "new");
+        var staleTransaction = LauncherUpdateTransaction.Create(context.Options) with
+        {
+            Phase = LauncherUpdateTransactionPhase.Committed
+        };
+        var movedMarker = LauncherUpdateTransaction.GetMarkerPath(movedTarget);
+        File.WriteAllText(movedMarker, System.Text.Json.JsonSerializer.Serialize(staleTransaction, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+        Assert.False(LauncherUpdateStartupCoordinator.TryStartPendingRecovery(
+            [], movedTarget, Environment.ProcessId, context.Files, _ => true));
+        Assert.False(File.Exists(movedMarker));
+
+        // 3. Missing cached updater executable
+        var transaction = LauncherUpdateTransaction.Create(context.Options) with
+        {
+            Phase = LauncherUpdateTransactionPhase.Committed
+        };
+        context.Files.CopyCandidateAndFlush(context.Options.SourcePath, transaction.CandidatePath);
+        context.Files.Replace(transaction.CandidatePath, transaction.TargetPath, transaction.BackupPath);
+        context.Files.WriteTransaction(transaction);
+        File.Delete(context.Options.SourcePath);
+
+        Assert.False(LauncherUpdateStartupCoordinator.TryStartPendingRecovery(
+            [], context.Options.TargetPath, Environment.ProcessId, context.Files, _ => true));
+        Assert.False(File.Exists(transaction.MarkerPath));
+    }
+
+    [Fact]
+    public void StartupCoordinatorDoesNotOverwriteManuallyReplacedLauncherExecutable()
+    {
+        var context = CreateContext();
+        var expectedNewHash = Convert.ToHexString(context.Files.ComputeSha256(context.Options.SourcePath)).ToLowerInvariant();
+        var transaction = LauncherUpdateTransaction.Create(context.Options) with
+        {
+            Phase = LauncherUpdateTransactionPhase.Committed,
+            ExpectedTargetSha256 = expectedNewHash
+        };
+        context.Files.CopyCandidateAndFlush(context.Options.SourcePath, transaction.CandidatePath);
+        context.Files.Replace(transaction.CandidatePath, transaction.TargetPath, transaction.BackupPath);
+        context.Files.WriteTransaction(transaction);
+
+        // User manually drops a newer build over TargetPath.
+        File.WriteAllText(context.Options.TargetPath, "manual-hotfix-build");
+
+        var recoveryStarted = LauncherUpdateStartupCoordinator.TryStartPendingRecovery(
+            [], context.Options.TargetPath, Environment.ProcessId, context.Files, _ => true);
+
+        Assert.False(recoveryStarted);
+        Assert.Equal("manual-hotfix-build", File.ReadAllText(context.Options.TargetPath));
+        Assert.False(File.Exists(transaction.MarkerPath));
+        Assert.False(File.Exists(transaction.BackupPath));
+    }
+
+    [Fact]
+    public void StartupCoordinatorSkipsRecoveryWhileUpdaterApplyIsActive()
+    {
+        var context = CreateContext();
+        var transaction = LauncherUpdateTransaction.Create(context.Options) with
+        {
+            Phase = LauncherUpdateTransactionPhase.Committed
+        };
+        context.Files.CopyCandidateAndFlush(context.Options.SourcePath, transaction.CandidatePath);
+        context.Files.Replace(transaction.CandidatePath, transaction.TargetPath, transaction.BackupPath);
+        context.Files.WriteTransaction(transaction);
+
+        using var applyActive = LauncherUpdateTransactionLock.TryAcquireApplyActive(context.Options.TargetPath, TimeSpan.FromSeconds(5));
+        Assert.NotNull(applyActive);
+
+        var startedCount = 0;
+        var recoveryStarted = LauncherUpdateStartupCoordinator.TryStartPendingRecovery(
+            [], context.Options.TargetPath, Environment.ProcessId, context.Files, _ => { startedCount++; return true; });
+
+        Assert.False(recoveryStarted);
+        Assert.Equal(0, startedCount);
+        Assert.True(File.Exists(transaction.MarkerPath));
+        Assert.True(File.Exists(transaction.BackupPath));
+    }
+
+    [Fact]
+    public void WaitForConfirmationToleratesTransientReadIoExceptionWithoutRollingBack()
+    {
+        var context = CreateContext(UpdateFileFault.TransientConfirmationRead);
+        context.Processes.OnStart = startInfo =>
+        {
+            Assert.True(LauncherUpdateStartupCoordinator.TryConfirmStartup(
+                startInfo.ArgumentList.ToArray(),
+                context.Options.TargetPath,
+                context.Files));
+        };
+
+        var exitCode = context.Runner.Run(context.Options with { Restart = true });
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal("new", File.ReadAllText(context.Options.TargetPath));
+        Assert.Single(context.Processes.StartedProcesses);
+    }
+
     private TestContext CreateContext(
         UpdateFileFault fileFault = UpdateFileFault.None,
         UpdateProcessFault processFault = UpdateProcessFault.None)
@@ -170,7 +332,8 @@ public sealed class LauncherUpdateApplyRunnerTests : IDisposable
         HashMismatch,
         CommitReplace,
         RollbackReplace,
-        ConfirmationWrite
+        ConfirmationWrite,
+        TransientConfirmationRead
     }
 
     public enum UpdateProcessFault
@@ -184,6 +347,7 @@ public sealed class LauncherUpdateApplyRunnerTests : IDisposable
     private sealed class FaultInjectingFileOperations(UpdateFileFault fault) : ILauncherUpdateFileOperations
     {
         private readonly LauncherUpdateFileOperations inner = new();
+        private int confirmationReadFailures;
 
         public bool Exists(string path) => inner.Exists(path);
 
@@ -220,7 +384,17 @@ public sealed class LauncherUpdateApplyRunnerTests : IDisposable
 
         public LauncherUpdateTransaction? ReadTransaction(string markerPath) => inner.ReadTransaction(markerPath);
 
-        public string ReadAllText(string path) => inner.ReadAllText(path);
+        public string ReadAllText(string path)
+        {
+            if (fault == UpdateFileFault.TransientConfirmationRead
+                && path.EndsWith(".confirmed", StringComparison.Ordinal)
+                && Interlocked.Increment(ref confirmationReadFailures) == 1)
+            {
+                throw new IOException("Simulated transient sharing violation.");
+            }
+
+            return inner.ReadAllText(path);
+        }
 
         public void WriteAllTextAndFlush(string path, string content)
         {

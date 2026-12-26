@@ -42,4 +42,5 @@ public static class LauncherDefaults
     public const DownloadSourcePreference DefaultDownloadSourcePreference = DownloadSourcePreference.Auto;
     public const int DefaultMemoryMb = 4096;
     public const LauncherUpdateChannel DefaultUpdateChannel = LauncherUpdateChannel.Release;
+    public const bool DefaultAutoUpdateEnabled = true;
 }

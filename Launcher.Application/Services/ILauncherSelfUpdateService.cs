@@ -19,9 +19,34 @@
 
 namespace Launcher.Application.Services;
 
+public sealed record LauncherUpdateDownloadProgress(
+    long DownloadedBytes,
+    long? TotalBytes)
+{
+    public double Percent => TotalBytes is > 0
+        ? Math.Clamp(DownloadedBytes * 100d / TotalBytes.Value, 0d, 100d)
+        : 0d;
+}
+
 public interface ILauncherSelfUpdateService
 {
-    Task<LauncherSelfUpdateStartResult> StartUpdateAsync(
+    bool IsUpdateStaged(LauncherUpdateInfo update);
+
+    Task<bool> VerifyStagedUpdateAsync(
         LauncherUpdateInfo update,
         CancellationToken cancellationToken = default);
+
+    Task<LauncherSelfUpdateStartResult> StageUpdateAsync(
+        LauncherUpdateInfo update,
+        IProgress<LauncherUpdateDownloadProgress>? progress = null,
+        CancellationToken cancellationToken = default);
+
+    Task<LauncherSelfUpdateStartResult> StartUpdateAsync(
+        LauncherUpdateInfo update,
+        IProgress<LauncherUpdateDownloadProgress>? progress = null,
+        CancellationToken cancellationToken = default);
+
+    void CancelStagedUpdate();
+
+    bool TryApplyStagedUpdateOnExit(string currentVersion, bool restart = false);
 }

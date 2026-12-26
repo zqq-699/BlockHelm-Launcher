@@ -22,7 +22,7 @@ internal enum OfficialUpdateUriKind
 
 internal static class OfficialUpdateHttp
 {
-    private const int MaxRedirects = 5;
+    private const int MaxRedirects = 10;
 
     public static HttpClient CreateClient(TimeSpan timeout) =>
         NetworkHttpClientFactory.CreateApiClient(timeout, allowAutoRedirect: false);
@@ -43,8 +43,9 @@ internal static class OfficialUpdateHttp
             logger?.LogInformation("Official update HTTP request started. Endpoint={Endpoint} Host={Host} RedirectCount={RedirectCount}", kind, currentUri.Host, redirectCount);
             try
             {
+                using var request = new HttpRequestMessage(HttpMethod.Get, currentUri);
                 response = await client.SendAsync(
-                        new HttpRequestMessage(HttpMethod.Get, currentUri),
+                        request,
                         HttpCompletionOption.ResponseHeadersRead,
                         cancellationToken)
                     .ConfigureAwait(false);
@@ -60,7 +61,15 @@ internal static class OfficialUpdateHttp
 
             logger?.LogInformation("Official update HTTP response. Endpoint={Endpoint} Host={Host} StatusCode={StatusCode} ContentLength={ContentLength} DurationMs={DurationMs}", kind, currentUri.Host, (int)response.StatusCode, response.Content.Headers.ContentLength, stopwatch.ElapsedMilliseconds);
             var finalUri = response.RequestMessage?.RequestUri ?? currentUri;
-            ValidateRedirectUri(finalUri);
+            try
+            {
+                ValidateRedirectUri(finalUri);
+            }
+            catch
+            {
+                response.Dispose();
+                throw;
+            }
             if (!IsRedirect(response.StatusCode))
             {
                 if (!response.IsSuccessStatusCode)
@@ -82,7 +91,17 @@ internal static class OfficialUpdateHttp
             response.Dispose();
             if (location is null)
                 throw SafeExceptionLog.Describe(new UpdateSecurityException("The update source returned a redirect without a location."), "ComponentValidation", ("Reason", "The update source returned a redirect without a location."));
-            currentUri = location.IsAbsoluteUri ? location : new Uri(finalUri, location);
+            try
+            {
+                currentUri = location.IsAbsoluteUri ? location : new Uri(finalUri, location);
+            }
+            catch (UriFormatException exception)
+            {
+                throw SafeExceptionLog.Describe(
+                    new UpdateSecurityException("The update source returned a malformed redirect location.", exception),
+                    "ComponentValidation",
+                    ("Reason", "The update source returned a malformed redirect location."));
+            }
             ValidateRedirectUri(currentUri);
         }
     }
@@ -110,25 +129,23 @@ internal static class OfficialUpdateHttp
 
     public static void ValidateInitialUri(Uri uri, OfficialUpdateUriKind kind)
     {
+        _ = kind;
         ValidateHttps(uri);
-        var valid = kind switch
-        {
-            OfficialUpdateUriKind.Manifest => uri.Host.Equals("gitee.com", StringComparison.OrdinalIgnoreCase)
-                || uri.Host.Equals("raw.githubusercontent.com", StringComparison.OrdinalIgnoreCase),
-            OfficialUpdateUriKind.Executable => uri.Host.Equals("gitee.com", StringComparison.OrdinalIgnoreCase)
-                || uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase),
-            _ => false
-        };
-        if (!valid)
-            throw SafeExceptionLog.Describe(new UpdateSecurityException("The update URL is not an approved official source."), "ComponentValidation", ("Reason", "The update URL is not an approved official source."));
     }
 
     private static void ValidateRedirectUri(Uri uri) => ValidateHttps(uri);
 
     private static void ValidateHttps(Uri uri)
     {
-        if (!uri.IsAbsoluteUri || !uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-            throw SafeExceptionLog.Describe(new UpdateSecurityException("Only HTTPS update URLs are allowed."), "ComponentValidation", ("Reason", "Only HTTPS update URLs are allowed."));
+        if (!uri.IsAbsoluteUri
+            || !uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(uri.Host))
+        {
+            throw SafeExceptionLog.Describe(
+                new UpdateSecurityException("Only HTTPS update URLs are allowed."),
+                "ComponentValidation",
+                ("Reason", "Only HTTPS update URLs are allowed."));
+        }
     }
 
     private static bool IsRedirect(HttpStatusCode statusCode) => statusCode is

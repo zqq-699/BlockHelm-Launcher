@@ -85,7 +85,8 @@ internal static class MinecraftPathGuard
         {
             try
             {
-                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                var attributes = File.GetAttributes(path);
+                if ((attributes & FileAttributes.ReparsePoint) != 0 && IsLinkReparsePoint(path, attributes))
                     throw new InvalidDataException($"{description} contains a reparse point: {path}");
             }
             catch (FileNotFoundException)
@@ -95,6 +96,16 @@ internal static class MinecraftPathGuard
             {
             }
         }
+    }
+
+    private static bool IsLinkReparsePoint(string path, FileAttributes attributes)
+    {
+        // Only reject actual filesystem links (symlinks / junctions), allowing Windows cloud-sync placeholder
+        // reparse points (e.g. OneDrive Known Folder Move on Desktop/Documents).
+        FileSystemInfo info = (attributes & FileAttributes.Directory) != 0
+            ? new DirectoryInfo(path)
+            : new FileInfo(path);
+        return !string.IsNullOrEmpty(info.LinkTarget);
     }
 
     private static string Normalize(string path)

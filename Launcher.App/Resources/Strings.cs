@@ -350,6 +350,9 @@ public static class Strings
     public static string Settings_UpdateChannelLabel => Get(nameof(Settings_UpdateChannelLabel));
     public static string Settings_UpdateChannelReleaseTitle => Get(nameof(Settings_UpdateChannelReleaseTitle));
     public static string Settings_UpdateChannelBetaTitle => Get(nameof(Settings_UpdateChannelBetaTitle));
+    public static string Settings_AutoUpdateLabel => Get(nameof(Settings_AutoUpdateLabel));
+    public static string Settings_StagedUpdateReadyLabel => Get(nameof(Settings_StagedUpdateReadyLabel));
+    public static string Settings_RestartToApplyUpdateButton => Get(nameof(Settings_RestartToApplyUpdateButton));
     public static string Settings_ReferenceProjectsSection => Get(nameof(Settings_ReferenceProjectsSection));
     public static string Settings_LegalSection => Get(nameof(Settings_LegalSection));
     public static string Settings_CopyrightNotice => Get(nameof(Settings_CopyrightNotice));
@@ -375,6 +378,10 @@ public static class Strings
     public static string Markdown_ContentTruncated => Get(nameof(Markdown_ContentTruncated));
     public static string Dialog_OpenUpdateChangelogButton => Get(nameof(Dialog_OpenUpdateChangelogButton));
     public static string Dialog_UpdateButton => Get(nameof(Dialog_UpdateButton));
+    public static string Dialog_UpdateLaterButton => Get(nameof(Dialog_UpdateLaterButton));
+    public static string Dialog_UpdateDownloadingTitle => Get(nameof(Dialog_UpdateDownloadingTitle));
+    public static string Dialog_UpdateDownloadingMessageFormat => Get(nameof(Dialog_UpdateDownloadingMessageFormat));
+    public static string Dialog_UpdateBackgroundDownloadButton => Get(nameof(Dialog_UpdateBackgroundDownloadButton));
     public static string Dialog_ModUpdateTitle => Get(nameof(Dialog_ModUpdateTitle));
     public static string Dialog_ModUpdateTitleFormat => Get(nameof(Dialog_ModUpdateTitleFormat));
     public static string Dialog_ModUpdateMessageFormat => Get(nameof(Dialog_ModUpdateMessageFormat));

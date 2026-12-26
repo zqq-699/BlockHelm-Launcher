@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: update-manifests-publish
+  cancel-in-progress: false
+
 jobs:
   beta:
     name: Build and publish beta
@@ -17,7 +21,11 @@ jobs:
       CHANNEL: beta
       PUBLISH_DIR: publish/BlockHelm-Launcher-win-x64-fdd-single
       ASSET_PATH: publish/BlockHelm-Launcher-win-x64-fdd-single/BlockHelm_Launcher_x64.exe
-      MANIFEST_PATH: update/latest.template.json
+      ASSET_PLATFORM: windows
+      ASSET_ARCH: x64
+      ASSET_DEPLOYMENT: framework-dependent
+      ASSET_PACKAGE_TYPE: exe
+      MANIFEST_V2_PATH: update/latest.v2.template.json
       GITEE_OWNER: zqq-699
       GITEE_REPO: BlockHelm-Launcher
       GITEE_BRANCH: update-manifests
@@ -77,7 +85,7 @@ jobs:
           "VERSION_NAME=$versionName" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "VERSION_CODE=$versionCode" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "NOTES_PATH=$notesPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "GENERATED_MANIFEST_PATH=$($env:PUBLISH_DIR)/latest.json" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "GENERATED_MANIFEST_V2_PATH=$($env:PUBLISH_DIR)/latest.v2.json" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Restore
         run: dotnet restore Launcher.sln
@@ -88,27 +96,28 @@ jobs:
       - name: Verify beta manifest template
         shell: pwsh
         run: |
-          $manifest = Get-Content -Raw -Encoding UTF8 $env:MANIFEST_PATH | ConvertFrom-Json
+          $manifestV2 = Get-Content -Raw -Encoding UTF8 $env:MANIFEST_V2_PATH | ConvertFrom-Json
 
-          if ($manifest.schemaVersion -ne 1) {
-            throw "Unsupported update manifest schemaVersion: $($manifest.schemaVersion)"
+          if ($manifestV2.schemaVersion -ne 2) {
+            throw "Unsupported update manifest v2 schemaVersion: $($manifestV2.schemaVersion)"
           }
 
-          if ($manifest.appId -ne "BlockHelm-Launcher") {
-            throw "Unexpected update manifest appId: $($manifest.appId)"
+          if ($manifestV2.appId -ne "BlockHelm-Launcher") {
+            throw "Unexpected update manifest v2 appId: $($manifestV2.appId)"
           }
 
-          $urls = @($manifest.assets[0].urls)
-          if ($urls.Count -ne 2) {
-            throw "Manifest template must define exactly two download URL slots."
+          $v2Assets = @($manifestV2.assets)
+          if ($v2Assets.Count -lt 1) {
+            throw "Manifest v2 template must define at least one asset template."
           }
 
-          if ($urls[0].name -ne "gitee" -or [int]$urls[0].priority -ne 1) {
-            throw "Manifest template first download URL must be gitee with priority 1."
-          }
-
-          if ($urls[1].name -ne "github" -or [int]$urls[1].priority -ne 2) {
-            throw "Manifest template second download URL must be github with priority 2."
+          foreach ($asset in $v2Assets) {
+            if ([string]::IsNullOrWhiteSpace($asset.platform) -or
+                [string]::IsNullOrWhiteSpace($asset.arch) -or
+                [string]::IsNullOrWhiteSpace($asset.deployment) -or
+                [string]::IsNullOrWhiteSpace($asset.packageType)) {
+              throw "Manifest v2 template asset must specify platform, arch, deployment, and packageType."
+            }
           }
 
       - name: Clean publish output
@@ -193,6 +202,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
             $encodedToken = [uri]::EscapeDataString($env:GITEE_TOKEN)
+            Write-Host "::add-mask::$encodedToken"
             $remoteUrl = "https://oauth2:$encodedToken@gitee.com/$($env:GITEE_OWNER)/$($env:GITEE_REPO).git"
             git remote add origin $remoteUrl
 
@@ -228,8 +238,11 @@ jobs:
             }
 
             git fetch origin $env:GITEE_BRANCH
+            if ($LASTEXITCODE -ne 0) { throw "Failed to fetch Gitee branch '$($env:GITEE_BRANCH)'." }
             git checkout -B $env:GITEE_BRANCH FETCH_HEAD
+            if ($LASTEXITCODE -ne 0) { throw "Failed to checkout Gitee branch '$($env:GITEE_BRANCH)'." }
             git tag $env:GITHUB_REF_NAME
+            if ($LASTEXITCODE -ne 0) { throw "Failed to create local Gitee tag '$($env:GITHUB_REF_NAME)'." }
             git push origin $env:GITHUB_REF_NAME
             if ($LASTEXITCODE -ne 0) {
               throw "Failed to push Gitee release tag '$($env:GITHUB_REF_NAME)'."
@@ -270,6 +283,7 @@ jobs:
           "GITEE_RELEASE_ID=$($release.id)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "GITEE_RELEASE_CREATED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           $encodedToken = [uri]::EscapeDataString($env:GITEE_TOKEN)
+          Write-Host "::add-mask::$encodedToken"
           $uploadUri = "https://gitee.com/api/v5/repos/$($env:GITEE_OWNER)/$($env:GITEE_REPO)/releases/$($release.id)/attach_files?access_token=$encodedToken"
 
           function Add-UrlCandidates {
@@ -315,12 +329,23 @@ jobs:
             }
           }
 
+          function Test-IsHtmlContentType {
+            param([object]$Response)
+
+            $contentType = $Response.Headers["Content-Type"]
+            if ($contentType -is [System.Array]) {
+              $contentType = $contentType -join ";"
+            }
+
+            return -not [string]::IsNullOrWhiteSpace($contentType) -and ($contentType -match '(?i)\b(text/html|application/xhtml\+xml)\b')
+          }
+
           function Test-DownloadUrl {
             param([string]$Url)
 
             try {
               $headResponse = Invoke-WebRequest -Method Head -Uri $Url -MaximumRedirection 5 -TimeoutSec 60 -UseBasicParsing
-              if ([int]$headResponse.StatusCode -ge 200 -and [int]$headResponse.StatusCode -lt 400) {
+              if ([int]$headResponse.StatusCode -ge 200 -and [int]$headResponse.StatusCode -lt 400 -and -not (Test-IsHtmlContentType -Response $headResponse)) {
                 return $true
               }
             } catch {
@@ -329,7 +354,7 @@ jobs:
 
             try {
               $getResponse = Invoke-WebRequest -Method Get -Uri $Url -Headers @{ Range = "bytes=0-0" } -MaximumRedirection 5 -TimeoutSec 60 -UseBasicParsing
-              return [int]$getResponse.StatusCode -ge 200 -and [int]$getResponse.StatusCode -lt 400
+              return [int]$getResponse.StatusCode -ge 200 -and [int]$getResponse.StatusCode -lt 400 -and -not (Test-IsHtmlContentType -Response $getResponse)
             } catch {
               Write-Host "Gitee download URL GET validation failed. Url=$Url Error=$($_.Exception.Message)"
               return $false
@@ -353,9 +378,14 @@ jobs:
               }
             }
 
-            $matchingUrls = $urls | Where-Object { $_ -like "*$FileName*" -and $_ -match '/releases/download/' }
-            $candidates = @($matchingUrls) + @($urls) + @($FallbackUrl) |
-              Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+            $encodedFileName = [uri]::EscapeDataString($FileName)
+            $matchingUrls = $urls | Where-Object {
+              $_ -match '^https://gitee\.com/' -and
+              $_ -match '/releases/download/' -and
+              ($_ -like "*$FileName*" -or $_ -like "*$encodedFileName*")
+            }
+            $candidates = @($matchingUrls) + @($FallbackUrl) |
+              Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and $_ -match '^https://gitee\.com/' -and $_ -match '/releases/download/' } |
               Select-Object -Unique
 
             foreach ($candidate in $candidates) {
@@ -418,19 +448,11 @@ jobs:
             throw "Gitee download URL was not resolved from the uploaded launcher asset."
           }
 
-          $releaseNotes = Get-Content -Raw -Encoding UTF8 $env:NOTES_PATH
-          $manifest = Get-Content -Raw -Encoding UTF8 $env:MANIFEST_PATH | ConvertFrom-Json
-          $manifest.channel = $env:CHANNEL
-          $manifest.versionName = $env:VERSION_NAME
-          $manifest.versionCode = [int]$env:VERSION_CODE
-          $manifest.publishedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-          $manifest.releaseNotes = $releaseNotes.Trim()
+          $releaseNotes = (Get-Content -Raw -Encoding UTF8 $env:NOTES_PATH).Trim()
+          $publishedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          $releasePageUrl = "https://github.com/$($env:GITHUB_REPOSITORY)/releases/tag/$($env:GITHUB_REF_NAME)"
 
-          $asset = $manifest.assets[0]
-          $asset.fileName = $env:ASSET_NAME
-          $asset.size = [int64]$env:ASSET_SIZE
-          $asset.sha256 = $env:ASSET_SHA256
-          $asset.urls = @(
+          $downloadUrls = @(
             [pscustomobject]@{
               name = "gitee"
               url = $env:GITEE_DOWNLOAD_URL
@@ -443,8 +465,28 @@ jobs:
             }
           )
 
-          $manifestJson = ($manifest | ConvertTo-Json -Depth 20).Replace("`r`n", "`n")
-          [IO.File]::WriteAllText($env:GENERATED_MANIFEST_PATH, $manifestJson, [Text.UTF8Encoding]::new($false))
+          $manifestV2 = Get-Content -Raw -Encoding UTF8 $env:MANIFEST_V2_PATH | ConvertFrom-Json
+          $manifestV2.channel = $env:CHANNEL
+          $manifestV2.versionName = $env:VERSION_NAME
+          $manifestV2.versionCode = [int]$env:VERSION_CODE
+          $manifestV2.publishedAt = $publishedAt
+          $manifestV2.releasePageUrl = $releasePageUrl
+          $manifestV2.releaseNotes = $releaseNotes
+          $manifestV2.assets = @(
+            [pscustomobject]@{
+              platform = $env:ASSET_PLATFORM
+              arch = $env:ASSET_ARCH
+              deployment = $env:ASSET_DEPLOYMENT
+              packageType = $env:ASSET_PACKAGE_TYPE
+              fileName = $env:ASSET_NAME
+              size = [int64]$env:ASSET_SIZE
+              sha256 = $env:ASSET_SHA256
+              urls = $downloadUrls
+            }
+          )
+
+          $manifestV2Json = ($manifestV2 | ConvertTo-Json -Depth 20).Replace("`r`n", "`n")
+          [IO.File]::WriteAllText($env:GENERATED_MANIFEST_V2_PATH, $manifestV2Json, [Text.UTF8Encoding]::new($false))
 
       - name: Upload final beta manifest to Gitee release
         shell: pwsh
@@ -460,8 +502,9 @@ jobs:
           }
 
           $encodedToken = [uri]::EscapeDataString($env:GITEE_TOKEN)
+          Write-Host "::add-mask::$encodedToken"
           $uploadUri = "https://gitee.com/api/v5/repos/$($env:GITEE_OWNER)/$($env:GITEE_REPO)/releases/$($env:GITEE_RELEASE_ID)/attach_files?access_token=$encodedToken"
-          $file = Get-Item $env:GENERATED_MANIFEST_PATH
+          $file = Get-Item $env:GENERATED_MANIFEST_V2_PATH
           Write-Host "Uploading manifest artifact to Gitee release. File=$($file.Name) Size=$($file.Length)"
           $responsePath = Join-Path $env:RUNNER_TEMP "gitee-upload-$($file.Name).json"
           $statusPath = Join-Path $env:RUNNER_TEMP "gitee-upload-$($file.Name).status"
@@ -483,7 +526,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME $env:ASSET_PATH $env:GENERATED_MANIFEST_PATH --title $env:RELEASE_TITLE --notes-file $env:NOTES_PATH --prerelease --latest=false
+          & gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -eq 0) {
+            throw "GitHub beta release '$($env:GITHUB_REF_NAME)' already exists."
+          }
+
+          "GITHUB_RELEASE_ATTEMPTED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          gh release create $env:GITHUB_REF_NAME $env:ASSET_PATH $env:GENERATED_MANIFEST_V2_PATH --title $env:RELEASE_TITLE --notes-file $env:NOTES_PATH --prerelease --latest=false
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to create GitHub beta release '$($env:GITHUB_REF_NAME)'."
+          }
           "GITHUB_RELEASE_CREATED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Sync Gitee update repository and tag
@@ -496,9 +548,9 @@ jobs:
           }
 
           $workspace = $env:GITHUB_WORKSPACE
-          $generatedManifestPath = Join-Path $workspace $env:GENERATED_MANIFEST_PATH
+          $generatedManifestPath = Join-Path $workspace $env:GENERATED_MANIFEST_V2_PATH
           if (-not (Test-Path $generatedManifestPath)) {
-            throw "Generated manifest was not found: $generatedManifestPath"
+            throw "Generated v2 manifest was not found: $generatedManifestPath"
           }
 
           $mirrorDirectory = Join-Path $env:RUNNER_TEMP "gitee-update-mirror-final"
@@ -515,6 +567,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
             $encodedToken = [uri]::EscapeDataString($env:GITEE_TOKEN)
+            Write-Host "::add-mask::$encodedToken"
             $remoteUrl = "https://oauth2:$encodedToken@gitee.com/$($env:GITEE_OWNER)/$($env:GITEE_REPO).git"
             git remote add origin $remoteUrl
 
@@ -525,23 +578,33 @@ jobs:
 
             if ([string]::IsNullOrWhiteSpace($branchRef)) {
               git checkout --orphan $env:GITEE_BRANCH
+              if ($LASTEXITCODE -ne 0) { throw "Failed to create orphan Gitee branch '$($env:GITEE_BRANCH)'." }
             } else {
               $branchBase = ($branchRef -split "\s+")[0]
               "GITEE_BRANCH_BASE=$branchBase" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
               git fetch origin $env:GITEE_BRANCH
+              if ($LASTEXITCODE -ne 0) { throw "Failed to fetch Gitee branch '$($env:GITEE_BRANCH)'." }
               git checkout -B $env:GITEE_BRANCH FETCH_HEAD
+              if ($LASTEXITCODE -ne 0) { throw "Failed to checkout Gitee branch '$($env:GITEE_BRANCH)'." }
             }
 
             New-Item -ItemType Directory -Force "update/release" | Out-Null
             New-Item -ItemType Directory -Force "update/beta" | Out-Null
-            Copy-Item $generatedManifestPath "update/$($env:CHANNEL)/latest.json" -Force
+            Copy-Item $generatedManifestPath "update/$($env:CHANNEL)/latest.v2.json" -Force
             Remove-Item "update/release/latest.json.sig", "update/beta/latest.json.sig" -Force -ErrorAction SilentlyContinue
 
             git add update
-            if (git diff --cached --quiet) {
+            if ($LASTEXITCODE -ne 0) { throw "Failed to stage Gitee beta manifest changes." }
+            & git diff --cached --quiet
+            if ($LASTEXITCODE -eq 0) {
               Write-Host "No Gitee manifest changes to commit."
-            } else {
+            } elseif ($LASTEXITCODE -eq 1) {
               git commit -m "Update $($env:CHANNEL) manifest for $($env:VERSION_NAME) [skip ci]"
+              if ($LASTEXITCODE -ne 0) {
+                throw "Failed to commit Gitee beta manifest changes."
+              }
+            } else {
+              throw "Failed to inspect staged Gitee beta manifest changes."
             }
 
             git push origin HEAD:$($env:GITEE_BRANCH)
@@ -549,19 +612,28 @@ jobs:
               throw "Failed to push Gitee manifest branch '$($env:GITEE_BRANCH)'."
             }
 
+            $manifestCommit = (git rev-parse HEAD).Trim()
+            "GITEE_MANIFEST_COMMIT=$manifestCommit" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            "GITEE_MANIFEST_SYNCED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
             git tag -f $env:GITHUB_REF_NAME
+            if ($LASTEXITCODE -ne 0) { throw "Failed to update local Gitee tag '$($env:GITHUB_REF_NAME)'." }
             git push --force origin refs/tags/$($env:GITHUB_REF_NAME)
             if ($LASTEXITCODE -ne 0) {
               throw "Failed to move Gitee release tag '$($env:GITHUB_REF_NAME)' to the final manifest commit."
             }
-
-            $manifestCommit = (git rev-parse HEAD).Trim()
-            "GITEE_MANIFEST_COMMIT=$manifestCommit" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-            "GITEE_MANIFEST_SYNCED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           } catch {
             Write-Host "Rolling back Gitee manifest sync after failure."
             if (-not [string]::IsNullOrWhiteSpace($branchBase)) {
-              git push --force-with-lease origin "$branchBase`:refs/heads/$($env:GITEE_BRANCH)"
+              $lease = if (-not [string]::IsNullOrWhiteSpace($manifestCommit)) {
+                "--force-with-lease=refs/heads/$($env:GITEE_BRANCH):$manifestCommit"
+              } else {
+                "--force-with-lease"
+              }
+              git push $lease origin "$branchBase`:refs/heads/$($env:GITEE_BRANCH)"
+              if ($LASTEXITCODE -eq 0) {
+                "GITEE_MANIFEST_SYNCED=false" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+              }
             }
 
             throw
@@ -572,9 +644,9 @@ jobs:
       - name: Sync GitHub beta manifest branch
         shell: pwsh
         run: |
-          $manifestSourcePath = Join-Path $env:RUNNER_TEMP "latest.json"
-          Copy-Item $env:GENERATED_MANIFEST_PATH $manifestSourcePath -Force
-          $targetPath = "update/$($env:CHANNEL)/latest.json"
+          $manifestSourcePath = Join-Path $env:RUNNER_TEMP "latest.v2.json"
+          Copy-Item $env:GENERATED_MANIFEST_V2_PATH $manifestSourcePath -Force
+          $targetPath = "update/$($env:CHANNEL)/latest.v2.json"
           $branch = $env:GITHUB_MANIFEST_BRANCH
 
           git config user.name "github-actions[bot]"
@@ -588,13 +660,16 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($branchRef)) {
             "GITHUB_MANIFEST_BRANCH_CREATED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
             git checkout --orphan $branch
+            if ($LASTEXITCODE -ne 0) { throw "Failed to create orphan GitHub branch '$branch'." }
             Get-ChildItem -Force | Where-Object { $_.Name -ne ".git" } | Remove-Item -Recurse -Force
             git rm -r --cached . --ignore-unmatch
           } else {
             $githubBranchBase = ($branchRef -split "\s+")[0]
             "GITHUB_MANIFEST_BRANCH_BASE=$githubBranchBase" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
             git fetch origin $branch
+            if ($LASTEXITCODE -ne 0) { throw "Failed to fetch GitHub branch '$branch'." }
             git checkout -B $branch FETCH_HEAD
+            if ($LASTEXITCODE -ne 0) { throw "Failed to checkout GitHub branch '$branch'." }
           }
 
           New-Item -ItemType Directory -Force "update/release" | Out-Null
@@ -602,16 +677,23 @@ jobs:
           Copy-Item $manifestSourcePath $targetPath -Force
           Remove-Item "update/release/latest.json.sig", "update/beta/latest.json.sig" -Force -ErrorAction SilentlyContinue
           git add update
+          if ($LASTEXITCODE -ne 0) { throw "Failed to stage GitHub beta manifest changes." }
 
-          if (git diff --cached --quiet) {
+          & git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
             Write-Host "No manifest changes to commit."
-          } else {
+          } elseif ($LASTEXITCODE -eq 1) {
             git commit -m "Update $($env:CHANNEL) manifest for $($env:VERSION_NAME) [skip ci]"
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to commit GitHub beta manifest changes."
+            }
             git push origin HEAD:$branch
             if ($LASTEXITCODE -ne 0) {
               throw "Failed to push GitHub manifest update to '$branch'."
             }
             "GITHUB_MANIFEST_SYNCED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          } else {
+            throw "Failed to inspect staged GitHub beta manifest changes."
           }
           $manifestCommit = (git rev-parse HEAD).Trim()
           "GITHUB_MANIFEST_COMMIT=$manifestCommit" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
@@ -649,11 +731,11 @@ jobs:
             }
             throw "$provider $name did not become byte-identical after 6 attempts."
           }
-          $localPath = Join-Path $env:RUNNER_TEMP "latest.json"
-          $githubPath = Join-Path $env:RUNNER_TEMP "github-latest.json"
-          $giteePath = Join-Path $env:RUNNER_TEMP "gitee-latest.json"
-          Receive-VerifiedCopy "GitHub" "latest.json" "$githubBase/latest.json" $localPath $githubPath
-          Receive-VerifiedCopy "Gitee" "latest.json" "$giteeBase/latest.json" $localPath $giteePath
+          $localPath = Join-Path $env:RUNNER_TEMP "latest.v2.json"
+          $githubPath = Join-Path $env:RUNNER_TEMP "github-latest.v2.json"
+          $giteePath = Join-Path $env:RUNNER_TEMP "gitee-latest.v2.json"
+          Receive-VerifiedCopy "GitHub" "latest.v2.json" "$githubBase/latest.v2.json" $localPath $githubPath
+          Receive-VerifiedCopy "Gitee" "latest.v2.json" "$giteeBase/latest.v2.json" $localPath $giteePath
 
       - name: Cleanup failed beta publish
         if: failure()
@@ -662,53 +744,105 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
         run: |
-          if ($env:GITHUB_RELEASE_CREATED -eq "true") {
-            Write-Host "Deleting GitHub release created by failed workflow. Tag=$($env:GITHUB_REF_NAME)"
-            gh release delete $env:GITHUB_REF_NAME --yes
+          $cleanupErrors = [System.Collections.Generic.List[string]]::new()
+
+          if ($env:GITHUB_RELEASE_CREATED -eq "true" -or $env:GITHUB_RELEASE_ATTEMPTED -eq "true") {
+            & gh release view $env:GITHUB_REF_NAME *> $null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Host "Deleting GitHub release created by failed workflow. Tag=$($env:GITHUB_REF_NAME)"
+              gh release delete $env:GITHUB_REF_NAME --yes
+              if ($LASTEXITCODE -ne 0) {
+                $cleanupErrors.Add("Failed to delete GitHub beta release '$($env:GITHUB_REF_NAME)'.")
+              }
+            }
           }
 
           if ($env:GITHUB_MANIFEST_SYNCED -eq "true") {
             if ($env:GITHUB_MANIFEST_BRANCH_CREATED -eq "true") {
               git push origin ":refs/heads/$($env:GITHUB_MANIFEST_BRANCH)"
+              if ($LASTEXITCODE -ne 0) {
+                $cleanupErrors.Add("Failed to delete created GitHub manifest branch '$($env:GITHUB_MANIFEST_BRANCH)'.")
+              }
             } elseif (-not [string]::IsNullOrWhiteSpace($env:GITHUB_MANIFEST_BRANCH_BASE)) {
-              git push --force-with-lease origin "$($env:GITHUB_MANIFEST_BRANCH_BASE):refs/heads/$($env:GITHUB_MANIFEST_BRANCH)"
+              $lease = if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_MANIFEST_COMMIT)) {
+                "--force-with-lease=refs/heads/$($env:GITHUB_MANIFEST_BRANCH):$($env:GITHUB_MANIFEST_COMMIT)"
+              } else {
+                "--force-with-lease"
+              }
+              git push $lease origin "$($env:GITHUB_MANIFEST_BRANCH_BASE):refs/heads/$($env:GITHUB_MANIFEST_BRANCH)"
+              if ($LASTEXITCODE -ne 0) {
+                $cleanupErrors.Add("Failed to roll back GitHub manifest branch '$($env:GITHUB_MANIFEST_BRANCH)' to $($env:GITHUB_MANIFEST_BRANCH_BASE).")
+              }
             }
           }
 
-          if (-not [string]::IsNullOrWhiteSpace($env:GITEE_TOKEN) -and -not [string]::IsNullOrWhiteSpace($env:GITEE_RELEASE_ID)) {
-            Write-Host "Deleting Gitee release created by failed workflow. ReleaseId=$($env:GITEE_RELEASE_ID)"
-            $deleteUri = "https://gitee.com/api/v5/repos/$($env:GITEE_OWNER)/$($env:GITEE_REPO)/releases/$($env:GITEE_RELEASE_ID)"
-            try {
-              Invoke-RestMethod -Method Delete -Uri $deleteUri -TimeoutSec 60 -Body @{ access_token = $env:GITEE_TOKEN } | Out-Null
-            } catch {
-              Write-Host "Failed to delete Gitee release: $($_.Exception.Message)"
-            }
-          }
-
-          if (-not [string]::IsNullOrWhiteSpace($env:GITEE_TOKEN) -and $env:GITEE_MANIFEST_SYNCED -eq "true" -and -not [string]::IsNullOrWhiteSpace($env:GITEE_BRANCH_BASE)) {
-            Write-Host "Rolling back Gitee manifest branch to $($env:GITEE_BRANCH_BASE)."
+          if (-not [string]::IsNullOrWhiteSpace($env:GITEE_TOKEN)) {
             $encodedToken = [uri]::EscapeDataString($env:GITEE_TOKEN)
+            Write-Host "::add-mask::$encodedToken"
             $remoteUrl = "https://oauth2:$encodedToken@gitee.com/$($env:GITEE_OWNER)/$($env:GITEE_REPO).git"
-            git init "$env:RUNNER_TEMP/gitee-cleanup"
-            Push-Location "$env:RUNNER_TEMP/gitee-cleanup"
-            try {
-              git remote add origin $remoteUrl
-              git push --force-with-lease origin "$($env:GITEE_BRANCH_BASE):refs/heads/$($env:GITEE_BRANCH)"
-            } finally {
-              Pop-Location
+
+            if (-not [string]::IsNullOrWhiteSpace($env:GITEE_RELEASE_ID)) {
+              Write-Host "Deleting Gitee release created by failed workflow. ReleaseId=$($env:GITEE_RELEASE_ID)"
+              $deleteUri = "https://gitee.com/api/v5/repos/$($env:GITEE_OWNER)/$($env:GITEE_REPO)/releases/$($env:GITEE_RELEASE_ID)?access_token=$encodedToken"
+              try {
+                Invoke-RestMethod -Method Delete -Uri $deleteUri -TimeoutSec 60 | Out-Null
+              } catch {
+                $cleanupErrors.Add("Failed to delete Gitee release $($env:GITEE_RELEASE_ID): $($_.Exception.Message)")
+              }
+            }
+
+            if ($env:GITEE_MANIFEST_SYNCED -eq "true" -and -not [string]::IsNullOrWhiteSpace($env:GITEE_BRANCH_BASE)) {
+              Write-Host "Rolling back Gitee manifest branch to $($env:GITEE_BRANCH_BASE)."
+              $cleanupDir = Join-Path $env:RUNNER_TEMP "gitee-cleanup"
+              if (Test-Path $cleanupDir) {
+                Remove-Item $cleanupDir -Recurse -Force
+              }
+              git init $cleanupDir
+              Push-Location $cleanupDir
+              try {
+                git remote add origin $remoteUrl
+                git fetch origin $env:GITEE_BRANCH
+                if ($LASTEXITCODE -ne 0) {
+                  $cleanupErrors.Add("Failed to fetch Gitee manifest branch '$($env:GITEE_BRANCH)' for rollback.")
+                } else {
+                  $lease = if (-not [string]::IsNullOrWhiteSpace($env:GITEE_MANIFEST_COMMIT)) {
+                    "--force-with-lease=refs/heads/$($env:GITEE_BRANCH):$($env:GITEE_MANIFEST_COMMIT)"
+                  } else {
+                    "--force-with-lease"
+                  }
+                  git push $lease origin "$($env:GITEE_BRANCH_BASE):refs/heads/$($env:GITEE_BRANCH)"
+                  if ($LASTEXITCODE -ne 0) {
+                    $cleanupErrors.Add("Failed to roll back Gitee manifest branch '$($env:GITEE_BRANCH)' to $($env:GITEE_BRANCH_BASE).")
+                  }
+                }
+              } finally {
+                Pop-Location
+              }
+            }
+
+            if ($env:GITEE_TAG_CREATED -eq "true") {
+              Write-Host "Deleting Gitee tag created by failed workflow. Tag=$($env:GITHUB_REF_NAME)"
+              $tagCleanupDir = Join-Path $env:RUNNER_TEMP "gitee-tag-cleanup"
+              if (Test-Path $tagCleanupDir) {
+                Remove-Item $tagCleanupDir -Recurse -Force
+              }
+              git init $tagCleanupDir
+              Push-Location $tagCleanupDir
+              try {
+                git remote add origin $remoteUrl
+                git push origin ":refs/tags/$($env:GITHUB_REF_NAME)"
+                if ($LASTEXITCODE -ne 0) {
+                  $cleanupErrors.Add("Failed to delete Gitee tag '$($env:GITHUB_REF_NAME)'.")
+                }
+              } finally {
+                Pop-Location
+              }
             }
           }
 
-          if (-not [string]::IsNullOrWhiteSpace($env:GITEE_TOKEN) -and $env:GITEE_TAG_CREATED -eq "true") {
-            Write-Host "Deleting Gitee tag created by failed workflow. Tag=$($env:GITHUB_REF_NAME)"
-            $encodedToken = [uri]::EscapeDataString($env:GITEE_TOKEN)
-            $remoteUrl = "https://oauth2:$encodedToken@gitee.com/$($env:GITEE_OWNER)/$($env:GITEE_REPO).git"
-            git init "$env:RUNNER_TEMP/gitee-tag-cleanup"
-            Push-Location "$env:RUNNER_TEMP/gitee-tag-cleanup"
-            try {
-              git remote add origin $remoteUrl
-              git push origin ":refs/tags/$($env:GITHUB_REF_NAME)"
-            } finally {
-              Pop-Location
+          if ($cleanupErrors.Count -gt 0) {
+            foreach ($err in $cleanupErrors) {
+              Write-Host "::error::$err"
             }
+            throw "One or more rollback cleanup operations failed."
           }

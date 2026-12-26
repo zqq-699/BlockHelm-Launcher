@@ -542,6 +542,7 @@
             <controls:DialogHost x:Name="DownloadCloseConfirmationDialogHost"
                                  Grid.ColumnSpan="2"
                                  Grid.RowSpan="2"
+                                 Panel.ZIndex="100"
                                  DialogWidth="420"
                                  UseIntegratedOverlay="True"
                                  IsOpen="{Binding IsDownloadCloseConfirmationDialogOpen}">
@@ -1492,54 +1493,101 @@
                 <controls:DialogHost.DialogContentTemplate>
                     <DataTemplate>
                         <Grid Style="{StaticResource DialogContentGridStyle}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
+                            <Grid Visibility="{Binding IsUpdateNotesDialogPageVisible, Converter={StaticResource BooleanToMenuTextVisibilityConverter}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
 
-                            <TextBlock Text="{x:Static res:Strings.Dialog_UpdateAvailableTitle}"
-                                       Style="{StaticResource DialogTitleTextStyle}" />
+                                <TextBlock Text="{x:Static res:Strings.Dialog_UpdateAvailableTitle}"
+                                           Style="{StaticResource DialogTitleTextStyle}" />
 
-                            <TextBlock Grid.Row="1"
-                                       Margin="0,8,0,16"
-                                       Text="{Binding UpdateDialogMessage}"
-                                       Style="{StaticResource DialogBodyTextStyle}"
-                                       TextWrapping="Wrap" />
+                                <TextBlock Grid.Row="1"
+                                           Margin="0,8,0,16"
+                                           Text="{Binding UpdateDialogMessage}"
+                                           Style="{StaticResource DialogBodyTextStyle}"
+                                           TextWrapping="Wrap" />
 
-                            <ScrollViewer Grid.Row="2"
-                                          MaxHeight="360"
-                                          Margin="0,0,0,24"
-                                          Padding="0,0,12,0"
-                                          Style="{StaticResource MainContentScrollViewerStyle}"
-                                          HorizontalScrollBarVisibility="Disabled"
-                                          VerticalScrollBarVisibility="Auto"
-                                          Visibility="{Binding HasUpdateReleaseNotes, Converter={StaticResource BooleanToMenuTextVisibilityConverter}}">
-                                <controls:MarkdownView Markdown="{Binding UpdateReleaseNotesMarkdown}"
-                                                       LinkCommand="{Binding OpenUpdateReleaseNotesLinkCommand}" />
-                            </ScrollViewer>
+                                <ScrollViewer Grid.Row="2"
+                                              MaxHeight="360"
+                                              Margin="0,0,0,24"
+                                              Padding="0,0,12,0"
+                                              Style="{StaticResource MainContentScrollViewerStyle}"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollBarVisibility="Auto"
+                                              Visibility="{Binding HasUpdateReleaseNotes, Converter={StaticResource BooleanToMenuTextVisibilityConverter}}">
+                                    <controls:MarkdownView Markdown="{Binding UpdateReleaseNotesMarkdown}"
+                                                           LinkCommand="{Binding OpenUpdateReleaseNotesLinkCommand}" />
+                                </ScrollViewer>
 
-                            <Grid Grid.Row="3">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                                <Grid Grid.Row="3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
 
-                                <Button Style="{StaticResource LauncherDialogButtonStyle}"
-                                        HorizontalAlignment="Left"
-                                        Content="{x:Static res:Strings.Dialog_OpenUpdateChangelogButton}"
-                                        Command="{Binding OpenUpdateChangelogCommand}" />
+                                    <Button Style="{StaticResource LauncherDialogButtonStyle}"
+                                            HorizontalAlignment="Left"
+                                            Content="{x:Static res:Strings.Dialog_OpenUpdateChangelogButton}"
+                                            Command="{Binding OpenUpdateChangelogCommand}" />
 
-                                <StackPanel Grid.Column="1"
+                                    <StackPanel Grid.Column="1"
+                                                Style="{StaticResource DialogFooterStyle}">
+                                        <Button Style="{StaticResource LauncherDialogButtonStyle}"
+                                                Content="{x:Static res:Strings.Dialog_UpdateLaterButton}"
+                                                Command="{Binding CancelUpdateDialogCommand}" />
+                                        <Button Style="{StaticResource LauncherPrimaryDialogButtonStyle}"
+                                                Margin="{StaticResource DialogTrailingButtonMargin}"
+                                                Content="{Binding ConfirmUpdateButtonText}"
+                                                Command="{Binding ConfirmUpdateCommand}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+
+                            <Grid Visibility="{Binding IsUpdateDownloadingDialogPageVisible, Converter={StaticResource BooleanToMenuTextVisibilityConverter}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Text="{x:Static res:Strings.Dialog_UpdateDownloadingTitle}"
+                                           Style="{StaticResource DialogTitleTextStyle}" />
+
+                                <StackPanel Grid.Row="1"
+                                            Margin="0,10,0,24">
+                                    <TextBlock Text="{Binding UpdateDownloadingMessage}"
+                                               Style="{StaticResource DialogBodyTextStyle}"
+                                               TextWrapping="Wrap" />
+
+                                    <Grid Margin="0,16,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <ProgressBar Height="5"
+                                                     Minimum="0"
+                                                     Maximum="100"
+                                                     VerticalAlignment="Center"
+                                                     Value="{Binding UpdateDownloadProgressPercent, Mode=OneWay}"
+                                                     Style="{StaticResource LauncherProgressBarStyle}" />
+
+                                        <TextBlock Grid.Column="1"
+                                                   Margin="14,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   Text="{Binding UpdateDownloadProgressText}"
+                                                   Style="{StaticResource SettingsDescriptionTextStyle}" />
+                                    </Grid>
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="2"
                                             Style="{StaticResource DialogFooterStyle}">
                                     <Button Style="{StaticResource LauncherDialogButtonStyle}"
-                                            Content="{x:Static res:Strings.Cancel_Button}"
-                                            Command="{Binding CancelUpdateDialogCommand}" />
-                                    <Button Style="{StaticResource LauncherPrimaryDialogButtonStyle}"
-                                            Margin="{StaticResource DialogTrailingButtonMargin}"
-                                            Content="{Binding ConfirmUpdateButtonText}"
-                                            Command="{Binding ConfirmUpdateCommand}" />
+                                            Content="{x:Static res:Strings.Dialog_UpdateBackgroundDownloadButton}"
+                                            Command="{Binding MoveUpdateDownloadToBackgroundCommand}" />
                                 </StackPanel>
                             </Grid>
                         </Grid>

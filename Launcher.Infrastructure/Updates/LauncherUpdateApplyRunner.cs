@@ -17,9 +17,11 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 
@@ -60,7 +62,10 @@ public sealed class LauncherUpdateApplyRunner
         var logger = new LauncherUpdateApplyLogger(options.LogDirectory);
         LauncherUpdateTransaction? transaction = null;
         ILauncherUpdateProcess? updatedProcess = null;
+        IDisposable? applyActiveLock = null;
+        IDisposable? transactionLock = null;
         var committed = false;
+        var confirmed = false;
         try
         {
             logger.Info("Launcher update apply mode started.");
@@ -70,12 +75,18 @@ public sealed class LauncherUpdateApplyRunner
             ValidateSource(options.SourcePath);
             ValidateTarget(options.TargetPath);
             WaitForLauncherExit(options.ProcessId, logger);
+
+            applyActiveLock = LauncherUpdateTransactionLock.TryAcquireApplyActive(options.TargetPath, TimeSpan.FromSeconds(15))
+                ?? throw new TimeoutException("Timed out waiting for active launcher update apply lock.");
+            transactionLock = LauncherUpdateTransactionLock.TryAcquire(options.TargetPath, TimeSpan.FromSeconds(15))
+                ?? throw new TimeoutException("Timed out waiting for launcher update transaction lock.");
             ReconcilePreviousTransaction(options.TargetPath, logger);
 
             transaction = LauncherUpdateTransaction.Create(options);
             logger.Info($"Preparing launcher update transaction. TransactionId={transaction.TransactionId}");
             files.CopyCandidateAndFlush(options.SourcePath, transaction.CandidatePath);
-            VerifyCandidate(options.SourcePath, transaction.CandidatePath);
+            var candidateHashHex = VerifyCandidate(options.SourcePath, transaction.CandidatePath);
+            transaction = transaction with { ExpectedTargetSha256 = candidateHashHex };
             files.WriteTransaction(transaction);
 
             ReplaceWithRetry(
@@ -95,23 +106,43 @@ public sealed class LauncherUpdateApplyRunner
                 return 0;
             }
 
+            transactionLock.Dispose();
+            transactionLock = null;
+
             updatedProcess = processes.Start(CreateRestartInfo(
                 options.TargetPath,
                 LauncherUpdateStartupCoordinator.ConfirmationArgument,
                 transaction.TransactionId));
             logger.Info($"Waiting for launcher startup confirmation. TransactionId={transaction.TransactionId}");
             WaitForConfirmation(transaction, updatedProcess);
-            CompleteTransaction(transaction, logger);
+            confirmed = true;
+            transactionLock = LauncherUpdateTransactionLock.TryAcquire(options.TargetPath, TimeSpan.FromSeconds(15));
+            if (transactionLock is not null)
+            {
+                CompleteTransaction(transaction, logger);
+            }
+            else
+            {
+                logger.Info($"Updated launcher confirmed startup, but cleanup lock timed out; next startup will finish cleanup. TransactionId={transaction.TransactionId}");
+            }
             logger.Info("Launcher update apply mode completed.");
             return 0;
         }
         catch (Exception ex)
         {
             logger.Error("Launcher update apply mode failed.", ex);
+            if (confirmed)
+            {
+                logger.Info("Updated launcher already confirmed startup; skipping rollback despite cleanup failure.");
+                return 0;
+            }
             if (committed && transaction is not null)
             {
                 try
                 {
+                    transactionLock ??= LauncherUpdateTransactionLock.TryAcquire(options.TargetPath, TimeSpan.FromSeconds(15));
+                    if (transactionLock is null)
+                        throw new TimeoutException("Timed out acquiring transaction lock for rollback.");
                     RollBack(transaction, updatedProcess, options.Restart, logger);
                 }
                 catch (Exception rollbackException)
@@ -130,6 +161,8 @@ public sealed class LauncherUpdateApplyRunner
         }
         finally
         {
+            transactionLock?.Dispose();
+            applyActiveLock?.Dispose();
             updatedProcess?.Dispose();
         }
     }
@@ -137,10 +170,13 @@ public sealed class LauncherUpdateApplyRunner
     public int RunRecovery(LauncherUpdateRecoveryOptions options)
     {
         var logger = new LauncherUpdateApplyLogger(options.LogDirectory);
+        IDisposable? transactionLock = null;
         try
         {
             logger.Info("Launcher update recovery mode started.");
             WaitForLauncherExit(options.ProcessId, logger);
+            transactionLock = LauncherUpdateTransactionLock.TryAcquire(options.TargetPath, TimeSpan.FromSeconds(15))
+                ?? throw new TimeoutException("Timed out waiting for launcher update transaction lock.");
             var transaction = files.ReadTransaction(LauncherUpdateTransaction.GetMarkerPath(options.TargetPath));
             if (transaction is null)
                 throw new InvalidOperationException("Pending launcher update transaction was not found.");
@@ -155,6 +191,9 @@ public sealed class LauncherUpdateApplyRunner
                 RestoreBackup(transaction, logger);
             }
 
+            transactionLock.Dispose();
+            transactionLock = null;
+
             if (options.Restart)
             {
                 using var process = processes.Start(CreateRestartInfo(options.TargetPath));
@@ -168,6 +207,10 @@ public sealed class LauncherUpdateApplyRunner
             logger.Error("Launcher update recovery mode failed; recovery files were preserved.", ex);
             return 1;
         }
+        finally
+        {
+            transactionLock?.Dispose();
+        }
     }
 
     private void WaitForConfirmation(
@@ -177,23 +220,39 @@ public sealed class LauncherUpdateApplyRunner
         var elapsed = TimeSpan.Zero;
         while (elapsed <= confirmationTimeout)
         {
-            if (files.Exists(transaction.ConfirmationPath)
-                && string.Equals(
-                    files.ReadAllText(transaction.ConfirmationPath).Trim(),
-                    transaction.TransactionId,
-                    StringComparison.Ordinal))
-            {
+            if (TryReadConfirmationMatches(transaction))
                 return;
-            }
 
             if (updatedProcess.HasExited)
+            {
+                if (TryReadConfirmationMatches(transaction))
+                    return;
                 throw new InvalidOperationException("Updated launcher exited before confirming startup.");
+            }
 
             processes.Delay(confirmationPollInterval);
             elapsed += confirmationPollInterval;
         }
 
         throw new TimeoutException("Timed out waiting for updated launcher startup confirmation.");
+    }
+
+    private bool TryReadConfirmationMatches(LauncherUpdateTransaction transaction)
+    {
+        if (!files.Exists(transaction.ConfirmationPath))
+            return false;
+
+        try
+        {
+            return string.Equals(
+                files.ReadAllText(transaction.ConfirmationPath).Trim(),
+                transaction.TransactionId,
+                StringComparison.Ordinal);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private void CompleteTransaction(
@@ -214,8 +273,16 @@ public sealed class LauncherUpdateApplyRunner
         if (updatedProcess is not null && !updatedProcess.HasExited)
         {
             logger.Info($"Stopping unconfirmed launcher. TransactionId={transaction.TransactionId}");
-            updatedProcess.Kill();
-            if (!updatedProcess.WaitForExit(10_000))
+            try
+            {
+                updatedProcess.Kill();
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+            {
+                logger.Info($"Unconfirmed launcher exited before stop completed. TransactionId={transaction.TransactionId}");
+            }
+
+            if (!updatedProcess.HasExited && !updatedProcess.WaitForExit(10_000))
                 throw new TimeoutException("Timed out stopping the unconfirmed launcher.");
         }
 
@@ -252,7 +319,9 @@ public sealed class LauncherUpdateApplyRunner
         CleanupPath(transaction.BackupPath, logger);
         CleanupPath(transaction.CandidatePath, logger);
         CleanupPath(transaction.ConfirmationPath, logger);
-        CleanupPath(transaction.MarkerPath, logger);
+        // Keep the Confirmed marker if BackupPath is still locked (e.g. another instance) so next startup prunes it.
+        if (!files.Exists(transaction.BackupPath))
+            CleanupPath(transaction.MarkerPath, logger);
         logger.Info($"Launcher update transaction cleaned. TransactionId={transaction.TransactionId}");
     }
 
@@ -290,11 +359,7 @@ public sealed class LauncherUpdateApplyRunner
     private bool IsTransactionConfirmed(LauncherUpdateTransaction transaction)
     {
         return transaction.Phase == LauncherUpdateTransactionPhase.Confirmed
-            || (files.Exists(transaction.ConfirmationPath)
-                && string.Equals(
-                    files.ReadAllText(transaction.ConfirmationPath).Trim(),
-                    transaction.TransactionId,
-                    StringComparison.Ordinal));
+            || TryReadConfirmationMatches(transaction);
     }
 
     private static void ValidateSource(string sourcePath)
@@ -318,7 +383,7 @@ public sealed class LauncherUpdateApplyRunner
             throw new InvalidOperationException("Launcher executable to replace is empty.");
     }
 
-    private void VerifyCandidate(string sourcePath, string candidatePath)
+    private string VerifyCandidate(string sourcePath, string candidatePath)
     {
         if (files.GetLength(sourcePath) != files.GetLength(candidatePath))
             throw new InvalidOperationException("Staged launcher executable length does not match the downloaded update.");
@@ -327,6 +392,7 @@ public sealed class LauncherUpdateApplyRunner
         var candidateHash = files.ComputeSha256(candidatePath);
         if (!CryptographicOperations.FixedTimeEquals(sourceHash, candidateHash))
             throw new InvalidOperationException("Staged launcher executable hash does not match the downloaded update.");
+        return Convert.ToHexString(candidateHash).ToLowerInvariant();
     }
 
     private static void ValidateTransactionForTarget(
@@ -357,9 +423,9 @@ public sealed class LauncherUpdateApplyRunner
             if (!process.WaitForExit(60_000))
                 throw new TimeoutException("Timed out waiting for launcher process to exit.");
         }
-        catch (ArgumentException)
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or Win32Exception)
         {
-            logger.Info("Launcher process has already exited.");
+            logger.Info("Launcher process has already exited or is no longer accessible.");
         }
     }
 
@@ -517,9 +583,9 @@ public sealed record LauncherUpdateRecoveryOptions(
 
 internal enum LauncherUpdateTransactionPhase
 {
-    Prepared,
-    Committed,
-    Confirmed
+    Prepared = 0,
+    Committed = 1,
+    Confirmed = 2
 }
 
 internal sealed record LauncherUpdateTransaction(
@@ -531,7 +597,8 @@ internal sealed record LauncherUpdateTransaction(
     string BackupPath,
     string MarkerPath,
     string ConfirmationPath,
-    LauncherUpdateTransactionPhase Phase)
+    LauncherUpdateTransactionPhase Phase,
+    string? ExpectedTargetSha256 = null)
 {
     public static LauncherUpdateTransaction Create(LauncherUpdateApplyOptions options)
     {
@@ -623,23 +690,42 @@ internal sealed class LauncherUpdateFileOperations : ILauncherUpdateFileOperatio
         return SHA256.HashData(stream);
     }
 
-    public void Replace(string sourcePath, string targetPath, string? destinationBackupPath) =>
+    public void Replace(string sourcePath, string targetPath, string? destinationBackupPath)
+    {
+        TryClearReadOnly(targetPath);
+        if (!string.IsNullOrWhiteSpace(destinationBackupPath))
+            TryClearReadOnly(destinationBackupPath);
         File.Replace(sourcePath, targetPath, destinationBackupPath);
+    }
 
     public void WriteTransaction(LauncherUpdateTransaction transaction)
     {
-        var temporaryPath = transaction.MarkerPath + $".{Guid.NewGuid():N}.tmp";
-        try
+        var payload = JsonSerializer.Serialize(transaction, SerializerOptions);
+        for (var attempt = 1; attempt <= 5; attempt++)
         {
-            WriteAllTextAndFlush(temporaryPath, JsonSerializer.Serialize(transaction, SerializerOptions));
-            if (File.Exists(transaction.MarkerPath))
-                File.Replace(temporaryPath, transaction.MarkerPath, destinationBackupFileName: null);
-            else
-                File.Move(temporaryPath, transaction.MarkerPath);
-        }
-        finally
-        {
-            TryDelete(temporaryPath);
+            var temporaryPath = transaction.MarkerPath + $".{Guid.NewGuid():N}.tmp";
+            try
+            {
+                WriteAllTextAndFlush(temporaryPath, payload);
+                if (File.Exists(transaction.MarkerPath))
+                {
+                    TryClearReadOnly(transaction.MarkerPath);
+                    File.Replace(temporaryPath, transaction.MarkerPath, destinationBackupFileName: null);
+                }
+                else
+                {
+                    File.Move(temporaryPath, transaction.MarkerPath);
+                }
+                return;
+            }
+            catch (Exception exception) when (attempt < 5 && exception is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(100);
+            }
+            finally
+            {
+                TryDeleteQuietly(temporaryPath);
+            }
         }
     }
 
@@ -654,6 +740,27 @@ internal sealed class LauncherUpdateFileOperations : ILauncherUpdateFileOperatio
     public string ReadAllText(string path) => File.ReadAllText(path);
 
     public void WriteAllTextAndFlush(string path, string content)
+    {
+        if (path.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+        {
+            WriteDirectAndFlush(path, content);
+            return;
+        }
+
+        var temporaryPath = path + $".{Guid.NewGuid():N}.tmp";
+        try
+        {
+            WriteDirectAndFlush(temporaryPath, content);
+            TryClearReadOnly(path);
+            File.Move(temporaryPath, path, overwrite: true);
+        }
+        finally
+        {
+            TryDeleteQuietly(temporaryPath);
+        }
+    }
+
+    private static void WriteDirectAndFlush(string path, string content)
     {
         using var stream = new FileStream(
             path,
@@ -673,7 +780,36 @@ internal sealed class LauncherUpdateFileOperations : ILauncherUpdateFileOperatio
     private static void TryDelete(string path)
     {
         if (File.Exists(path))
+        {
+            TryClearReadOnly(path);
             File.Delete(path);
+        }
+    }
+
+    private static void TryDeleteQuietly(string path)
+    {
+        try
+        {
+            TryDelete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static void TryClearReadOnly(string path)
+    {
+        try
+        {
+            if (!File.Exists(path))
+                return;
+            var attributes = File.GetAttributes(path);
+            if ((attributes & FileAttributes.ReadOnly) != 0)
+                File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 }
 
@@ -713,15 +849,103 @@ internal sealed class LauncherUpdateProcess(Process process) : ILauncherUpdatePr
     public void Dispose() => process.Dispose();
 }
 
+internal static class LauncherUpdateTransactionLock
+{
+    public static IDisposable? TryAcquire(string targetPath, TimeSpan timeout) =>
+        TryAcquireNamed($@"Local\BlockHelmLauncherUpdate_{ComputeTargetHash(targetPath)}", timeout);
+
+    public static IDisposable? TryAcquireApplyActive(string targetPath, TimeSpan timeout) =>
+        TryAcquireNamed($@"Local\BlockHelmLauncherApplyActive_{ComputeTargetHash(targetPath)}", timeout);
+
+    public static bool IsApplyActive(string targetPath)
+    {
+        var name = $@"Local\BlockHelmLauncherApplyActive_{ComputeTargetHash(targetPath)}";
+        if (!Mutex.TryOpenExisting(name, out var existing))
+            return false;
+        existing.Dispose();
+        return true;
+    }
+
+    private static string ComputeTargetHash(string targetPath)
+    {
+        var normalized = Path.GetFullPath(targetPath).ToUpperInvariant();
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)))[..16];
+    }
+
+    private static IDisposable? TryAcquireNamed(string name, TimeSpan timeout)
+    {
+        var mutex = new Mutex(initiallyOwned: false, name: name);
+        var acquired = false;
+        try
+        {
+            try
+            {
+                acquired = mutex.WaitOne(timeout);
+            }
+            catch (AbandonedMutexException)
+            {
+                acquired = true;
+            }
+
+            if (!acquired)
+            {
+                mutex.Dispose();
+                return null;
+            }
+
+            return new LockLease(mutex);
+        }
+        catch
+        {
+            if (acquired)
+            {
+                try { mutex.ReleaseMutex(); } catch (ApplicationException) { }
+            }
+            mutex.Dispose();
+            return null;
+        }
+    }
+
+    private sealed class LockLease(Mutex mutex) : IDisposable
+    {
+        private bool disposed;
+
+        public void Dispose()
+        {
+            if (disposed)
+                return;
+            disposed = true;
+            try
+            {
+                mutex.ReleaseMutex();
+            }
+            catch (ApplicationException)
+            {
+            }
+            finally
+            {
+                mutex.Dispose();
+            }
+        }
+    }
+}
+
 internal sealed class LauncherUpdateApplyLogger
 {
-    private readonly string logPath;
+    private readonly string? logPath;
     private readonly string operationId = Guid.TryParse(Environment.GetEnvironmentVariable("BLOCKHELM_UPDATE_OPERATION_ID"), out var id) ? id.ToString("N") : Guid.NewGuid().ToString("N");
 
     public LauncherUpdateApplyLogger(string logDirectory)
     {
-        Directory.CreateDirectory(logDirectory);
-        logPath = Path.Combine(logDirectory, $"updater-{DateTime.Now:yyyyMMdd-HHmmss-fff}.log");
+        try
+        {
+            Directory.CreateDirectory(logDirectory);
+            logPath = Path.Combine(logDirectory, $"updater-{DateTime.Now:yyyyMMdd-HHmmss-fff}.log");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            logPath = null;
+        }
     }
 
     public void Info(string message) => Write("INF", message);
@@ -733,8 +957,17 @@ internal sealed class LauncherUpdateApplyLogger
 
     private void Write(string level, string message)
     {
-        File.AppendAllText(
-            logPath,
-            $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff zzz} [{level}] OperationId={operationId} {Launcher.Application.Services.SensitiveLogText.Redact(message)}{Environment.NewLine}");
+        if (string.IsNullOrWhiteSpace(logPath))
+            return;
+
+        try
+        {
+            File.AppendAllText(
+                logPath,
+                $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff zzz} [{level}] OperationId={operationId} {Launcher.Application.Services.SensitiveLogText.Redact(message)}{Environment.NewLine}");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 }

@@ -822,6 +822,15 @@
   <data name="Settings_UpdateChannelBetaTitle" xml:space="preserve">
     <value>測試版</value>
   </data>
+  <data name="Settings_AutoUpdateLabel" xml:space="preserve">
+    <value>自動更新</value>
+  </data>
+  <data name="Settings_StagedUpdateReadyLabel" xml:space="preserve">
+    <value>新版本已就緒</value>
+  </data>
+  <data name="Settings_RestartToApplyUpdateButton" xml:space="preserve">
+    <value>立即重新啟動</value>
+  </data>
   <data name="Settings_ReferenceProjectsSection" xml:space="preserve">
     <value>引用的專案</value>
   </data>
@@ -3827,6 +3836,18 @@
   </data>
   <data name="Dialog_UpdateButton" xml:space="preserve">
     <value>更新</value>
+  </data>
+  <data name="Dialog_UpdateLaterButton" xml:space="preserve">
+    <value>稍後</value>
+  </data>
+  <data name="Dialog_UpdateDownloadingTitle" xml:space="preserve">
+    <value>正在下載更新</value>
+  </data>
+  <data name="Dialog_UpdateDownloadingMessageFormat" xml:space="preserve">
+    <value>正在下載 BlockHelm Launcher {0}，下載完成後將自動重新啟動完成更新。</value>
+  </data>
+  <data name="Dialog_UpdateBackgroundDownloadButton" xml:space="preserve">
+    <value>背景下載</value>
   </data>
   <data name="Status_CheckingUpdates" xml:space="preserve">
     <value>正在檢查更新...</value>

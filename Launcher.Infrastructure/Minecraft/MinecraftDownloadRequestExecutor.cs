@@ -1021,7 +1021,11 @@ internal sealed partial class MinecraftDownloadRequestExecutor
                             return true;
                         }
 
-                        var validated = ValidateSegmentResponse(context.Response, requestedRange, backup is null ? strongETag : null);
+                        var validated = ValidateSegmentResponse(
+                            context.Response,
+                            requestedRange,
+                            backup is null ? strongETag : null,
+                            session.RejectHtmlContent);
                         if (backup is null)
                             originalHost = context.Transport.FinalHost;
                         else if (string.Equals(context.Transport.FinalHost, originalHost, StringComparison.OrdinalIgnoreCase))
@@ -1229,7 +1233,8 @@ internal sealed partial class MinecraftDownloadRequestExecutor
                                 var responseRange = ValidateSegmentResponse(
                                     context.Response,
                                     requestedRange,
-                                    backup is null ? strongETag : null) with
+                                    backup is null ? strongETag : null,
+                                    session.RejectHtmlContent) with
                                 {
                                     FinalHost = context.Transport.FinalHost
                                 };
@@ -1470,9 +1475,33 @@ internal sealed partial class MinecraftDownloadRequestExecutor
     private static ValidatedSegmentRange ValidateSegmentResponse(
         HttpResponseMessage response,
         DownloadSegmentRange expected,
-        string? strongETag)
+        string? strongETag,
+        bool rejectHtmlContent = false)
     {
+        if (rejectHtmlContent && ResumableDownloadFileSession.IsHtmlResponse(response))
+        {
+            throw SafeExceptionLog.Describe(
+                new DownloadContentValidationException("The server returned an HTML document instead of the expected binary file."),
+                "DownloadContentValidationException",
+                ("Reason", "UnexpectedHtmlContent"),
+                ("ContentType", response.Content.Headers.ContentType?.MediaType));
+        }
+
         var contentRange = response.Content.Headers.ContentRange;
+        if (response.StatusCode == HttpStatusCode.PartialContent
+            && contentRange is not null
+            && contentRange.Length.HasValue
+            && expected.TotalLength.HasValue
+            && contentRange.Length.Value != expected.TotalLength.Value)
+        {
+            throw SafeExceptionLog.Describe(
+                new DownloadContentValidationException("The partial response total length did not match the expected file size."),
+                "DownloadContentValidationException",
+                ("Reason", "PartialResponseTotalLengthMismatch"),
+                ("ExpectedBytes", expected.TotalLength.Value),
+                ("ActualBytes", contentRange.Length.Value));
+        }
+
         if (response.StatusCode != HttpStatusCode.PartialContent
             || response.Content.Headers.ContentEncoding.Count != 0
             || contentRange is null
@@ -1482,8 +1511,7 @@ internal sealed partial class MinecraftDownloadRequestExecutor
             || contentRange.To.Value < expected.Start
             || !expected.OpenEnded && contentRange.To.Value > expected.End
             || !contentRange.Length.HasValue
-            || contentRange.Length.Value <= contentRange.To.Value
-            || expected.TotalLength.HasValue && contentRange.Length.Value != expected.TotalLength.Value)
+            || contentRange.Length.Value <= contentRange.To.Value)
         {
             throw new SegmentedDownloadNotSupportedException("The partial response did not describe the requested byte range.");
         }

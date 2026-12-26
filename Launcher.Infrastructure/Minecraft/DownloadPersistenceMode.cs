@@ -21,7 +21,8 @@ internal sealed record DownloadFileOptions(
     string? ManagedRoot = null,
     bool AllowUnverifiedSegmentedDownload = false,
     bool UseHiddenTemporaryFile = true,
-    Func<string, CancellationToken, Task>? ValidateUnverifiedFile = null)
+    Func<string, CancellationToken, Task>? ValidateUnverifiedFile = null,
+    bool RejectHtmlContent = false)
 {
     public static DownloadFileOptions ForAsset(MinecraftDownloadOperationContext? context, long? size, string? managedRoot = null) =>
         new(size >= MinecraftDownloadRequestExecutor.MinimumSegmentedDownloadSize

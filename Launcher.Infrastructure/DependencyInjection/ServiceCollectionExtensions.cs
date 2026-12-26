@@ -170,7 +170,13 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IResourceProjectInstallationService, ResourceProjectInstallationService>();
         services.AddSingleton<ILauncherUpdateService, RemoteManifestLauncherUpdateService>();
         services.AddSingleton<LauncherUpdateCacheCleaner>();
-        services.AddSingleton<ILauncherSelfUpdateService, LauncherSelfUpdateService>();
+        services.AddSingleton<ILauncherSelfUpdateService>(serviceProvider => new LauncherSelfUpdateService(
+            httpClient: null,
+            serviceProvider.GetService<ILogger<LauncherSelfUpdateService>>(),
+            serviceProvider.GetRequiredService<LauncherUpdateCacheCleaner>(),
+            serviceProvider.GetService<ISettingsService>(),
+            serviceProvider.GetService<IDownloadSpeedLimitState>(),
+            serviceProvider.GetService<IImportConcurrencyLimiter>()));
         services.AddSingleton<ILauncherStateMonitor, LauncherStateMonitor>();
         services.AddSingleton<IInstanceDirectoryMonitor, InstanceDirectoryMonitor>();
         services.AddSingleton<IInstanceContentImportPathValidator, InstanceContentImportPathValidator>();

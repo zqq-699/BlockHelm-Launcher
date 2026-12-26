@@ -36,8 +36,28 @@ public sealed partial class InfoSettingsViewModel
     private void ShowUpdateAvailableDialog(LauncherUpdateInfo update, bool isPreview = false)
     {
         // 冻结本次更新的发布页与下载地址，弹窗打开后远端状态变化不影响用户确认目标。
-        availableUpdate = update;
         isUpdateDialogPreview = isPreview;
+        if (isPreview)
+        {
+#if DEBUG
+            previewUpdate = update;
+            IsStagedUpdateReady = isPreviewUpdateStaged;
+#endif
+        }
+        else
+        {
+#if DEBUG
+            CancelPreviewDownload();
+            isPreviewUpdateStaged = false;
+            previewUpdate = null;
+#endif
+            availableUpdate = update;
+            IsStagedUpdateReady = launcherSelfUpdateService.IsUpdateStaged(update);
+        }
+        IsUpdateDownloadingDialogPageVisible = false;
+        UpdateDownloadProgressPercent = 0;
+        UpdateDownloadProgressText = string.Empty;
+        UpdateDownloadingMessage = string.Format(Strings.Dialog_UpdateDownloadingMessageFormat, update.DisplayVersion);
         UpdateDialogVersionText = update.DisplayVersion;
         UpdateDialogMessage = string.Format(Strings.Dialog_UpdateAvailableVersionFormat, update.DisplayVersion);
         UpdateReleaseNotesMarkdown = update.ReleaseNotesMarkdown ?? string.Empty;
@@ -46,6 +66,7 @@ public sealed partial class InfoSettingsViewModel
             ? update.ReleasePageUrl
             : update.DownloadUrl;
         ConfirmUpdateCommand.NotifyCanExecuteChanged();
+        RestartToApplyStagedUpdateCommand.NotifyCanExecuteChanged();
         IsUpdateAvailableDialogOpen = true;
     }
 

@@ -822,6 +822,15 @@
   <data name="Settings_UpdateChannelBetaTitle" xml:space="preserve">
     <value>ベータ版</value>
   </data>
+  <data name="Settings_AutoUpdateLabel" xml:space="preserve">
+    <value>自動更新</value>
+  </data>
+  <data name="Settings_StagedUpdateReadyLabel" xml:space="preserve">
+    <value>新しいバージョンの準備ができました</value>
+  </data>
+  <data name="Settings_RestartToApplyUpdateButton" xml:space="preserve">
+    <value>今すぐ再起動</value>
+  </data>
   <data name="Settings_ReferenceProjectsSection" xml:space="preserve">
     <value>参照しているプロジェクト</value>
   </data>
@@ -3827,6 +3836,18 @@
   </data>
   <data name="Dialog_UpdateButton" xml:space="preserve">
     <value>更新</value>
+  </data>
+  <data name="Dialog_UpdateLaterButton" xml:space="preserve">
+    <value>あとで</value>
+  </data>
+  <data name="Dialog_UpdateDownloadingTitle" xml:space="preserve">
+    <value>アップデートをダウンロード中</value>
+  </data>
+  <data name="Dialog_UpdateDownloadingMessageFormat" xml:space="preserve">
+    <value>BlockHelm Launcher {0} をダウンロードしています。完了すると自動的に再起動して更新を適用します。</value>
+  </data>
+  <data name="Dialog_UpdateBackgroundDownloadButton" xml:space="preserve">
+    <value>バックグラウンドでダウンロード</value>
   </data>
   <data name="Status_CheckingUpdates" xml:space="preserve">
     <value>更新を確認中...</value>

@@ -146,22 +146,63 @@
                                                   Header="{x:Static res:Strings.Settings_UpdateSection}"
                                                   Style="{StaticResource LauncherContentSectionStyle}">
                                             <Border Style="{StaticResource SectionFieldSurfaceStyle}">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="220" />
-                                                    </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="220" />
+                                                        </Grid.ColumnDefinitions>
 
-                                                    <TextBlock Text="{x:Static res:Strings.Settings_UpdateChannelLabel}"
-                                                               Style="{StaticResource SettingsOptionTextStyle}" />
+                                                        <TextBlock Text="{x:Static res:Strings.Settings_UpdateChannelLabel}"
+                                                                   Style="{StaticResource SettingsOptionTextStyle}" />
 
-                                                    <controls:AnimatedComboBox Grid.Column="1"
-                                                                               ItemsSource="{Binding UpdateChannelOptions}"
-                                                                               SelectedItem="{Binding SelectedUpdateChannelOption, Mode=TwoWay}"
-                                                                               ItemTemplate="{StaticResource UpdateChannelOptionTemplate}"
-                                                                               SelectionItemTemplate="{StaticResource UpdateChannelOptionTemplate}"
-                                                                               Style="{StaticResource LauncherComboBoxStyle}" />
-                                                </Grid>
+                                                        <controls:AnimatedComboBox Grid.Column="1"
+                                                                                   ItemsSource="{Binding UpdateChannelOptions}"
+                                                                                   SelectedItem="{Binding SelectedUpdateChannelOption, Mode=TwoWay}"
+                                                                                   ItemTemplate="{StaticResource UpdateChannelOptionTemplate}"
+                                                                                   SelectionItemTemplate="{StaticResource UpdateChannelOptionTemplate}"
+                                                                                   Style="{StaticResource LauncherComboBoxStyle}" />
+                                                    </Grid>
+
+                                                    <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                                                    <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <TextBlock Text="{x:Static res:Strings.Settings_AutoUpdateLabel}"
+                                                                   Style="{StaticResource SettingsOptionTextStyle}" />
+
+                                                        <CheckBox Grid.Column="1"
+                                                                  Margin="16,0,0,0"
+                                                                  VerticalAlignment="Center"
+                                                                  IsChecked="{Binding AutoUpdateEnabled, Mode=TwoWay}"
+                                                                  Style="{StaticResource LauncherSwitchToggleButtonStyle}" />
+                                                    </Grid>
+
+                                                    <StackPanel Visibility="{Binding IsStagedUpdateReady, Converter={StaticResource BooleanToMenuTextVisibilityConverter}}">
+                                                        <Border Style="{StaticResource SettingsOptionDividerStyle}" />
+
+                                                        <Grid Style="{StaticResource SettingsOptionRowBaseStyle}">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+
+                                                            <TextBlock Text="{x:Static res:Strings.Settings_StagedUpdateReadyLabel}"
+                                                                       Style="{StaticResource SettingsOptionTextStyle}" />
+
+                                                            <Button Grid.Column="1"
+                                                                    Margin="20,0,0,0"
+                                                                    VerticalAlignment="Center"
+                                                                    Content="{x:Static res:Strings.Settings_RestartToApplyUpdateButton}"
+                                                                    Command="{Binding RestartToApplyStagedUpdateCommand}"
+                                                                    Style="{StaticResource LauncherPrimaryDialogButtonStyle}" />
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </StackPanel>
                                             </Border>
                                         </GroupBox>
 

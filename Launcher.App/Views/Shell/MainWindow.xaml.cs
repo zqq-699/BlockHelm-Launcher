@@ -68,6 +68,7 @@ public partial class MainWindow : Window
     private DialogHost[]? cachedDialogHosts;
     private bool isShutdownInProgress;
     private bool isShutdownComplete;
+    private bool isUpdateDialogSizeAnimationQueued;
 
     public MainWindow(
         MainViewModel viewModel,
@@ -110,6 +111,7 @@ public partial class MainWindow : Window
             SkinManagerDialogHost);
 
         viewModel.PropertyChanged += ViewModel_PropertyChanged;
+        viewModel.SettingsPage.Info.PropertyChanged += InfoSettings_PropertyChanged;
         SecondaryMenuFrame.SetSharedPanelWidth(this, viewModel.SecondaryMenuWidth);
         AddHandler(
             SecondaryMenuFrame.PanelWidthChangedEvent,
@@ -122,7 +124,11 @@ public partial class MainWindow : Window
         NativeCaptionButtons.Hide(this);
         Loaded += MainWindow_Loaded;
         Closing += Window_OnClosing;
-        Closed += (_, _) => stateSyncService.Stop();
+        Closed += (_, _) =>
+        {
+            viewModel.SettingsPage.Info.PropertyChanged -= InfoSettings_PropertyChanged;
+            stateSyncService.Stop();
+        };
     }
 
     internal double InitialXamlLoadMs { get; }
@@ -155,6 +161,32 @@ public partial class MainWindow : Window
         {
             SecondaryMenuFrame.SetSharedPanelWidth(this, viewModel.SecondaryMenuWidth);
         }
+    }
+
+    private void InfoSettings_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(Launcher.App.ViewModels.Settings.InfoSettingsViewModel.IsUpdateDownloadingDialogPageVisible))
+            return;
+
+        if (!LauncherUpdateDialogHost.IsOpen || !viewModel.SettingsPage.Info.IsUpdateAvailableDialogOpen)
+            return;
+
+        var previousHeight = LauncherUpdateDialogHost.SurfaceBorder.ActualHeight;
+        if (previousHeight <= 0 || isUpdateDialogSizeAnimationQueued)
+            return;
+
+        // 复用 DialogHost.AnimateSizeChange，在 DataBind 完成后、Render 前无缝衔接更新弹窗双页高度过渡。
+        isUpdateDialogSizeAnimationQueued = true;
+        Dispatcher.BeginInvoke(
+            DispatcherPriority.DataBind,
+            () =>
+            {
+                isUpdateDialogSizeAnimationQueued = false;
+                if (!IsLoaded || !LauncherUpdateDialogHost.IsOpen || !viewModel.SettingsPage.Info.IsUpdateAvailableDialogOpen)
+                    return;
+
+                LauncherUpdateDialogHost.AnimateSizeChange(previousHeight);
+            });
     }
 
     private void MainWindow_OnSecondaryMenuPanelWidthChanged(object sender, RoutedEventArgs e)
@@ -360,6 +392,7 @@ public partial class MainWindow : Window
             return;
 
         isShutdownInProgress = true;
+        viewModel.SettingsPage.Info.OnWindowClosingForExit();
         var placement = windowPlacementService.Capture(this);
         Hide();
         using var shutdownCancellation = new CancellationTokenSource(ShutdownTimeout);

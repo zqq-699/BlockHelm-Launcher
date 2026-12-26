@@ -56,4 +56,17 @@
     </AssemblyAttribute>
   </ItemGroup>
 
+  <Target Name="AddLauncherDeploymentMetadataAttribute" BeforeTargets="GetAssemblyAttributes">
+    <PropertyGroup>
+      <LauncherDeploymentMode Condition="'$(SelfContained)' == 'true'">self-contained</LauncherDeploymentMode>
+      <LauncherDeploymentMode Condition="'$(LauncherDeploymentMode)' == ''">framework-dependent</LauncherDeploymentMode>
+    </PropertyGroup>
+    <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>DeploymentMode</_Parameter1>
+        <_Parameter2>$(LauncherDeploymentMode)</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
+
 </Project>

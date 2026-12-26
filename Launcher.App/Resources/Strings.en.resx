@@ -822,6 +822,15 @@
   <data name="Settings_UpdateChannelBetaTitle" xml:space="preserve">
     <value>Beta</value>
   </data>
+  <data name="Settings_AutoUpdateLabel" xml:space="preserve">
+    <value>Automatic Updates</value>
+  </data>
+  <data name="Settings_StagedUpdateReadyLabel" xml:space="preserve">
+    <value>New Version Ready</value>
+  </data>
+  <data name="Settings_RestartToApplyUpdateButton" xml:space="preserve">
+    <value>Restart Now</value>
+  </data>
   <data name="Settings_ReferenceProjectsSection" xml:space="preserve">
     <value>Referenced Projects</value>
   </data>
@@ -3827,6 +3836,18 @@ The current game folder will be backed up first.</value>
   </data>
   <data name="Dialog_UpdateButton" xml:space="preserve">
     <value>Update</value>
+  </data>
+  <data name="Dialog_UpdateLaterButton" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="Dialog_UpdateDownloadingTitle" xml:space="preserve">
+    <value>Downloading Update</value>
+  </data>
+  <data name="Dialog_UpdateDownloadingMessageFormat" xml:space="preserve">
+    <value>Downloading BlockHelm Launcher {0}. The launcher will restart automatically once the download finishes.</value>
+  </data>
+  <data name="Dialog_UpdateBackgroundDownloadButton" xml:space="preserve">
+    <value>Download in Background</value>
   </data>
   <data name="Status_CheckingUpdates" xml:space="preserve">
     <value>Checking for updates...</value>

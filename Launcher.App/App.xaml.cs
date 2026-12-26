@@ -45,6 +45,8 @@ public partial class App : System.Windows.Application
     private readonly LauncherBootstrapPreferences bootstrapPreferences;
     private ServiceProvider? serviceProvider;
     private bool isUpdateApplyMode;
+    private bool isMainViewModelInitialized;
+    private bool isSessionEnding;
 
     static App()
     {
@@ -110,14 +112,21 @@ public partial class App : System.Windows.Application
         try
         {
             Log.Information("Launcher startup started. ArgumentCount={ArgumentCount}", e.Args.Length);
-            if (LauncherUpdateStartupCoordinator.TryStartPendingRecovery(
-                    e.Args,
-                    Environment.ProcessPath,
-                    Environment.ProcessId))
+            try
             {
-                Log.Information("Pending launcher update recovery process started.");
-                Shutdown(0);
-                return;
+                if (LauncherUpdateStartupCoordinator.TryStartPendingRecovery(
+                        e.Args,
+                        Environment.ProcessPath,
+                        Environment.ProcessId))
+                {
+                    Log.Information("Pending launcher update recovery process started.");
+                    Shutdown(0);
+                    return;
+                }
+            }
+            catch (Exception recoveryException)
+            {
+                Log.Error(recoveryException, "Pending launcher update recovery check failed; continuing normal startup.");
             }
 
             var services = new ServiceCollection();
@@ -227,6 +236,7 @@ public partial class App : System.Windows.Application
             var processToOnStartupMs = measureStartup ? TryMeasureProcessStartup(startupStartedUtc) : null;
             var viewModelRequestedAt = Stopwatch.GetTimestamp();
             var mainViewModel = serviceProvider.GetRequiredService<MainViewModel>();
+            isMainViewModelInitialized = true;
             var viewModelResolvedAt = Stopwatch.GetTimestamp();
             await mainViewModel.PrimeAsync(startupSettings, minecraftDirectoryStartupRecovery);
             var viewModelPrimedAt = Stopwatch.GetTimestamp();
@@ -655,6 +665,12 @@ public partial class App : System.Windows.Application
         CultureInfo.CurrentUICulture = culture;
     }
 
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        isSessionEnding = true;
+        base.OnSessionEnding(e);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         if (isUpdateApplyMode)
@@ -666,6 +682,7 @@ public partial class App : System.Windows.Application
         try
         {
             Log.Information("Launcher exit started. ExitCode={ExitCode}", e.ApplicationExitCode);
+            TryApplyDeferredLauncherUpdateOnExit();
             serviceProvider?.Dispose();
             Launcher.Infrastructure.DependencyInjection.ServiceCollectionExtensions.DisposeSharedInfrastructureResources();
             LauncherLogConfiguration.PruneOldLogFiles(
@@ -677,6 +694,22 @@ public partial class App : System.Windows.Application
         {
             Log.CloseAndFlush();
             base.OnExit(e);
+        }
+    }
+
+    private void TryApplyDeferredLauncherUpdateOnExit()
+    {
+        if (isSessionEnding || serviceProvider is null || !isMainViewModelInitialized)
+            return;
+
+        try
+        {
+            var mainViewModel = serviceProvider.GetService<MainViewModel>();
+            mainViewModel?.SettingsPage.Info.TryApplyStagedUpdateOnExit();
+        }
+        catch (Exception exception)
+        {
+            Log.Warning(exception, "Failed to start deferred launcher update on exit.");
         }
     }
 

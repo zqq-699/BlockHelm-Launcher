@@ -40,7 +40,8 @@ public sealed record LauncherUpdateInfo(
     DateTimeOffset? PublishedAt = null,
     IReadOnlyList<LauncherUpdateDownloadUrl>? DownloadUrls = null)
 {
-    public bool CanAutoInstall => AssetKind is LauncherUpdateAssetKind.WindowsX64Executable
+    public bool CanAutoInstall => AssetKind is LauncherUpdateAssetKind.WindowsExecutable
+            or LauncherUpdateAssetKind.WindowsX64Executable
         && SizeBytes > 0
         && Sha256.Length == 64
         && Sha256.All(Uri.IsHexDigit)

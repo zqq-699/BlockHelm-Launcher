@@ -35,4 +35,6 @@ public static class LauncherProjectLinks
     public const string GiteeRepositoryUrl = "https://gitee.com/" + GitHubOwner + "/" + GitHubRepositoryName;
     public const string GiteeUpdateManifestUrlTemplate = GiteeRepositoryUrl + "/raw/update-manifests/update/{0}/latest.json";
     public const string GitHubUpdateManifestUrlTemplate = "https://raw.githubusercontent.com/" + GitHubOwner + "/" + GitHubRepositoryName + "/update-manifests/update/{0}/latest.json";
+    public const string GiteeUpdateManifestV2UrlTemplate = GiteeRepositoryUrl + "/raw/update-manifests/update/{0}/latest.v2.json";
+    public const string GitHubUpdateManifestV2UrlTemplate = "https://raw.githubusercontent.com/" + GitHubOwner + "/" + GitHubRepositoryName + "/update-manifests/update/{0}/latest.v2.json";
 }

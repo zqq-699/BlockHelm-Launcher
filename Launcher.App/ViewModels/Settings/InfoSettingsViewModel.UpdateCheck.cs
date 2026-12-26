@@ -40,6 +40,9 @@ private async Task CheckUpdatesCoreAsync(UpdateCheckPresentation presentation)
             return;
 
         var channel = SelectedUpdateChannelOption?.Channel ?? LauncherDefaults.DefaultUpdateChannel;
+        var checkGeneration = updateCheckGeneration;
+        using var checkCts = new CancellationTokenSource();
+        activeUpdateCheckCts = checkCts;
         isUpdateCheckRunning = true;
         CheckUpdatesCommand.NotifyCanExecuteChanged();
         if (presentation is UpdateCheckPresentation.Manual)
@@ -61,7 +64,11 @@ private async Task CheckUpdatesCoreAsync(UpdateCheckPresentation presentation)
             LauncherUpdateCheckResult result;
             try
             {
-                result = await launcherUpdateService.CheckForUpdatesAsync(LauncherVersionText, channel);
+                result = await launcherUpdateService.CheckForUpdatesAsync(LauncherVersionText, channel, checkCts.Token);
+            }
+            catch (OperationCanceledException) when (checkCts.IsCancellationRequested)
+            {
+                return;
             }
             catch (Exception exception)
             {
@@ -78,6 +85,15 @@ private async Task CheckUpdatesCoreAsync(UpdateCheckPresentation presentation)
                         channel);
                 }
 
+                return;
+            }
+
+            if (checkGeneration != updateCheckGeneration
+                || (SelectedUpdateChannelOption?.Channel ?? LauncherDefaults.DefaultUpdateChannel) != channel)
+            {
+                logger.LogInformation(
+                    "Discarding stale launcher update check result because the update channel changed. CheckedChannel={CheckedChannel}",
+                    channel);
                 return;
             }
 
@@ -101,6 +117,13 @@ private async Task CheckUpdatesCoreAsync(UpdateCheckPresentation presentation)
 
             if (!result.IsUpdateAvailable || result.Update is null)
             {
+                availableUpdate = null;
+                userRequestedBackgroundDownload = false;
+                pendingRestartForUpdate = false;
+                launcherSelfUpdateService.CancelStagedUpdate();
+                if (!isUpdateDialogPreview)
+                    IsStagedUpdateReady = false;
+
                 if (presentation is UpdateCheckPresentation.Manual)
                 {
                     ReportVisibleStatus(Strings.Status_LauncherAlreadyLatest);
@@ -125,10 +148,27 @@ private async Task CheckUpdatesCoreAsync(UpdateCheckPresentation presentation)
                     result.Update.DisplayVersion);
             }
 
+            var isDifferentTargetUpdate = availableUpdate is not null
+                && (!string.Equals(availableUpdate.Version, result.Update.Version, StringComparison.Ordinal)
+                    || !string.Equals(availableUpdate.Sha256, result.Update.Sha256, StringComparison.OrdinalIgnoreCase));
+            if (isDifferentTargetUpdate
+                && !launcherSelfUpdateService.IsUpdateStaged(result.Update)
+                && (!AutoUpdateEnabled || !result.Update.CanAutoInstall))
+            {
+                userRequestedBackgroundDownload = false;
+                pendingRestartForUpdate = false;
+                launcherSelfUpdateService.CancelStagedUpdate();
+            }
+
             ShowUpdateAvailableDialog(result.Update);
+
+            if (AutoUpdateEnabled && result.Update.CanAutoInstall)
+                StartBackgroundStaging(result.Update);
         }
         finally
         {
+            if (ReferenceEquals(activeUpdateCheckCts, checkCts))
+                activeUpdateCheckCts = null;
             if (presentation is UpdateCheckPresentation.Manual)
                 IsCheckingUpdates = false;
 

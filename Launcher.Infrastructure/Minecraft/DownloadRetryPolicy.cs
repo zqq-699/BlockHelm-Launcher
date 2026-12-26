@@ -38,6 +38,14 @@ internal sealed record DownloadRetryOptions
         SlowBodyReadThreshold = null
     };
 
+    public static DownloadRetryOptions LauncherUpdate { get; } = new()
+    {
+        MaxAttemptsPerSource = 2,
+        MaxFileAttemptsPerSource = 2,
+        MaxRedirects = 10,
+        RequireHttps = true
+    };
+
     public int MaxAttemptsPerSource { get; init; } = 4;
     // Deferring a cooling source does not consume an actual file attempt.
     public int MaxFileAttemptsPerSource { get; init; } = 4;
@@ -53,6 +61,7 @@ internal sealed record DownloadRetryOptions
     public TimeSpan ThrottleRetryDelay { get; init; } = TimeSpan.FromSeconds(2);
     public TimeSpan MaximumRetryDelay { get; init; } = TimeSpan.FromMilliseconds(1400);
     public int MaxRedirects { get; init; } = 20;
+    public bool RequireHttps { get; init; }
 }
 
 internal enum DownloadFailureDisposition

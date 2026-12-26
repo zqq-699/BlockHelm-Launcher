@@ -46,6 +46,56 @@ public sealed class LauncherUpdateDialogContractTests
             (string?)button.Attribute("Content"));
     }
 
+    [Fact]
+    public void InfoPageExposesAutoUpdateSwitchAndUpdateDialogExposesBackgroundDownloadPage()
+    {
+        var infoDocument = XDocument.Load(Path.Combine(
+            FindRepositoryRoot(), "Launcher.App", "Views", "Settings", "InfoSettingsView.xaml"));
+        var toggle = Assert.Single(infoDocument.Descendants().Where(element =>
+            element.Name.LocalName == "CheckBox"
+            && (string?)element.Attribute("IsChecked") == "{Binding AutoUpdateEnabled, Mode=TwoWay}"));
+        Assert.Equal("{StaticResource LauncherSwitchToggleButtonStyle}", (string?)toggle.Attribute("Style"));
+        Assert.DoesNotContain(infoDocument.Descendants(), element =>
+            (string?)element.Attribute("Text") == "{x:Static res:Strings.Settings_AutoUpdateDescription}");
+
+        var restartButton = Assert.Single(infoDocument.Descendants().Where(element =>
+            element.Name.LocalName == "Button"
+            && (string?)element.Attribute("Command") == "{Binding RestartToApplyStagedUpdateCommand}"));
+        Assert.Equal("{x:Static res:Strings.Settings_RestartToApplyUpdateButton}", (string?)restartButton.Attribute("Content"));
+        var stagedPanel = restartButton.Ancestors().First(element =>
+            element.Name.LocalName == "StackPanel"
+            && (string?)element.Attribute("Visibility") == "{Binding IsStagedUpdateReady, Converter={StaticResource BooleanToMenuTextVisibilityConverter}}");
+        Assert.Contains(stagedPanel.Descendants(), element =>
+            element.Name.LocalName == "TextBlock"
+            && (string?)element.Attribute("Text") == "{x:Static res:Strings.Settings_StagedUpdateReadyLabel}");
+
+        var mainDocument = XDocument.Load(Path.Combine(
+            FindRepositoryRoot(), "Launcher.App", "Views", "Shell", "MainWindow.xaml"));
+        var dialog = Assert.Single(mainDocument.Descendants().Where(element =>
+            (string?)element.Attribute(Xaml + "Name") == "LauncherUpdateDialogHost"));
+        var laterButton = Assert.Single(dialog.Descendants().Where(element =>
+            element.Name.LocalName == "Button"
+            && (string?)element.Attribute("Command") == "{Binding CancelUpdateDialogCommand}"));
+        Assert.Equal("{x:Static res:Strings.Dialog_UpdateLaterButton}", (string?)laterButton.Attribute("Content"));
+
+        var backgroundButton = Assert.Single(dialog.Descendants().Where(element =>
+            element.Name.LocalName == "Button"
+            && (string?)element.Attribute("Command") == "{Binding MoveUpdateDownloadToBackgroundCommand}"));
+        Assert.Equal("{x:Static res:Strings.Dialog_UpdateBackgroundDownloadButton}", (string?)backgroundButton.Attribute("Content"));
+        Assert.Equal("{StaticResource LauncherDialogButtonStyle}", (string?)backgroundButton.Attribute("Style"));
+        var downloadFooter = backgroundButton.Parent!;
+        Assert.Single(downloadFooter.Elements().Where(element => element.Name.LocalName == "Button"));
+        var progressBar = Assert.Single(dialog.Descendants().Where(element =>
+            element.Name.LocalName == "ProgressBar"));
+        Assert.Equal("{StaticResource LauncherProgressBarStyle}", (string?)progressBar.Attribute("Style"));
+
+        var closeConfirmDialog = Assert.Single(mainDocument.Descendants().Where(element =>
+            (string?)element.Attribute(Xaml + "Name") == "DownloadCloseConfirmationDialogHost"));
+        var closeZIndex = int.Parse((string?)closeConfirmDialog.Attribute("Panel.ZIndex") ?? "0");
+        var updateZIndex = int.Parse((string?)dialog.Attribute("Panel.ZIndex") ?? "0");
+        Assert.True(closeZIndex > updateZIndex);
+    }
+
     private static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

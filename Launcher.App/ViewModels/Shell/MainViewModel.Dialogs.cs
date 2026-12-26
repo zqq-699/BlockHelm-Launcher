@@ -40,6 +40,13 @@ public sealed partial class MainViewModel
     {
         logger.LogInformation("Launcher close canceled because downloads are running.");
         IsDownloadCloseConfirmationDialogOpen = false;
+        SettingsPage.Info.CancelPendingRestartForUpdate();
+    }
+
+    partial void OnIsDownloadCloseConfirmationDialogOpenChanged(bool value)
+    {
+        if (!value && !isCloseConfirmed)
+            SettingsPage.Info.CancelPendingRestartForUpdate();
     }
 
     [RelayCommand]
