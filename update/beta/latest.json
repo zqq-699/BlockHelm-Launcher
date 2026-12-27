@@ -2,29 +2,29 @@
   "schemaVersion": 1,
   "appId": "BlockHelm-Launcher",
   "channel": "beta",
-  "versionName": "0.9.6-beta.1",
-  "versionCode": 90601,
-  "publishedAt": "2026-07-20T11:33:23Z",
+  "versionName": "0.12.1-beta.1",
+  "versionCode": 120101,
+  "publishedAt": "2026-12-27T07:20:10Z",
   "mandatory": false,
   "minSupportedVersionCode": 0,
-  "releaseNotes": "# Beta 0.9.6-beta.1\r\n\r\n* Add multiplayer lobby navigation, LAN world discovery, and Terracotta-backed lobby creation and joining.\r\n* Add server installation targets for supported modpacks, with safer loader provisioning and deployment rollback.\r\n* Improve Minecraft download scheduling, mirror fallback, integrity verification, repair coverage, and progress reporting.\r\n* Add strict Java compatibility selection and support split native directories required by newer Minecraft versions.\r\n* Improve resource browsing, local content management, download settings, diagnostics, backups, and launcher reliability.\r\n* Handle restricted CurseForge downloads with CDN fallbacks and improved concurrency control.\r\n* Remove update-manifest signing while retaining HTTPS source restrictions and executable size and SHA-256 validation. Older signed-manifest builds may require a manual update to this version.",
+  "releaseNotes": "# 测试版 0.12.1-beta.1\r\n\r\n## 新功能\r\n\r\n- 新增后台自动更新与全新更新界面：\r\n  - 「关于」设置页新增「自动更新」开关，新版本在后台下载完成后会显示「新版本已就绪」提示与「立即重启」按钮，也可在关闭启动器时自动完成更新。\r\n  - 升级更新弹窗交互，新增「稍后」选项与「正在下载更新」进度界面，下载过程中支持一键切换为「后台下载」，不再阻塞启动器正常使用。\r\n  - 更新清单升级至 v2 格式，支持按系统架构与发布方式匹配更新包。\r\n- 全面升级实例「导出整合包」：新增可视化文件树，支持按目录与文件自由勾选、展开折叠，自动标注常见内容分类并默认排除日志与缓存等冗余文件；导出进度接入全局「下载任务」，支持实时查看各阶段进度。\r\n- 统一整合包导入确认流程：本地选择、窗口拖拽以及资源中心在线安装整合包均统一弹出确认窗口，支持在导入前自定义实例名称并进行实时重名检测。\r\n- 主题设置新增「启动器字体」选择，支持切换系统已安装字体并实时生效。\r\n- 启动设置将「启动后最小化」升级为「启动游戏后的操作」，支持选择保持打开、最小化或退出启动器。\r\n- 内存设置新增三段式动态内存占用条与手动分配摘要；自动内存分配现可根据实例 Mod 数量与系统可用内存动态调节。\r\n- 实例概览页新增磁盘占用与 Mod、存档、资源包、光影等统计信息；自动选择 Java 时会高亮标注当前实际选中的运行时。\r\n- 二级侧边栏支持拖拽调整宽度并记住设置；存档管理支持通过文件选择器导入存档。\r\n- 侧边栏「下载任务」图标新增实时进度环动画与悬浮提示。\r\n- 新增系统网络环境与代理自动感知：切换 Windows 系统代理、PAC、VPN 或加速器后自动刷新，无需重启启动器。\r\n\r\n## 问题修复\r\n\r\n- 修复在非 NTFS 磁盘（如 exFAT / FAT32 移动存储设备）及 Windows OneDrive 同步目录（桌面/文档）下，游戏安装、启动、备份、重命名、清理、加载器安装与崩溃诊断导出失败的问题。\r\n- 修复 CurseForge 整合包导入时，部分资源包、光影等非 Mod 资源被错误放入 `mods` 目录的问题。\r\n- 修复第三方外置登录（如 LittleSkin / Blessing Skin）服务端元数据地址末尾斜杠与子路径跳转处理异常的问题，并修复单角色账号通过邮箱登录或重认证时失败的问题。\r\n- 修复微软账号登录、令牌刷新及拉取角色资料网络超时时被误判为“用户取消”的问题。\r\n- 修复导出整合包查询 Modrinth / CurseForge 接口超时时的错误分类问题。\r\n- 修复本地/在线整合包导入确认弹窗在识别或名称校验期间取消、换选文件可能导致的错导或误触发导入问题。\r\n\r\n## 优化改进\r\n\r\n- 全面优化界面控件与动效：新增下拉框原地展开/收起动画、滑块与开关按压动效，并统一折叠箭头图标、禁用态与开关轨道样式。\r\n- 资源中心前置依赖跳转新增过渡动画，优化设置页整体排版与深浅主题表面层次。\r\n- 更新内置 Mod 中文译名词库。",
   "assets": [
     {
       "platform": "windows",
       "arch": "x64",
       "packageType": "exe",
       "fileName": "BlockHelm_Launcher_x64.exe",
-      "size": 10715030,
-      "sha256": "c96d322e2b22b76dc279a671a8bc827180f66d981d86cd446eefc3eee0e6ab14",
+      "size": 20700409,
+      "sha256": "7813bf6de7115158349782b2be6420ad6d4f276315be5135be0cdff3c34c338e",
       "urls": [
         {
           "name": "gitee",
-          "url": "https://gitee.com/zqq-699/BlockHelm-Launcher/releases/download/v0.9.6-beta.1/BlockHelm_Launcher_x64.exe",
+          "url": "https://gitee.com/zqq-699/BlockHelm-Launcher/releases/download/v0.12.1-beta.1/BlockHelm_Launcher_x64.exe",
           "priority": 1
         },
         {
           "name": "github",
-          "url": "https://github.com/zqq-699/BlockHelm-Launcher/releases/download/v0.9.6-beta.1/BlockHelm_Launcher_x64.exe",
+          "url": "https://github.com/zqq-699/BlockHelm-Launcher/releases/download/v0.12.1-beta.1/BlockHelm_Launcher_x64.exe",
           "priority": 2
         }
       ]
