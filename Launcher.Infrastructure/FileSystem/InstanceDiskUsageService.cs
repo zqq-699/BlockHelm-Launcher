@@ -19,6 +19,7 @@
 
 using System.IO;
 using Launcher.Application.Services;
+using Launcher.Infrastructure.Minecraft;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -59,14 +60,14 @@ internal sealed class InstanceDiskUsageService(ILogger<InstanceDiskUsageService>
                 if (!current.Exists)
                     continue;
 
-                // 跳过重解析点/符号链接（含根目录本身），避免目录环或跨目录遍历。
-                if ((current.Attributes & FileAttributes.ReparsePoint) != 0)
+                // 仅跳过真正的符号链接/目录联接（含根目录本身），避免目录环或跨目录遍历，同时放行 OneDrive 云同步占位目录。
+                if (MinecraftPathGuard.IsLinkReparsePoint(current))
                     continue;
 
                 foreach (var entry in current.EnumerateFileSystemInfos())
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
+                    if ((entry.Attributes & FileAttributes.ReparsePoint) != 0 && ShouldSkipReparsePointEntry(entry))
                         continue;
 
                     if (entry is DirectoryInfo subDirectory)
@@ -101,5 +102,21 @@ internal sealed class InstanceDiskUsageService(ILogger<InstanceDiskUsageService>
         }
 
         return totalBytes;
+    }
+
+    private bool ShouldSkipReparsePointEntry(FileSystemInfo entry)
+    {
+        try
+        {
+            return MinecraftPathGuard.IsLinkReparsePoint(entry);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
+        {
+            logger.LogDebug(
+                exception,
+                "Skipped unreadable reparse point entry while calculating instance disk usage. Path={Path}",
+                entry.FullName);
+            return true;
+        }
     }
 }

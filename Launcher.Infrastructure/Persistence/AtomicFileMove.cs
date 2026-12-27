@@ -36,7 +36,7 @@ internal static class AtomicFileMove
             {
                 // Windows 的覆盖式移动会被仍打开的目标文件阻塞，即使读者允许删除共享。
                 if (overwrite && replaceOpenDestination && File.Exists(destination))
-                    File.Replace(source, destination, destinationBackupFileName: null);
+                    File.Replace(source, destination, destinationBackupFileName: null, ignoreMetadataErrors: true);
                 else
                     File.Move(source, destination, overwrite);
                 return true;

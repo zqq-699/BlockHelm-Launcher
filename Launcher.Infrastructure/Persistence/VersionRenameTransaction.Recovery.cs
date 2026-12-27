@@ -29,7 +29,7 @@ internal sealed partial class VersionRenameTransaction
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+                if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(directory))
                 {
                     logger.LogWarning(
                         "Pending instance rename recovery skipped a reparse point directory. Directory={Directory}",
@@ -161,7 +161,7 @@ internal sealed partial class VersionRenameTransaction
     {
         if (!Directory.Exists(sourceDirectory))
             throw new DirectoryNotFoundException($"Version directory not found: {sourceDirectory}");
-        if ((File.GetAttributes(sourceDirectory) & FileAttributes.ReparsePoint) != 0)
+        if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(sourceDirectory))
             throw new IOException($"Version directory must not be a reparse point: {sourceDirectory}");
         _ = InstanceVersionFiles.GetJsonPath(sourceDirectory, oldVersionName);
         if (!MinecraftDirectoryPath.Equals(sourceDirectory, destinationDirectory) && IsPathOccupied(destinationDirectory))

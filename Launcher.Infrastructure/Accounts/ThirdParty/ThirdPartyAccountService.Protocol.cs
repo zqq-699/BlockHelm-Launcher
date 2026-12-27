@@ -40,7 +40,13 @@ internal sealed partial class ThirdPartyAccountService
         {
             var location = values.FirstOrDefault();
             if (!string.IsNullOrWhiteSpace(location))
-                apiRoot = new Uri(responseUri, location);
+            {
+                // 首次探测为兼容拒绝尾斜杠的站点已剥离尾斜杠；未发生重定向时保留用户输入尾斜杠以正确解析相对 ALI。
+                var aliBaseUri = UrisEqual(responseUri, initialUri) && initialUri.AbsoluteUri.EndsWith("/", StringComparison.Ordinal)
+                    ? initialUri
+                    : responseUri;
+                apiRoot = new Uri(aliBaseUri, location);
+            }
         }
         EnsureHttps(apiRoot);
 
@@ -49,6 +55,7 @@ internal sealed partial class ThirdPartyAccountService
 
         var metadataUri = WithoutTrailingSlash(apiRoot);
         using var metadataResponse = await httpClient.GetAsync(metadataUri, cancellationToken).ConfigureAwait(false);
+        EnsureHttps(metadataResponse.RequestMessage?.RequestUri ?? metadataUri);
         if (!metadataResponse.IsSuccessStatusCode)
         {
             throw new ThirdPartyAccountLoginException(

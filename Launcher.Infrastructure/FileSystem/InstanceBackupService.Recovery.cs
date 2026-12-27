@@ -87,7 +87,7 @@ public sealed partial class InstanceBackupService
                 Path.GetDirectoryName(normalizedStagingDirectory),
                 versionsDirectory,
                 StringComparison.OrdinalIgnoreCase)
-            || (File.GetAttributes(normalizedStagingDirectory) & FileAttributes.ReparsePoint) != 0)
+            || Minecraft.MinecraftPathGuard.IsLinkReparsePoint(normalizedStagingDirectory))
         {
             logger.LogWarning(
                 "Restore staging was preserved because its path is unsafe. Directory={Directory}",

@@ -228,6 +228,158 @@ public sealed class DownloadLocalImportDialogViewModelTests : TestTempDirectory
         Assert.Equal("FreshPack", importService.LastPreferredInstanceName);
     }
 
+    [Fact]
+    public async Task OpeningConfirmDialogPreservesExternallyOccupiedDefaultNameImmediately()
+    {
+        var archivePath = CreateDummyArchive("occupied.mrpack");
+        var importService = new RecordingLocalModpackImportService(
+            ModpackRecognitionResult.Success("OccupiedPack"));
+        var tasksPage = new DownloadTasksPageViewModel(ImmediateUiDispatcher.Instance);
+        var viewModel = CreateViewModel(
+            importService,
+            tasksPage,
+            nameAvailabilityService: new StubNameAvailabilityService("OccupiedPack"));
+        viewModel.ApplyMinecraftDirectory(Path.Combine(TempRoot, ".minecraft"));
+
+        var handled = await viewModel.ImportDroppedFilesAsync([archivePath]);
+
+        Assert.True(handled);
+        Assert.True(viewModel.IsOpen);
+        Assert.True(viewModel.IsConfirmImportState);
+        Assert.Equal("OccupiedPack", viewModel.InstanceName);
+        Assert.True(viewModel.HasInstanceNameDuplicateMessage);
+        Assert.False(viewModel.ConfirmImportCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task ReservePendingInstanceNameBlocksDuplicateConfirmationUntilDisposed()
+    {
+        var importService = new RecordingLocalModpackImportService(
+            ModpackRecognitionResult.Success("OnlinePack"));
+        var tasksPage = new DownloadTasksPageViewModel(ImmediateUiDispatcher.Instance);
+        var viewModel = CreateViewModel(importService, tasksPage);
+
+        using (viewModel.ReservePendingInstanceName("OnlinePack"))
+        {
+            var confirmationTask = viewModel.RequestNameConfirmationAsync("pack.mrpack", "OnlinePack");
+            await WaitUntilAsync(() => viewModel.IsOpen && viewModel.IsConfirmImportState);
+
+            Assert.True(viewModel.HasInstanceNameDuplicateMessage);
+            Assert.False(viewModel.ConfirmImportCommand.CanExecute(null));
+
+            viewModel.CancelCommand.Execute(null);
+            Assert.Null(await confirmationTask);
+        }
+
+        var retryTask = viewModel.RequestNameConfirmationAsync("pack.mrpack", "OnlinePack");
+        await WaitUntilAsync(() => viewModel.IsOpen && viewModel.IsConfirmImportState);
+        Assert.False(viewModel.HasInstanceNameDuplicateMessage);
+        Assert.True(viewModel.ConfirmImportCommand.CanExecute(null));
+        await viewModel.ConfirmImportCommand.ExecuteAsync(null);
+        Assert.Equal("OnlinePack", await retryTask);
+    }
+
+    [Fact]
+    public async Task ConfirmSelectionSwitchesToUnrecognizedWhenRecognitionThrows()
+    {
+        var archivePath = CreateDummyArchive("broken.mrpack");
+        var importService = new RecordingLocalModpackImportService(
+            ModpackRecognitionResult.Success("BrokenPack"),
+            recognizeAsync: _ => throw new IOException("Corrupted archive"));
+        var tasksPage = new DownloadTasksPageViewModel(ImmediateUiDispatcher.Instance);
+        var viewModel = CreateViewModel(importService, tasksPage);
+        viewModel.Open();
+        Assert.True(viewModel.ApplyDroppedFiles([archivePath]));
+
+        await viewModel.ConfirmImportCommand.ExecuteAsync(null);
+
+        Assert.True(viewModel.IsUnrecognizedState);
+        Assert.False(viewModel.IsImporting);
+    }
+
+    [Fact]
+    public async Task CancelingDuringRecognitionDisablesPickerAndIgnoresStaleRecognitionResult()
+    {
+        var archiveA = CreateDummyArchive("pack-a.mrpack");
+        var archiveB = CreateDummyArchive("pack-b.mrpack");
+        var recognitionStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowRecognitionFinish = new TaskCompletionSource<ModpackRecognitionResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var receivedToken = CancellationToken.None;
+        var importService = new RecordingLocalModpackImportService(
+            ModpackRecognitionResult.Success("PackA"),
+            recognizeAsync: (_, token) =>
+            {
+                receivedToken = token;
+                recognitionStarted.TrySetResult();
+                return allowRecognitionFinish.Task;
+            });
+        var tasksPage = new DownloadTasksPageViewModel(ImmediateUiDispatcher.Instance);
+        var viewModel = CreateViewModel(importService, tasksPage);
+        viewModel.Open();
+        Assert.True(viewModel.ApplyDroppedFiles([archiveA]));
+
+        var confirmTask = viewModel.ConfirmImportCommand.ExecuteAsync(null);
+        await recognitionStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(viewModel.IsImporting);
+        Assert.False(viewModel.SelectFileCommand.CanExecute(null));
+
+        viewModel.CancelCommand.Execute(null);
+        Assert.True(receivedToken.IsCancellationRequested);
+        Assert.False(viewModel.IsOpen);
+        Assert.False(viewModel.IsImporting);
+
+        viewModel.Open();
+        Assert.True(viewModel.ApplyDroppedFiles([archiveB]));
+        allowRecognitionFinish.TrySetResult(ModpackRecognitionResult.Success("PackA"));
+        await confirmTask;
+
+        Assert.True(viewModel.IsSelectionState);
+        Assert.Equal(Path.GetFullPath(archiveB), viewModel.SelectedFilePath);
+        Assert.Equal("pack-b.mrpack", viewModel.SelectedFileName);
+        Assert.False(viewModel.IsImporting);
+        Assert.True(viewModel.SelectFileCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task CancelingDuringNameAvailabilityCheckPreventsStartingImport()
+    {
+        var checkStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var blockCheck = false;
+        var availabilityService = new StubNameAvailabilityService(
+            checkAsync: async (_, token) =>
+            {
+                if (!blockCheck)
+                    return InstanceInstallNameAvailability.Available;
+
+                checkStarted.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return InstanceInstallNameAvailability.Available;
+            });
+        var importService = new RecordingLocalModpackImportService(
+            ModpackRecognitionResult.Success("OnlinePack"));
+        var tasksPage = new DownloadTasksPageViewModel(ImmediateUiDispatcher.Instance);
+        var viewModel = CreateViewModel(
+            importService,
+            tasksPage,
+            nameAvailabilityService: availabilityService);
+        viewModel.ApplyMinecraftDirectory(Path.Combine(TempRoot, ".minecraft"));
+
+        var confirmationTask = viewModel.RequestNameConfirmationAsync("online.mrpack", "OnlinePack");
+        await WaitUntilAsync(() => viewModel.IsOpen && viewModel.IsConfirmImportState && !viewModel.IsCheckingInstanceNameAvailability);
+
+        blockCheck = true;
+        var confirmTask = viewModel.ConfirmImportCommand.ExecuteAsync(null);
+        await checkStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        viewModel.CancelCommand.Execute(null);
+        await confirmTask;
+
+        Assert.Null(await confirmationTask);
+        Assert.Equal(0, importService.ImportCallCount);
+        Assert.Empty(tasksPage.Tasks);
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
@@ -270,23 +422,46 @@ public sealed class DownloadLocalImportDialogViewModelTests : TestTempDirectory
             instanceInstallNameAvailabilityService: nameAvailabilityService);
     }
 
-    private sealed class StubNameAvailabilityService(params string[] occupiedNames)
-        : IInstanceInstallNameAvailabilityService
+    private sealed class StubNameAvailabilityService : IInstanceInstallNameAvailabilityService
     {
-        private readonly HashSet<string> occupied = new(occupiedNames, StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> occupied;
+        private readonly Func<string, CancellationToken, Task<InstanceInstallNameAvailability>>? checkAsync;
+
+        public StubNameAvailabilityService(params string[] occupiedNames)
+        {
+            occupied = new HashSet<string>(occupiedNames, StringComparer.OrdinalIgnoreCase);
+        }
+
+        public StubNameAvailabilityService(
+            Func<string, CancellationToken, Task<InstanceInstallNameAvailability>> checkAsync)
+        {
+            occupied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            this.checkAsync = checkAsync;
+        }
 
         public Task<InstanceInstallNameAvailability> CheckAsync(
             string minecraftDirectory,
             string instanceName,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult(occupied.Contains(instanceName.Trim())
-                ? InstanceInstallNameAvailability.Occupied
-                : InstanceInstallNameAvailability.Available);
+            checkAsync is not null
+                ? checkAsync(instanceName, cancellationToken)
+                : Task.FromResult(occupied.Contains(instanceName.Trim())
+                    ? InstanceInstallNameAvailability.Occupied
+                    : InstanceInstallNameAvailability.Available);
     }
 
-    private sealed class RecordingLocalModpackImportService(ModpackRecognitionResult recognitionResult)
+    private sealed class RecordingLocalModpackImportService(
+        ModpackRecognitionResult recognitionResult,
+        Func<string, CancellationToken, Task<ModpackRecognitionResult>>? recognizeAsync = null)
         : ILocalModpackImportService
     {
+        public RecordingLocalModpackImportService(
+            ModpackRecognitionResult recognitionResult,
+            Func<string, Task<ModpackRecognitionResult>> recognizeAsync)
+            : this(recognitionResult, (path, _) => recognizeAsync(path))
+        {
+        }
+
         public int ImportCallCount { get; private set; }
         public string? LastPreferredInstanceName { get; private set; }
         public TaskCompletionSource ImportStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -294,7 +469,9 @@ public sealed class DownloadLocalImportDialogViewModelTests : TestTempDirectory
         public Task<ModpackRecognitionResult> RecognizeArchiveAsync(
             string archivePath,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult(recognitionResult);
+            recognizeAsync is not null
+                ? recognizeAsync(archivePath, cancellationToken)
+                : Task.FromResult(recognitionResult);
 
         public Task<ModpackImportResult> ImportFromArchiveAsync(
             string archivePath,

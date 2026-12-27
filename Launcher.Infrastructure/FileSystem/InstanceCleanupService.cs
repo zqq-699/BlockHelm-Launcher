@@ -77,7 +77,9 @@ internal sealed class InstanceCleanupService(InstanceActivityCoordinator activit
     {
         if (HasReparsePoint(root, path)) return;
         var info = new FileInfo(path);
-        if (!info.Exists || (info.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+        if (!info.Exists
+            || (info.Attributes & FileAttributes.Directory) != 0
+            || MinecraftPathGuard.IsLinkReparsePoint(info))
             return;
         var relativePath = Path.GetRelativePath(root, path);
         entries.Add(new(category, relativePath, info.Length, info.LastWriteTimeUtc.Ticks, relativePath));
@@ -132,7 +134,8 @@ internal sealed class InstanceCleanupService(InstanceActivityCoordinator activit
         if (!File.Exists(path))
             return false;
         var attributes = File.GetAttributes(path);
-        if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+        if ((attributes & FileAttributes.Directory) != 0
+            || MinecraftPathGuard.IsLinkReparsePoint(path, attributes))
             return false;
 
         using (var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None, 1))
@@ -225,7 +228,7 @@ internal sealed class InstanceCleanupService(InstanceActivityCoordinator activit
         var parent = Path.GetDirectoryName(root);
         if (!MinecraftDirectoryPath.Equals(root, instance.InstanceDirectory)
             || !Directory.Exists(root)
-            || (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0
+            || MinecraftPathGuard.IsLinkReparsePoint(root)
             || !InstanceDirectoryClassifier.IsInstanceDirectory(root)
             || !string.Equals(Path.GetFileName(parent), "versions", StringComparison.OrdinalIgnoreCase)
             || !string.Equals(Path.GetFileName(root), instance.VersionName, StringComparison.OrdinalIgnoreCase))

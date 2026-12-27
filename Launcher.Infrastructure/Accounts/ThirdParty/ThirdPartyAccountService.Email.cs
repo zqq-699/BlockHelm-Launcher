@@ -150,11 +150,14 @@ internal sealed partial class ThirdPartyAccountService
                 throw new ThirdPartyAccountLoginException(ThirdPartyAccountLoginFailureReason.ProfileMissing, "The selected profile no longer belongs to the account.");
             }
 
-            var tokens = await BindEmailProfileAsync(
-                pending.ApiRoot,
-                authentication,
-                profile,
-                cancellationToken).ConfigureAwait(false);
+            var tokens = authentication.SelectedProfile is not null
+                && string.Equals(NormalizeUuid(authentication.SelectedProfile.Uuid), normalizedUuid, StringComparison.OrdinalIgnoreCase)
+                ? new ThirdPartyAccountTokens(authentication.AccessToken, authentication.ClientToken)
+                : await BindEmailProfileAsync(
+                    pending.ApiRoot,
+                    authentication,
+                    profile,
+                    cancellationToken).ConfigureAwait(false);
             var accountId = CreateAccountId(pending.NormalizedApiRoot, profile.Uuid);
             try
             {
@@ -179,6 +182,26 @@ internal sealed partial class ThirdPartyAccountService
             return snapshot is { IsAvailable: true }
                 ? AccountMapper.WithThirdPartyProfile(account, snapshot.ProfileName!, snapshot.AvatarSource, snapshot.Skin, snapshot.Cape)
                 : AccountMapper.WithThirdPartyProfile(account, profile.Name, null, null, null);
+        }
+        catch (ThirdPartyAccountLoginException)
+        {
+            throw;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new ThirdPartyAccountLoginException(ThirdPartyAccountLoginFailureReason.ServerUnavailable, "The authentication server request timed out.");
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new ThirdPartyAccountLoginException(ThirdPartyAccountLoginFailureReason.ServerUnavailable, "The authentication server is unavailable.", exception);
+        }
+        catch (JsonException exception)
+        {
+            throw new ThirdPartyAccountLoginException(ThirdPartyAccountLoginFailureReason.InvalidResponse, "The authentication server returned invalid JSON.", exception);
         }
         finally
         {

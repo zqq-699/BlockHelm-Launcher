@@ -128,4 +128,14 @@ public sealed class MicrosoftAuthProviderTests
         Assert.Equal(502, details.HttpStatus);
         Assert.DoesNotContain(secret, details.ToString());
     }
+
+    [Fact]
+    public void HttpTimeoutOperationCanceledExceptionMapsToServerUnavailable()
+    {
+        var timeoutException = new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.");
+
+        var translated = MicrosoftAuthProvider.TranslateAuthenticationException(timeoutException);
+
+        Assert.Equal(LaunchAccountSessionFailureReason.AuthenticationServerUnavailable, translated.Reason);
+    }
 }

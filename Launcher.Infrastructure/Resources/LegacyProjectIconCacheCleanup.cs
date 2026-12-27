@@ -53,7 +53,7 @@ public sealed class LegacyProjectIconCacheCleanup(
             {
                 var managed = ManagedCacheFile.IsMatch(file.Name)
                     || (includeTrialThumbnails && TrialThumbnail.IsMatch(file.Name));
-                if (!managed || (file.Attributes & FileAttributes.ReparsePoint) != 0)
+                if (!managed || MinecraftPathGuard.IsLinkReparsePoint(file))
                     continue;
 
                 try

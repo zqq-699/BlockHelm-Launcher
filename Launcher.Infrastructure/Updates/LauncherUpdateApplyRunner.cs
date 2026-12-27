@@ -695,7 +695,7 @@ internal sealed class LauncherUpdateFileOperations : ILauncherUpdateFileOperatio
         TryClearReadOnly(targetPath);
         if (!string.IsNullOrWhiteSpace(destinationBackupPath))
             TryClearReadOnly(destinationBackupPath);
-        File.Replace(sourcePath, targetPath, destinationBackupPath);
+        File.Replace(sourcePath, targetPath, destinationBackupPath, ignoreMetadataErrors: true);
     }
 
     public void WriteTransaction(LauncherUpdateTransaction transaction)
@@ -710,7 +710,7 @@ internal sealed class LauncherUpdateFileOperations : ILauncherUpdateFileOperatio
                 if (File.Exists(transaction.MarkerPath))
                 {
                     TryClearReadOnly(transaction.MarkerPath);
-                    File.Replace(temporaryPath, transaction.MarkerPath, destinationBackupFileName: null);
+                    File.Replace(temporaryPath, transaction.MarkerPath, destinationBackupFileName: null, ignoreMetadataErrors: true);
                 }
                 else
                 {

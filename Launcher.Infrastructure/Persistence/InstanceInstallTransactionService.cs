@@ -185,7 +185,7 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
     {
         if (!Directory.Exists(directory))
             throw new DirectoryNotFoundException($"{description} is missing: {directory}");
-        if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+        if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(directory))
             throw new IOException($"{description} must not be a reparse point: {directory}");
     }
 
@@ -209,7 +209,7 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
             current = Path.Combine(current, segment);
             if (!Directory.Exists(current))
                 continue;
-            if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+            if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(current))
                 throw new IOException($"{description} contains a reparse point: {current}");
         }
     }
@@ -305,7 +305,7 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
             try
             {
                 if (!Directory.Exists(FinalDirectory)
-                    || (File.GetAttributes(FinalDirectory) & FileAttributes.ReparsePoint) != 0)
+                    || Minecraft.MinecraftPathGuard.IsLinkReparsePoint(FinalDirectory))
                 {
                     return Task.CompletedTask;
                 }
@@ -338,7 +338,7 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
                 cancellationToken).ConfigureAwait(false);
             await ReleasePendingLockAsync().ConfigureAwait(false);
             if (Directory.Exists(PendingDirectory)
-                && (File.GetAttributes(PendingDirectory) & FileAttributes.ReparsePoint) == 0)
+                && !Minecraft.MinecraftPathGuard.IsLinkReparsePoint(PendingDirectory))
             {
                 TryDeleteTree(PendingDirectory, logger);
             }
@@ -397,7 +397,7 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
         {
             if (!Directory.Exists(PendingDirectory))
                 throw new DirectoryNotFoundException($"Install staging directory is missing: {PendingDirectory}");
-            if ((File.GetAttributes(PendingDirectory) & FileAttributes.ReparsePoint) != 0)
+            if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(PendingDirectory))
                 throw new IOException("Install staging directory must not be a reparse point.");
             EnsureNoReparsePoints(PendingDirectory);
 
@@ -418,7 +418,7 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
             foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
             {
                 var attributes = File.GetAttributes(entry);
-                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(entry, attributes))
                     throw new IOException($"Install staging content must not contain reparse points: {entry}");
                 if ((attributes & FileAttributes.Directory) != 0)
                     EnsureNoReparsePoints(entry);
@@ -442,7 +442,7 @@ public sealed class InstanceInstallTransactionService : IInstanceInstallTransact
     {
         if (!Directory.Exists(path))
             return;
-        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+        if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(path))
         {
             Directory.Delete(path, recursive: false);
             return;

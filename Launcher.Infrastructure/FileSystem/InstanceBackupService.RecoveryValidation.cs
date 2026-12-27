@@ -75,7 +75,7 @@ public sealed partial class InstanceBackupService
         {
             var markerPath = Path.Combine(stagingDirectory, RestoreMarkerFileName);
             if (!File.Exists(markerPath)
-                || (File.GetAttributes(markerPath) & FileAttributes.ReparsePoint) != 0)
+                || Minecraft.MinecraftPathGuard.IsLinkReparsePoint(markerPath))
             {
                 return false;
             }
@@ -110,13 +110,13 @@ public sealed partial class InstanceBackupService
     private static void TryDeleteLegacyRestoreOwner(string directory)
     {
         if (!Directory.Exists(directory)
-            || (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+            || Minecraft.MinecraftPathGuard.IsLinkReparsePoint(directory))
             return;
         var ownerPath = GetRestoreOwnerPath(directory);
         try
         {
             if (File.Exists(ownerPath)
-                && (File.GetAttributes(ownerPath) & FileAttributes.ReparsePoint) == 0)
+                && !Minecraft.MinecraftPathGuard.IsLinkReparsePoint(ownerPath))
                 File.Delete(ownerPath);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

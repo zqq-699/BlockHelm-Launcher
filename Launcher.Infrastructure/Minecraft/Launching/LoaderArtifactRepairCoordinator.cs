@@ -394,7 +394,7 @@ internal sealed class LoaderArtifactRepairCoordinator
                 snapshots[destination] = new PublicationSnapshot(destination, BackupPath: null, managedRoot);
                 return;
             }
-            if ((File.GetAttributes(destination) & FileAttributes.ReparsePoint) != 0)
+            if (MinecraftPathGuard.IsLinkReparsePoint(destination))
                 throw new InvalidDataException($"Managed publication destination is a reparse point: {destination}");
             Directory.CreateDirectory(backupDirectory);
             var backup = Path.Combine(backupDirectory, $"{snapshots.Count:D4}-{Guid.NewGuid():N}.bak");

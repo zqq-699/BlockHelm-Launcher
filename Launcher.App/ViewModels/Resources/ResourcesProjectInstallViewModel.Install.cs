@@ -257,11 +257,15 @@ internal async Task InstallAsync(
                 return;
         }
 
+        using var pendingNameReservation = !string.IsNullOrWhiteSpace(confirmedInstanceName)
+            ? confirmationArgs.ReservePendingInstanceName?.Invoke(confirmedInstanceName)
+            : null;
+
         // 整合包导入拥有独立的安装、清理和手动下载结果，本层只映射页面事件与反馈。
         if (!TryBeginInstall(
                 context,
                 nameof(ResourceProjectInstallationTargetKind.NewModpackInstance),
-                string.Empty))
+                confirmedInstanceName?.Trim() ?? string.Empty))
         {
             ReportDuplicateInstall(context);
             return;
@@ -375,7 +379,7 @@ internal async Task InstallAsync(
             reportStatus(Strings.Status_ResourceProjectInstanceDestinationInvalid);
             return;
         }
-        var instanceIdentity = string.IsNullOrWhiteSpace(instance.InstanceDirectory)
+        var instanceIdentity = !string.IsNullOrWhiteSpace(instance.InstanceDirectory)
             ? NormalizeTargetPath(instance.InstanceDirectory)
             : instance.InstanceDirectory;
         if (!TryBeginInstall(

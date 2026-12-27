@@ -114,7 +114,7 @@ internal sealed partial class VersionRenameTransaction
         catch (Exception moveException)
         {
             if (!Directory.Exists(sourceDirectory)
-                || (File.GetAttributes(sourceDirectory) & FileAttributes.ReparsePoint) != 0)
+                || Minecraft.MinecraftPathGuard.IsLinkReparsePoint(sourceDirectory))
             {
                 throw;
             }

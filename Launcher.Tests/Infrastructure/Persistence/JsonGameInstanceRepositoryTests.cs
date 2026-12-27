@@ -332,6 +332,44 @@ public sealed class JsonGameInstanceRepositoryTests : TestTempDirectory
         Assert.True(File.Exists(Path.Combine(stagedDirectory, PendingInstanceDeletionDirectory.AbortedMarkerFileName)));
     }
 
+    [Fact]
+    public async Task TryDeleteStagedVersionDirectoryPermanentFallbackClearsReadOnlyAttributes()
+    {
+        var (settings, settingsService) = CreateSettings();
+        var stagedDirectory = Path.Combine(
+            settings.MinecraftDirectory,
+            "versions",
+            ".bhl-delete-pending-ReadOnlyTest-a83f21c4");
+        var nestedDirectory = Path.Combine(stagedDirectory, "config");
+        Directory.CreateDirectory(nestedDirectory);
+        var readOnlyFile = Path.Combine(nestedDirectory, "locked.txt");
+        await File.WriteAllTextAsync(readOnlyFile, "data");
+        File.SetAttributes(readOnlyFile, FileAttributes.ReadOnly);
+        WriteDeletionMarker(stagedDirectory, "ReadOnlyTest", "a83f21c4000000000000000000000000");
+
+        var repository = new JsonGameInstanceRepository(
+            settingsService,
+            logger: null,
+            moveDirectoryAsync: null,
+            deletionGuidFactory: null,
+            stageDeletionMove: null,
+            deleteStagedDirectory: null,
+            recycleStagedDirectory: _ => throw new IOException("Recycle bin is unavailable."));
+
+        try
+        {
+            Assert.True(await repository.TryDeleteStagedVersionDirectoryAsync(
+                settings.MinecraftDirectory,
+                stagedDirectory));
+            Assert.False(Directory.Exists(stagedDirectory));
+        }
+        finally
+        {
+            if (File.Exists(readOnlyFile))
+                File.SetAttributes(readOnlyFile, FileAttributes.Normal);
+        }
+    }
+
     private static void WriteDeletionMarker(string directory, string versionName, string transactionId, int schemaVersion = 4, bool wasQuarantined = false)
     {
         File.WriteAllText(

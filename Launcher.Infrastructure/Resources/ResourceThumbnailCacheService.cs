@@ -12,6 +12,7 @@ using System.Text.Json;
 using Launcher.Application.Services;
 using Launcher.Domain.Models;
 using Launcher.Infrastructure.FileSystem;
+using Launcher.Infrastructure.Minecraft;
 using Launcher.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging;
 
@@ -271,7 +272,7 @@ public sealed class ResourceThumbnailCacheService
         var images = new DirectoryInfo(imageDirectory).EnumerateFiles("*.png")
             .Where(file => file.Name.Length == ImageHashLength + ".png".Length
                 && file.Name[..ImageHashLength].All(Uri.IsHexDigit)
-                && (file.Attributes & FileAttributes.ReparsePoint) == 0)
+                && !MinecraftPathGuard.IsLinkReparsePoint(file))
             .ToArray();
         cacheSizeBytes = images.Sum(file => file.Length);
         imagesAddedSinceScan = 0;

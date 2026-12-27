@@ -506,8 +506,11 @@ internal sealed class GameFileIntegrityService : IGameFileIntegrityService
     {
         try
         {
-            return File.Exists(path)
-                && (File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0;
+            if (!File.Exists(path))
+                return false;
+            var attributes = File.GetAttributes(path);
+            return (attributes & FileAttributes.Directory) == 0
+                && !MinecraftPathGuard.IsLinkReparsePoint(path, attributes);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -977,7 +980,9 @@ internal static class GameFileManifestValidator
             return false;
         try
         {
-            return (File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0;
+            var attributes = File.GetAttributes(path);
+            return (attributes & FileAttributes.Directory) == 0
+                && !MinecraftPathGuard.IsLinkReparsePoint(path, attributes);
         }
         catch (IOException)
         {

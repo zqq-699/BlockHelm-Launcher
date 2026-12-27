@@ -144,7 +144,7 @@ public sealed partial class InstanceBackupService
                                 InstanceBackupFailureReason.InstanceDirectoryNotFound,
                                 "Instance directory does not exist.");
                         }
-                        if ((File.GetAttributes(normalizedInstanceDirectory) & FileAttributes.ReparsePoint) != 0)
+                        if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(normalizedInstanceDirectory))
                         {
                             throw new InvalidDataException("Instance directory must not be a reparse point.");
                         }

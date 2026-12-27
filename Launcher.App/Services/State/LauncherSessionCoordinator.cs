@@ -340,6 +340,7 @@ public sealed class LauncherSessionCoordinator : IDisposable
             args.SourceDisplayName,
             args.DefaultInstanceName,
             args.CancellationToken);
+        args.ReservePendingInstanceName = downloadPage.LocalImportDialog.ReservePendingInstanceName;
     }
 
     private void ResourcesPage_ModpackManualDownloadsRequested(

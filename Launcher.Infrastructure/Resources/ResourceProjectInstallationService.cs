@@ -480,7 +480,7 @@ public sealed class ResourceProjectInstallationService : IResourceProjectInstall
     {
         try
         {
-            if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+            if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(directory))
                 return false;
             var marker = JsonSerializer.Deserialize<ResourceInstallWorkspaceMarker>(
                 File.ReadAllText(Path.Combine(directory, MarkerFileName)),
@@ -522,7 +522,7 @@ public sealed class ResourceProjectInstallationService : IResourceProjectInstall
     private static void DeleteTreeWithoutFollowingReparsePoints(string path)
     {
         var attributes = File.GetAttributes(path);
-        if ((attributes & FileAttributes.ReparsePoint) != 0)
+        if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(path, attributes))
         {
             Directory.Delete(path, recursive: false);
             return;

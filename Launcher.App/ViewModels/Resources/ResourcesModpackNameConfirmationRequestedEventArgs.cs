@@ -18,4 +18,6 @@ public sealed class ResourcesModpackNameConfirmationRequestedEventArgs(
     public CancellationToken CancellationToken { get; } = cancellationToken;
 
     public Task<string?>? ConfirmationTask { get; set; }
+
+    public Func<string, IDisposable>? ReservePendingInstanceName { get; set; }
 }

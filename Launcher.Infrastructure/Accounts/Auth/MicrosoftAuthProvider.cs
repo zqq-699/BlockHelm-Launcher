@@ -141,7 +141,7 @@ internal sealed class MicrosoftAuthProvider
                 authentication.Session.UUID,
                 accessToken);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -202,7 +202,7 @@ internal sealed class MicrosoftAuthProvider
                 authentication.Session.UUID,
                 accessToken);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -288,7 +288,7 @@ internal sealed class MicrosoftAuthProvider
             handler.AccountManager.SaveAccounts();
             return accessToken;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -701,6 +701,10 @@ internal sealed class MicrosoftAuthProvider
             HttpRequestException => new MicrosoftAccountAuthenticationException(
                 LaunchAccountSessionFailureReason.AuthenticationServerUnavailable,
                 "Microsoft authentication services are unavailable.",
+                exception),
+            OperationCanceledException => new MicrosoftAccountAuthenticationException(
+                LaunchAccountSessionFailureReason.AuthenticationServerUnavailable,
+                "Microsoft authentication services timed out.",
                 exception),
             JsonException => new MicrosoftAccountAuthenticationException(
                 LaunchAccountSessionFailureReason.InvalidAuthenticationResponse,

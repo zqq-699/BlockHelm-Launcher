@@ -58,7 +58,7 @@ public sealed partial class InstanceBackupService
     {
         cancellationToken.ThrowIfCancellationRequested();
         var directoryAttributes = File.GetAttributes(directory);
-        if ((directoryAttributes & FileAttributes.ReparsePoint) != 0)
+        if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(directory, directoryAttributes))
             throw new InvalidDataException($"Instance backup cannot include a reparse point: {directory}");
 
         foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
@@ -66,7 +66,7 @@ public sealed partial class InstanceBackupService
             cancellationToken.ThrowIfCancellationRequested();
 
             var attributes = File.GetAttributes(entry);
-            if ((attributes & FileAttributes.ReparsePoint) != 0)
+            if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(entry, attributes))
                 throw new InvalidDataException($"Instance backup cannot include a reparse point: {entry}");
             if ((attributes & FileAttributes.Directory) != 0)
             {

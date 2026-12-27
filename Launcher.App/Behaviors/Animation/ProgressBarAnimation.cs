@@ -99,6 +99,7 @@ public static class ProgressBarAnimation
         progressBar.Unloaded -= ProgressBar_Unloaded;
         progressBar.SizeChanged -= ProgressBar_SizeChanged;
         progressBar.ValueChanged -= ProgressBar_ValueChanged;
+        SetAnimationVersion(progressBar, GetAnimationVersion(progressBar) + 1);
         progressBar.BeginAnimation(AnimatedWidthProperty, null);
     }
 
@@ -111,7 +112,10 @@ public static class ProgressBarAnimation
     private static void ProgressBar_Unloaded(object sender, RoutedEventArgs e)
     {
         if (sender is ProgressBar progressBar)
+        {
+            SetAnimationVersion(progressBar, GetAnimationVersion(progressBar) + 1);
             progressBar.BeginAnimation(AnimatedWidthProperty, null);
+        }
     }
 
     private static void ProgressBar_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -136,6 +140,7 @@ public static class ProgressBarAnimation
             || (!GetAnimateDecrease(progressBar) && targetWidth <= currentWidth)
             || Math.Abs(targetWidth - currentWidth) < 0.5)
         {
+            SetAnimationVersion(progressBar, GetAnimationVersion(progressBar) + 1);
             progressBar.BeginAnimation(AnimatedWidthProperty, null);
             SetAnimatedWidth(progressBar, targetWidth);
             return;
@@ -143,6 +148,9 @@ public static class ProgressBarAnimation
 
         var animationVersion = GetAnimationVersion(progressBar) + 1;
         SetAnimationVersion(progressBar, animationVersion);
+
+        // 先将基值写入目标宽度，避免 FillBehavior.Stop 结束瞬间回落到旧基值导致单帧闪回。
+        SetAnimatedWidth(progressBar, targetWidth);
 
         var durationMilliseconds = Math.Clamp(GetDurationMilliseconds(progressBar), 80d, 900d);
         var animation = new DoubleAnimation

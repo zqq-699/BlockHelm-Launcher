@@ -530,7 +530,7 @@ public sealed class MicrosoftAccountService : IMicrosoftAccountService
         {
             return await profileClient.GetProfileAsync(login.AccessToken, cancellationToken);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

@@ -44,12 +44,12 @@ public sealed partial class InstanceBackupService
 
     private static void EnsureNoReparsePoints(string directory)
     {
-        if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+        if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(directory))
             throw new InvalidDataException("Backup instance root must not be a reparse point.");
         foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
         {
             var attributes = File.GetAttributes(entry);
-            if ((attributes & FileAttributes.ReparsePoint) != 0)
+            if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(entry, attributes))
                 throw new InvalidDataException($"Backup contains a reparse point: {entry}");
             if ((attributes & FileAttributes.Directory) != 0)
                 EnsureNoReparsePoints(entry);
@@ -59,7 +59,7 @@ public sealed partial class InstanceBackupService
     private static void DeleteTreeWithoutFollowingReparsePoints(string path)
     {
         var attributes = File.GetAttributes(path);
-        if ((attributes & FileAttributes.ReparsePoint) != 0)
+        if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(path, attributes))
         {
             Directory.Delete(path, recursive: false);
             return;
@@ -85,7 +85,7 @@ public sealed partial class InstanceBackupService
                 Path.GetFileName(normalizedStaging),
                 $"{RestoreDirectoryPrefix}{transactionId}",
                 StringComparison.OrdinalIgnoreCase)
-            || (File.GetAttributes(normalizedStaging) & FileAttributes.ReparsePoint) != 0)
+            || Minecraft.MinecraftPathGuard.IsLinkReparsePoint(normalizedStaging))
         {
             return;
         }

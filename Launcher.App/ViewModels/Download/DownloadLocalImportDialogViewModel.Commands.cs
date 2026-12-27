@@ -56,6 +56,7 @@ public sealed partial class DownloadLocalImportDialogViewModel
         var importFileName = SelectedFileName;
         if (DialogState is DownloadLocalImportDialogState.ConfirmImport)
         {
+            var confirmSessionVersion = Volatile.Read(ref dialogSessionVersion);
             var trimmedInstanceName = InstanceName.Trim();
             if (!VersionDirectoryName.IsSafeDirectoryName(trimmedInstanceName))
             {
@@ -63,7 +64,10 @@ public sealed partial class DownloadLocalImportDialogViewModel
                 return;
             }
 
-            if (!await EnsureInstanceNameAvailableAsync(trimmedInstanceName))
+            if (!await EnsureInstanceNameAvailableAsync(trimmedInstanceName, confirmSessionVersion))
+                return;
+
+            if (!IsDialogSessionCurrent(confirmSessionVersion))
                 return;
 
             var completion = TakePendingNameConfirmation();
@@ -78,6 +82,9 @@ public sealed partial class DownloadLocalImportDialogViewModel
                 return;
             }
 
+            if (string.IsNullOrWhiteSpace(importPath))
+                return;
+
             logger.LogInformation(
                 "Confirmed local modpack import. SelectedFileName={SelectedFileName} InstanceName={InstanceName}",
                 importFileName,
@@ -89,36 +96,71 @@ public sealed partial class DownloadLocalImportDialogViewModel
         logger.LogInformation(
             "Recognizing selected local modpack for confirmation. SelectedFileName={SelectedFileName}",
             importFileName);
+        var recognitionCts = BeginRecognitionSession(out var sessionVersion);
+        var recognitionToken = recognitionCts.Token;
         IsImporting = true;
 
         try
         {
-            var recognitionResult = await modpackImportService.RecognizeArchiveAsync(importPath);
+            var recognitionResult = await modpackImportService.RecognizeArchiveAsync(importPath, recognitionToken);
+            if (!IsDialogSessionCurrent(sessionVersion) || recognitionToken.IsCancellationRequested)
+                return;
+
             if (!recognitionResult.IsSuccess)
             {
                 logger.LogInformation(
                     "Selected local import file was not recognized. SelectedFileName={SelectedFileName} FailureReason={FailureReason}",
                     importFileName,
                     recognitionResult.FailureReason);
-                ExecuteOnUiThread(() => DialogState = DownloadLocalImportDialogState.Unrecognized);
+                ExecuteOnUiThread(() =>
+                {
+                    if (!IsDialogSessionCurrent(sessionVersion))
+                        return;
+
+                    DialogState = DownloadLocalImportDialogState.Unrecognized;
+                });
                 return;
             }
 
-            await ShowConfirmImportStateAsync(importPath, recognitionResult.PackageName, openDialog: false, source: "selection");
+            await ShowConfirmImportStateAsync(
+                importPath,
+                recognitionResult.PackageName,
+                openDialog: false,
+                source: "selection",
+                sessionVersion,
+                recognitionToken);
+        }
+        catch (OperationCanceledException) when (recognitionToken.IsCancellationRequested || !IsDialogSessionCurrent(sessionVersion))
+        {
         }
         catch (Exception exception)
         {
+            if (!IsDialogSessionCurrent(sessionVersion))
+                return;
+
             logger.LogError(
                 exception,
                 "Unexpected local modpack recognition failure. SelectedFileName={SelectedFileName}",
                 importFileName);
+            ExecuteOnUiThread(() =>
+            {
+                if (!IsDialogSessionCurrent(sessionVersion))
+                    return;
+
+                DialogState = DownloadLocalImportDialogState.Unrecognized;
+            });
         }
         finally
         {
+            CompleteRecognitionSession(recognitionCts);
             ExecuteOnUiThread(() =>
             {
+                if (!IsDialogSessionCurrent(sessionVersion))
+                    return;
+
                 IsImporting = false;
                 ConfirmImportCommand.NotifyCanExecuteChanged();
+                SelectFileCommand.NotifyCanExecuteChanged();
             });
         }
     }

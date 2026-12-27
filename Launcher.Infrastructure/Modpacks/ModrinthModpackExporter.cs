@@ -165,9 +165,14 @@ internal sealed class ModrinthModpackExporter
                 OverrideFileCount: writeResult.WrittenOverrideFileCount,
                 SkippedMissingFileCount: totalSkippedMissing);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (OperationCanceledException exception)
+        {
+            logger.LogWarning(exception, "Modrinth modpack export API request timed out. InstanceDirectory={InstanceDirectory}", request.Instance.InstanceDirectory);
+            return Failure(ModpackExportFailureReason.ModrinthApiFailed);
         }
         catch (HttpRequestException exception)
         {

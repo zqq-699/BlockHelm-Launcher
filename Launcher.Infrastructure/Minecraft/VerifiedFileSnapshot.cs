@@ -48,7 +48,8 @@ internal static class VerifiedFileSnapshot
         {
             var fullPath = Path.GetFullPath(path);
             var attributes = File.GetAttributes(fullPath);
-            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            if ((attributes & FileAttributes.Directory) != 0
+                || MinecraftPathGuard.IsLinkReparsePoint(fullPath, attributes))
                 return null;
 
             var stream = new FileStream(
@@ -62,7 +63,8 @@ internal static class VerifiedFileSnapshot
             {
                 var info = new FileInfo(fullPath);
                 if (!info.Exists
-                    || (info.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+                    || (info.Attributes & FileAttributes.Directory) != 0
+                    || MinecraftPathGuard.IsLinkReparsePoint(info))
                 {
                     stream.Dispose();
                     return null;

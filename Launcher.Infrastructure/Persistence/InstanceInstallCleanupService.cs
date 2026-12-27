@@ -85,7 +85,7 @@ public sealed class InstanceInstallCleanupService(
 
     private async Task CleanupPendingInstallDirectoryAsync(string pendingDirectory)
     {
-        if ((File.GetAttributes(pendingDirectory) & FileAttributes.ReparsePoint) != 0
+        if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(pendingDirectory)
             || !PendingInstanceInstallDirectory.TryReadValidPendingMarker(pendingDirectory, out _))
         {
             logger.LogWarning(

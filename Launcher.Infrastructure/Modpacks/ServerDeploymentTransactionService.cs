@@ -128,7 +128,7 @@ internal sealed class ServerDeploymentTransactionService : IServerDeploymentTran
             if (marker is null || !string.Equals(marker.TransactionId, transactionId, StringComparison.Ordinal))
                 throw SafeExceptionLog.Describe(new InvalidDataException("Server deployment staging marker does not match the active transaction."), "DownloadValidation", ("Reason", "Server deployment staging marker does not match the active transaction."));
             if (Directory.EnumerateFileSystemEntries(StagingDirectory, "*", SearchOption.AllDirectories)
-                .Any(path => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0))
+                .Any(MinecraftPathGuard.IsLinkReparsePoint))
             {
                 throw SafeExceptionLog.Describe(new InvalidDataException("Server deployment staging directory contains a reparse point."), "DownloadValidation", ("Reason", "Server deployment staging directory contains a reparse point."));
             }

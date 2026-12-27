@@ -295,7 +295,7 @@ public sealed class JsonGameInstanceRepository : IGameInstanceRepository
         {
             await using var mutationLock = await AcquireVersionMutationLockAsync(minecraftDirectory, cancellationToken).ConfigureAwait(false);
             if (!Directory.Exists(expectedDirectory)
-                || (File.GetAttributes(expectedDirectory) & FileAttributes.ReparsePoint) != 0)
+                || Minecraft.MinecraftPathGuard.IsLinkReparsePoint(expectedDirectory))
                 return false;
             return metadataReader.Exists(expectedDirectory, versionName);
         }

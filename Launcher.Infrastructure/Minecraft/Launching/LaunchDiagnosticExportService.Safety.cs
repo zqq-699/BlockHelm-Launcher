@@ -40,7 +40,7 @@ private static bool TryValidateSafePath(string path, out string reason)
                     return false;
                 }
 
-                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                if (MinecraftPathGuard.IsLinkReparsePoint(current))
                 {
                     reason = "unsafe-reparse-point";
                     return false;

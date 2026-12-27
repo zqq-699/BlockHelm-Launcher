@@ -107,7 +107,7 @@ internal sealed class WindowsInternetSettingsMonitor : ISystemProxyChangeMonitor
 
         var status = RegNotifyChangeKeyValue(
             keyHandle,
-            watchSubtree: false,
+            watchSubtree: true,
             RegNotifyChangeName | RegNotifyChangeLastSet | RegNotifyThreadAgnostic,
             changeEvent.SafeWaitHandle,
             asynchronous: true);

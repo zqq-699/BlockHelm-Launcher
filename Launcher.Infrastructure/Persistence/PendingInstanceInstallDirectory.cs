@@ -61,7 +61,7 @@ internal static class PendingInstanceInstallDirectory
                 return false;
             }
 
-            if ((File.GetAttributes(normalizedDirectory) & FileAttributes.ReparsePoint) != 0)
+            if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(normalizedDirectory))
                 return false;
             var directoryTransactionId = Path.GetFileName(normalizedDirectory);
             return Guid.TryParseExact(directoryTransactionId, "N", out _)
@@ -132,7 +132,7 @@ internal static class PendingInstanceInstallDirectory
                 failureReason = "not a direct child of the versions directory";
                 return false;
             }
-            if ((File.GetAttributes(normalizedCommittedDirectory) & FileAttributes.ReparsePoint) != 0)
+            if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(normalizedCommittedDirectory))
             {
                 failureReason = "committed instance directory is a reparse point";
                 return false;
@@ -160,7 +160,7 @@ internal static class PendingInstanceInstallDirectory
                 failureReason = "version JSON is missing";
                 return false;
             }
-            if ((File.GetAttributes(versionJsonPath) & FileAttributes.ReparsePoint) != 0)
+            if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(versionJsonPath))
             {
                 failureReason = "version JSON is a reparse point";
                 return false;
@@ -185,7 +185,7 @@ internal static class PendingInstanceInstallDirectory
                 failureReason = "instance settings are missing";
                 return false;
             }
-            if ((File.GetAttributes(instanceSettingsPath) & FileAttributes.ReparsePoint) != 0)
+            if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(instanceSettingsPath))
             {
                 failureReason = "instance settings are a reparse point";
                 return false;

@@ -236,6 +236,143 @@ public sealed class ThirdPartyAccountServiceTests
         Assert.Equal("TestAuth", refreshed.ThirdPartyPlatformName);
     }
 
+    [Fact]
+    public async Task SubpathTrailingSlashResolvesRelativeAliAndRejectsHttpMetadataRedirect()
+    {
+        var requestedUris = new List<Uri>();
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            requestedUris.Add(request.RequestUri!);
+            if (request.Method == HttpMethod.Get && request.RequestUri == new Uri("https://auth.example.test/sub"))
+            {
+                var response = new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    RequestMessage = request
+                };
+                response.Headers.Add("X-Authlib-Injector-API-Location", "api/yggdrasil");
+                return Task.FromResult(response);
+            }
+
+            return Task.FromResult(request.Method == HttpMethod.Get
+                ? new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    RequestMessage = request,
+                    Content = new StringContent("{\"meta\":{}}", Encoding.UTF8, "application/json")
+                }
+                : Json(HttpStatusCode.OK, """
+                    {"accessToken":"access","clientToken":"client","availableProfiles":[
+                      {"id":"00112233445566778899aabbccddeeff","name":"Player"}]}
+                    """));
+        });
+        var service = new ThirdPartyAccountService(new HttpClient(handler), new RecordingTokenStore());
+
+        await service.BeginEmailLoginAsync("https://auth.example.test/sub/", "user@example.test", "password");
+
+        Assert.Equal(
+            [
+                new Uri("https://auth.example.test/sub"),
+                new Uri("https://auth.example.test/sub/api/yggdrasil"),
+                new Uri("https://auth.example.test/sub/api/yggdrasil/authserver/authenticate")
+            ],
+            requestedUris);
+
+        var downgradedHandler = new StubHttpMessageHandler(request =>
+        {
+            if (request.RequestUri == new Uri("https://auth.example.test/"))
+            {
+                var aliResponse = new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request };
+                aliResponse.Headers.Add("X-Authlib-Injector-API-Location", "/api/yggdrasil");
+                return Task.FromResult(aliResponse);
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                RequestMessage = new HttpRequestMessage(HttpMethod.Get, "http://auth.example.test/api/yggdrasil"),
+                Content = new StringContent("{\"meta\":{}}", Encoding.UTF8, "application/json")
+            });
+        });
+        var downgradedService = new ThirdPartyAccountService(new HttpClient(downgradedHandler), new RecordingTokenStore());
+
+        var exception = await Assert.ThrowsAsync<ThirdPartyAccountLoginException>(() =>
+            downgradedService.BeginEmailLoginAsync("https://auth.example.test/", "user@example.test", "password"));
+        Assert.Equal(ThirdPartyAccountLoginFailureReason.InsecureServerAddress, exception.Reason);
+    }
+
+    [Fact]
+    public async Task EmailLoginSingleBoundProfileReusesAuthenticateTokensWithoutRefresh()
+    {
+        var refreshCalled = false;
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path == "/api/yggdrasil")
+                return Task.FromResult(Json(HttpStatusCode.OK, """{"meta":{"serverName":"LittleSkin"}}"""));
+            if (path == "/api/yggdrasil/authserver/authenticate")
+            {
+                return Task.FromResult(Json(HttpStatusCode.OK, """
+                    {
+                      "accessToken":"bound-access",
+                      "clientToken":"bound-client",
+                      "availableProfiles":[{"id":"00112233445566778899aabbccddeeff","name":"SoloPlayer"}],
+                      "selectedProfile":{"id":"00112233445566778899aabbccddeeff","name":"SoloPlayer"}
+                    }
+                    """));
+            }
+            if (path == "/api/yggdrasil/authserver/refresh")
+            {
+                refreshCalled = true;
+                return Task.FromResult(Json(HttpStatusCode.BadRequest, """{"error":"IllegalArgumentException","errorMessage":"Access token already has a profile assigned."}"""));
+            }
+
+            return Task.FromResult(Json(HttpStatusCode.NotFound, "{}"));
+        });
+        var tokenStore = new RecordingTokenStore();
+        var service = new ThirdPartyAccountService(new HttpClient(handler), tokenStore);
+
+        var session = await service.BeginEmailLoginAsync("https://auth.example.test/api/yggdrasil", "solo@example.test", "password");
+        var account = await service.ImportEmailProfileAsync(session.AttemptId, session.Profiles[0].Uuid, "password");
+
+        Assert.False(refreshCalled);
+        Assert.Equal("SoloPlayer", account.DisplayName);
+        Assert.Equal("bound-access", tokenStore.SavedTokens?.AccessToken);
+        Assert.Equal("bound-client", tokenStore.SavedTokens?.ClientToken);
+    }
+
+    [Fact]
+    public async Task ImportEmailProfileMapsTimeoutToServerUnavailable()
+    {
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path == "/api/yggdrasil")
+                return Task.FromResult(Json(HttpStatusCode.OK, """{"meta":{"serverName":"LittleSkin"}}"""));
+            if (path == "/api/yggdrasil/authserver/authenticate")
+            {
+                return Task.FromResult(Json(HttpStatusCode.OK, """
+                    {
+                      "accessToken":"unbound-access",
+                      "clientToken":"unbound-client",
+                      "availableProfiles":[
+                        {"id":"00112233445566778899aabbccddeeff","name":"PlayerOne"},
+                        {"id":"11112233445566778899aabbccddeeff","name":"PlayerTwo"}
+                      ]
+                    }
+                    """));
+            }
+            if (path == "/api/yggdrasil/authserver/refresh")
+                throw new TaskCanceledException("Simulated HttpClient timeout.");
+
+            return Task.FromResult(Json(HttpStatusCode.NotFound, "{}"));
+        });
+        var service = new ThirdPartyAccountService(new HttpClient(handler), new RecordingTokenStore());
+        var session = await service.BeginEmailLoginAsync("https://auth.example.test/api/yggdrasil", "multi@example.test", "password");
+
+        var exception = await Assert.ThrowsAsync<ThirdPartyAccountLoginException>(() =>
+            service.ImportEmailProfileAsync(session.AttemptId, session.Profiles[0].Uuid, "password"));
+
+        Assert.Equal(ThirdPartyAccountLoginFailureReason.ServerUnavailable, exception.Reason);
+    }
+
     private static HttpResponseMessage Json(HttpStatusCode statusCode, string json) => new(statusCode)
     {
         Content = new StringContent(json, Encoding.UTF8, "application/json")

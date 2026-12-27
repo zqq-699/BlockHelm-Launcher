@@ -10,6 +10,7 @@ using System.IO;
 using System.Security;
 using Launcher.Application.Services;
 using Launcher.Infrastructure.FileSystem;
+using Launcher.Infrastructure.Minecraft;
 using Microsoft.Extensions.Logging;
 
 namespace Launcher.Infrastructure.Persistence;
@@ -97,7 +98,7 @@ internal sealed class VersionDeletionManager
     {
         try
         {
-            if ((File.GetAttributes(context.SourceDirectory) & FileAttributes.ReparsePoint) != 0)
+            if (MinecraftPathGuard.IsLinkReparsePoint(context.SourceDirectory))
             {
                 await MoveToStagedDirectoryAsync(context, stagedDirectory, cancellationToken).ConfigureAwait(false);
                 return stagedDirectory;
@@ -189,7 +190,7 @@ internal sealed class VersionDeletionManager
 
         if (!Directory.Exists(normalizedStagedDirectory))
             return true;
-        if ((File.GetAttributes(normalizedStagedDirectory) & FileAttributes.ReparsePoint) != 0)
+        if (MinecraftPathGuard.IsLinkReparsePoint(normalizedStagedDirectory))
         {
             try
             {
@@ -281,7 +282,7 @@ internal sealed class VersionDeletionManager
             if (!File.Exists(markerPath)) continue;
             try
             {
-                if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0) continue;
+                if (MinecraftPathGuard.IsLinkReparsePoint(directory)) continue;
                 var preservedPath = markerPath + $".{Guid.NewGuid():N}.orphaned";
                 File.Move(markerPath, preservedPath);
                 logger.LogWarning("Preserved orphaned deletion preparation marker. MarkerPath={MarkerPath} PreservedPath={PreservedPath}", markerPath, preservedPath);
@@ -354,7 +355,7 @@ internal sealed class VersionDeletionManager
         try
         {
             if (Directory.Exists(sourceDirectory)
-                && (File.GetAttributes(sourceDirectory) & FileAttributes.ReparsePoint) == 0)
+                && !MinecraftPathGuard.IsLinkReparsePoint(sourceDirectory))
             {
                 TryDeletePreparationMarker(markerPath);
             }
@@ -369,7 +370,7 @@ internal sealed class VersionDeletionManager
     {
         if (!Directory.Exists(path))
             return;
-        if (!recursive || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+        if (!recursive || MinecraftPathGuard.IsLinkReparsePoint(path))
         {
             Directory.Delete(path, recursive: false);
             return;
@@ -378,15 +379,33 @@ internal sealed class VersionDeletionManager
         foreach (var childDirectory in Directory.EnumerateDirectories(path))
             DeleteDirectorySafely(childDirectory, recursive: true);
         foreach (var file in Directory.EnumerateFiles(path))
+        {
+            TryClearReadOnly(file);
             File.Delete(file);
+        }
+
+        TryClearReadOnly(path);
         Directory.Delete(path, recursive: false);
+    }
+
+    private static void TryClearReadOnly(string path)
+    {
+        try
+        {
+            var attributes = File.GetAttributes(path);
+            if ((attributes & FileAttributes.ReadOnly) != 0)
+                File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+        }
+        catch (Exception exception) when (IsFileSystemFailure(exception))
+        {
+        }
     }
 
     private bool CanDeleteStagedDirectory(string stagedDirectory)
     {
         if (!Directory.Exists(stagedDirectory))
             return false;
-        if ((File.GetAttributes(stagedDirectory) & FileAttributes.ReparsePoint) != 0)
+        if (MinecraftPathGuard.IsLinkReparsePoint(stagedDirectory))
             return true;
         if (File.Exists(Path.Combine(stagedDirectory, PendingInstanceDeletionDirectory.AbortedMarkerFileName)))
             return false;

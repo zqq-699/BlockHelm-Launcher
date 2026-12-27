@@ -12,6 +12,7 @@
 using System.IO;
 using System.Text.Json;
 using Launcher.Application.Services;
+using Launcher.Infrastructure.Minecraft;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -413,7 +414,7 @@ internal sealed class ModpackSandboxCleanupService : IModpackSandboxCleanupServi
         {
             return;
         }
-        if ((attributes & FileAttributes.ReparsePoint) != 0)
+        if (MinecraftPathGuard.IsLinkReparsePoint(path, attributes))
         {
             Directory.Delete(path, recursive: false);
             return;

@@ -75,7 +75,7 @@ internal static class PendingInstanceRenameMarkerFile
             return presence.Value;
         try
         {
-            if ((File.GetAttributes(markerPath) & FileAttributes.ReparsePoint) != 0)
+            if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(markerPath))
                 return new(PendingInstanceRenameMarkerStatus.Invalid, Exception: new InvalidDataException("Pending instance rename marker is a reparse point."));
             using var stream = OpenRead(markerPath, useAsync: false);
             var marker = JsonSerializer.Deserialize<PendingInstanceRenameMarker>(new StreamReader(stream).ReadToEnd(), JsonOptions);
@@ -114,7 +114,7 @@ internal static class PendingInstanceRenameMarkerFile
             return presence.Value;
         try
         {
-            if ((File.GetAttributes(markerPath) & FileAttributes.ReparsePoint) != 0)
+            if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(markerPath))
                 return new(PendingInstanceRenameMarkerStatus.Invalid, Exception: new InvalidDataException("Pending instance rename marker is a reparse point."));
             await using var stream = OpenRead(markerPath, useAsync: true);
             var text = await new StreamReader(stream).ReadToEndAsync(cancellationToken).ConfigureAwait(false);

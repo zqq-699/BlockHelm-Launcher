@@ -565,6 +565,50 @@ public sealed class ModpackExportServiceTests : IDisposable
         Assert.Empty(Directory.GetFiles(outputDir));
     }
 
+    [Theory]
+    [InlineData(ModpackExportKind.Modrinth, ModpackExportFailureReason.ModrinthApiFailed, "timeout.mrpack")]
+    [InlineData(ModpackExportKind.CurseForge, ModpackExportFailureReason.CurseForgeApiFailed, "timeout.zip")]
+    public async Task ExportMapsNonCallerHttpTimeoutToPlatformApiFailure(
+        ModpackExportKind kind,
+        ModpackExportFailureReason expectedFailure,
+        string archiveFileName)
+    {
+        var instanceDir = Path.Combine(tempRoot, $"instance-timeout-{kind}");
+        var outputDir = Path.Combine(tempRoot, $"output-timeout-{kind}");
+        Directory.CreateDirectory(Path.Combine(instanceDir, "mods"));
+        Directory.CreateDirectory(outputDir);
+        await File.WriteAllBytesAsync(Path.Combine(instanceDir, "mods", "alpha.jar"), [1, 2, 3, 4]);
+
+        var timeoutHandler = new StubHttpMessageHandler(_ => throw new TaskCanceledException("Simulated HTTP client timeout."));
+        var cfClient = new CurseForgeApiClient(
+            new HttpClient(timeoutHandler),
+            limiter: null,
+            logger: null,
+            hostConcurrencyController: new Launcher.Infrastructure.Minecraft.DownloadHostConcurrencyController(),
+            metadataDelayAsync: (_, _) => Task.CompletedTask);
+        var mrClient = new ModrinthApiClient(new HttpClient(timeoutHandler));
+        var exporter = new ModpackExportService(
+            Stub<IModService>(),
+            Stub<ILocalResourcePackService>(),
+            Stub<ILocalShaderPackService>(),
+            new StaticKeyResolver("test-api-key"),
+            cfClient,
+            mrClient);
+
+        var result = await exporter.ExportAsync(new ModpackExportRequest(
+            CreateInstance(instanceDir, $"Timeout-{kind}"),
+            kind,
+            "Timeout Pack",
+            "Quan",
+            "1.0.0",
+            Path.Combine(outputDir, archiveFileName),
+            false, false, false, false, false,
+            SelectedRelativePaths: ["mods/alpha.jar"]));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(expectedFailure, result.FailureReason);
+    }
+
     private sealed class SyncProgress(Action<LauncherProgress> onReport) : IProgress<LauncherProgress>
     {
         public void Report(LauncherProgress value) => onReport(value);

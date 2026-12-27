@@ -20,6 +20,7 @@
 using System.IO;
 using System.IO.Enumeration;
 using Launcher.Application.Services;
+using Launcher.Infrastructure.Minecraft;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -33,8 +34,8 @@ internal sealed class InstanceFileTreeService(ILogger<InstanceFileTreeService>? 
         IgnoreInaccessible = true,
         RecurseSubdirectories = false,
         ReturnSpecialDirectories = false,
-        // 显式只跳过重解析点（覆盖默认的 Hidden|System），确保 .fabric 等隐藏目录可见且不会跟随符号链接环。
-        AttributesToSkip = FileAttributes.ReparsePoint
+        // 不按默认跳过 Hidden|System，也不过滤云同步占位重解析点；在遍历中单独按 LinkTarget 跳过符号链接/目录联接。
+        AttributesToSkip = 0
     };
 
     private readonly ILogger<InstanceFileTreeService> logger = logger ?? NullLogger<InstanceFileTreeService>.Instance;
@@ -69,8 +70,8 @@ internal sealed class InstanceFileTreeService(ILogger<InstanceFileTreeService>? 
 
         try
         {
-            // 跳过重解析点/符号链接根目录，避免目录环或越界遍历。
-            if ((File.GetAttributes(fullRootPath) & FileAttributes.ReparsePoint) != 0)
+            // 仅跳过真正的符号链接/目录联接根目录，放行 OneDrive 云同步占位目录。
+            if (MinecraftPathGuard.IsLinkReparsePoint(fullRootPath, File.GetAttributes(fullRootPath)))
                 return [];
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
@@ -103,12 +104,19 @@ internal sealed class InstanceFileTreeService(ILogger<InstanceFileTreeService>? 
                     frame.FullPath,
                     static (ref FileSystemEntry entry) => new RawFileSystemEntry(
                         entry.FileName.ToString(),
-                        entry.IsDirectory),
+                        entry.IsDirectory,
+                        entry.Attributes),
                     DirectoryEnumerationOptions);
 
                 foreach (var entry in enumerable)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    if ((entry.Attributes & FileAttributes.ReparsePoint) != 0
+                        && ShouldSkipReparsePointEntry(Path.Combine(frame.FullPath, entry.Name), entry.Attributes))
+                    {
+                        continue;
+                    }
+
                     if (options.ApplyExportExclusions)
                     {
                         var relativePath = CombineRelativePath(frame.RelativePath, entry.Name);
@@ -210,7 +218,23 @@ internal sealed class InstanceFileTreeService(ILogger<InstanceFileTreeService>? 
             ? name
             : $"{parentRelativePath}/{name}";
 
-    private readonly record struct RawFileSystemEntry(string Name, bool IsDirectory);
+    private bool ShouldSkipReparsePointEntry(string fullPath, FileAttributes attributes)
+    {
+        try
+        {
+            return MinecraftPathGuard.IsLinkReparsePoint(fullPath, attributes);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
+        {
+            logger.LogDebug(
+                exception,
+                "Skipped unreadable reparse point entry while building instance file tree. Path={Path}",
+                fullPath);
+            return true;
+        }
+    }
+
+    private readonly record struct RawFileSystemEntry(string Name, bool IsDirectory, FileAttributes Attributes);
 
     private readonly record struct DirectoryBuildFrame(
         string FullPath,

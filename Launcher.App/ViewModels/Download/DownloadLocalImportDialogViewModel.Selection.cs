@@ -32,9 +32,12 @@ namespace Launcher.App.ViewModels.Download;
 
 public sealed partial class DownloadLocalImportDialogViewModel
 {
-[RelayCommand]
+[RelayCommand(CanExecute = nameof(CanSelectFile))]
     private void SelectFile()
     {
+        if (IsImporting)
+            return;
+
         var filePath = filePickerService.PickLocalImportFile();
         if (string.IsNullOrWhiteSpace(filePath))
             return;
@@ -45,6 +48,8 @@ public sealed partial class DownloadLocalImportDialogViewModel
         SetSelectedFile(filePath, "picker");
     }
 
+    private bool CanSelectFile() => !IsImporting;
+
     partial void OnSelectedFilePathChanged(string value)
     {
         OnPropertyChanged(nameof(HasSelectedFile));
@@ -54,12 +59,15 @@ public sealed partial class DownloadLocalImportDialogViewModel
     partial void OnIsImportingChanged(bool value)
     {
         RefreshConfirmImportCanExecute();
+        ExecuteOnUiThread(() => SelectFileCommand.NotifyCanExecuteChanged());
     }
 
     partial void OnInstanceNameChanged(string value)
     {
         IsInstanceNameInvalid = false;
-        externallyUnavailableInstanceName = string.Empty;
+        var trimmed = value.Trim();
+        if (!string.Equals(externallyUnavailableInstanceName, trimmed, StringComparison.OrdinalIgnoreCase))
+            externallyUnavailableInstanceName = string.Empty;
         if (DialogState is DownloadLocalImportDialogState.ConfirmImport)
             RequestInstanceNameAvailabilityCheck();
         else
@@ -88,6 +96,7 @@ public sealed partial class DownloadLocalImportDialogViewModel
     private void SetSelectedFile(string path, string source)
     {
         // 选择新文件会清除上一文件的识别结果，防止确认按钮沿用旧格式判断。
+        AdvanceDialogSession();
         var normalizedPath = Path.GetFullPath(path);
         SelectedFilePath = normalizedPath;
         SelectedFileName = Path.GetFileName(normalizedPath);
@@ -102,17 +111,28 @@ public sealed partial class DownloadLocalImportDialogViewModel
         string archivePath,
         string? packageName,
         bool openDialog,
-        string source)
+        string source,
+        long sessionVersion,
+        CancellationToken cancellationToken)
     {
         var displayFileName = Path.GetFileName(archivePath);
         var defaultInstanceName = SanitizeDefaultInstanceName(packageName, displayFileName);
-        await RefreshExistingInstanceNamesAsync(defaultInstanceName, CancellationToken.None).ConfigureAwait(false);
+        await RefreshExistingInstanceNamesAsync(defaultInstanceName, cancellationToken).ConfigureAwait(false);
+        if (!IsDialogSessionCurrent(sessionVersion) || cancellationToken.IsCancellationRequested)
+            return;
+
         logger.LogInformation(
             "Recognized local modpack archive; awaiting confirmation. Source={Source} SelectedFileName={SelectedFileName} DefaultInstanceName={DefaultInstanceName}",
             source,
             displayFileName,
             defaultInstanceName);
-        ExecuteOnUiThread(() => ApplyConfirmImportState(displayFileName, defaultInstanceName, openDialog));
+        ExecuteOnUiThread(() =>
+        {
+            if (!IsDialogSessionCurrent(sessionVersion) || cancellationToken.IsCancellationRequested)
+                return;
+
+            ApplyConfirmImportState(displayFileName, defaultInstanceName, openDialog);
+        });
     }
 
     private void ApplyConfirmImportState(
@@ -185,8 +205,11 @@ public sealed partial class DownloadLocalImportDialogViewModel
         _ = CheckInstanceNameAvailabilityAsync(normalizedName, debounce: true, CancellationToken.None);
     }
 
-    private async Task<bool> EnsureInstanceNameAvailableAsync(string normalizedName)
+    private async Task<bool> EnsureInstanceNameAvailableAsync(string normalizedName, long sessionVersion)
     {
+        if (!IsDialogSessionCurrent(sessionVersion))
+            return false;
+
         if (instanceNameTracker.IsUnavailable(normalizedName))
         {
             RefreshInstanceNameDuplicateMessage();
@@ -196,7 +219,10 @@ public sealed partial class DownloadLocalImportDialogViewModel
         if (instanceInstallNameAvailabilityService is not null
             && !string.IsNullOrEmpty(minecraftDirectory))
         {
-            await CheckInstanceNameAvailabilityAsync(normalizedName, debounce: false, CancellationToken.None).ConfigureAwait(false);
+            var completed = await CheckInstanceNameAvailabilityAsync(normalizedName, debounce: false, CancellationToken.None).ConfigureAwait(false);
+            if (!completed || !IsDialogSessionCurrent(sessionVersion))
+                return false;
+
             if (string.Equals(externallyUnavailableInstanceName, normalizedName, StringComparison.OrdinalIgnoreCase)
                 || instanceNameTracker.IsUnavailable(normalizedName))
             {
@@ -205,10 +231,10 @@ public sealed partial class DownloadLocalImportDialogViewModel
             }
         }
 
-        return true;
+        return IsDialogSessionCurrent(sessionVersion);
     }
 
-    private async Task CheckInstanceNameAvailabilityAsync(
+    private async Task<bool> CheckInstanceNameAvailabilityAsync(
         string? candidateName,
         bool debounce,
         CancellationToken cancellationToken)
@@ -221,7 +247,7 @@ public sealed partial class DownloadLocalImportDialogViewModel
             CancelNameAvailabilityRequest();
             if (string.Equals(InstanceName?.Trim(), normalizedName, StringComparison.Ordinal))
                 RefreshInstanceNameDuplicateMessage();
-            return;
+            return true;
         }
 
         var requestCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -238,20 +264,23 @@ public sealed partial class DownloadLocalImportDialogViewModel
                 normalizedName,
                 requestCancellation.Token).ConfigureAwait(false);
             if (!IsNameAvailabilityRequestCurrent(requestCancellation, normalizedName, ignoreCurrentInstanceName: !debounce))
-                return;
+                return false;
 
             externallyUnavailableInstanceName = availability is InstanceInstallNameAvailability.Occupied
                 ? normalizedName
                 : string.Empty;
             if (!debounce || string.Equals(InstanceName?.Trim(), normalizedName, StringComparison.Ordinal))
                 RefreshInstanceNameDuplicateMessage();
+            return true;
         }
         catch (OperationCanceledException) when (requestCancellation.IsCancellationRequested)
         {
+            return false;
         }
         catch (Exception exception)
         {
-            if (IsNameAvailabilityRequestCurrent(requestCancellation, normalizedName, ignoreCurrentInstanceName: !debounce))
+            var isCurrent = IsNameAvailabilityRequestCurrent(requestCancellation, normalizedName, ignoreCurrentInstanceName: !debounce);
+            if (isCurrent)
             {
                 externallyUnavailableInstanceName = string.Empty;
                 RefreshInstanceNameDuplicateMessage();
@@ -261,6 +290,7 @@ public sealed partial class DownloadLocalImportDialogViewModel
                 exception,
                 "Failed to check modpack instance name availability. InstanceName={InstanceName}",
                 normalizedName);
+            return isCurrent;
         }
         finally
         {
@@ -342,11 +372,39 @@ public sealed partial class DownloadLocalImportDialogViewModel
         uiDispatcher.Invoke(action);
     }
 
+    private CancellationTokenSource BeginRecognitionSession(out long sessionVersion)
+    {
+        sessionVersion = Interlocked.Increment(ref dialogSessionVersion);
+        var requestCancellation = new CancellationTokenSource();
+        var previousCancellation = Interlocked.Exchange(ref recognitionCancellation, requestCancellation);
+        previousCancellation?.Cancel();
+        return requestCancellation;
+    }
+
+    private void CompleteRecognitionSession(CancellationTokenSource requestCancellation)
+    {
+        Interlocked.CompareExchange(ref recognitionCancellation, null, requestCancellation);
+        requestCancellation.Dispose();
+    }
+
+    private long AdvanceDialogSession()
+    {
+        var version = Interlocked.Increment(ref dialogSessionVersion);
+        var previousCancellation = Interlocked.Exchange(ref recognitionCancellation, null);
+        previousCancellation?.Cancel();
+        return version;
+    }
+
+    private bool IsDialogSessionCurrent(long sessionVersion) =>
+        Volatile.Read(ref dialogSessionVersion) == sessionVersion;
+
     private void Close(bool resetDialogState)
     {
         // 关闭时保留当前展示内容，等下次打开再重置，避免淡出期间闪回“选择文件”界面。
+        AdvanceDialogSession();
         CancelNameAvailabilityRequest();
         IsOpen = false;
+        IsImporting = false;
         SelectedFilePath = string.Empty;
         IsDragOver = false;
     }

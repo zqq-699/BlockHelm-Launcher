@@ -38,7 +38,7 @@ public sealed partial class InstanceBackupService
                 continue;
             try
             {
-                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                if (Minecraft.MinecraftPathGuard.IsLinkReparsePoint(path))
                     continue;
                 using var activeLock = new FileStream(path + ".lock", FileMode.OpenOrCreate,
                     FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);

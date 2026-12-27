@@ -479,8 +479,15 @@ public partial class FileTreeView : UserControl
         {
             if (revision != treeRevision || GetNodeGeneration(node) != generation)
             {
-                foreach (var (child, _) in entranceRows)
+                foreach (var (child, row) in entranceRows)
+                {
                     pendingEntranceNodes.Remove(child);
+                    if (row.DataContext is not FileTreeNode currentNode
+                        || !pendingEntranceNodes.Contains(currentNode))
+                    {
+                        ResetRowVisual(row);
+                    }
+                }
                 return;
             }
 

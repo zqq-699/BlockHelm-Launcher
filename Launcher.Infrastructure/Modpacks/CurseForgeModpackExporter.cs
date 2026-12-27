@@ -147,9 +147,14 @@ internal sealed class CurseForgeModpackExporter
                 OverrideFileCount: writeResult.WrittenOverrideFileCount,
                 SkippedMissingFileCount: totalSkippedMissing);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (OperationCanceledException exception)
+        {
+            logger.LogWarning(exception, "CurseForge modpack export API request timed out. InstanceDirectory={InstanceDirectory}", request.Instance.InstanceDirectory);
+            return Failure(ModpackExportFailureReason.CurseForgeApiFailed);
         }
         catch (MissingApiKeyException)
         {

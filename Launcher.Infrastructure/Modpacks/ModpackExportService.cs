@@ -131,7 +131,7 @@ public sealed class ModpackExportService : IModpackExportService
                 _ => Failure(ModpackExportFailureReason.UnsupportedType)
             };
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

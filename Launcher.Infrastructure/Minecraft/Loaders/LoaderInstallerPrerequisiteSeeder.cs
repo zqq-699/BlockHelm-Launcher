@@ -435,12 +435,12 @@ internal sealed class LoaderInstallerPrerequisiteSeeder
 
     private static IEnumerable<string> EnumerateOrdinaryFiles(string directory)
     {
-        if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+        if (MinecraftPathGuard.IsLinkReparsePoint(directory))
             throw SafeExceptionLog.Describe(new InvalidDataException($"Loader installer output root is a reparse point: {directory}"), "UnsafeReparsePoint", ("Artifact", directory));
         foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
         {
             var attributes = File.GetAttributes(entry);
-            if ((attributes & FileAttributes.ReparsePoint) != 0)
+            if (MinecraftPathGuard.IsLinkReparsePoint(entry, attributes))
                 throw SafeExceptionLog.Describe(new InvalidDataException($"Loader installer output contains a reparse point: {entry}"), "UnsafeReparsePoint", ("Artifact", entry));
             if ((attributes & FileAttributes.Directory) != 0)
             {
@@ -461,7 +461,7 @@ internal sealed class LoaderInstallerPrerequisiteSeeder
         MinecraftPathGuard.EnsureWithin(target, root, "Loader installer shared destination");
         var current = root;
         if (Directory.Exists(current)
-            && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+            && MinecraftPathGuard.IsLinkReparsePoint(current))
         {
             throw SafeExceptionLog.Describe(new InvalidDataException($"Shared destination root is a reparse point: {current}"), "UnsafeReparsePoint", ("Artifact", current));
         }
@@ -473,7 +473,7 @@ internal sealed class LoaderInstallerPrerequisiteSeeder
             current = Path.Combine(current, segment);
             if (!Directory.Exists(current) && !File.Exists(current))
                 continue;
-            if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+            if (MinecraftPathGuard.IsLinkReparsePoint(current))
                 throw SafeExceptionLog.Describe(new InvalidDataException($"Shared destination contains a reparse point: {current}"), "UnsafeReparsePoint", ("Artifact", current));
         }
     }

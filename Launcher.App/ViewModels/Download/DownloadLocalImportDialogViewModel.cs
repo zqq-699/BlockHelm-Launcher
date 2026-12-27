@@ -57,6 +57,8 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
     private readonly SemaphoreSlim nameConfirmationGate = new(1, 1);
     private TaskCompletionSource<string?>? pendingNameConfirmation;
     private CancellationTokenSource? nameAvailabilityCancellation;
+    private CancellationTokenSource? recognitionCancellation;
+    private long dialogSessionVersion;
     private string minecraftDirectory = string.Empty;
     private string externallyUnavailableInstanceName = string.Empty;
     private DownloadSourcePreference downloadSourcePreference = LauncherDefaults.DefaultDownloadSourcePreference;
@@ -167,11 +169,16 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
         Reset();
         SetSelectedFile(resolvedPath, "page-dragdrop");
         var importFileName = SelectedFileName;
+        var recognitionCts = BeginRecognitionSession(out var sessionVersion);
+        var recognitionToken = recognitionCts.Token;
         IsImporting = true;
 
         try
         {
-            var recognitionResult = await modpackImportService.RecognizeArchiveAsync(resolvedPath);
+            var recognitionResult = await modpackImportService.RecognizeArchiveAsync(resolvedPath, recognitionToken);
+            if (!IsDialogSessionCurrent(sessionVersion) || recognitionToken.IsCancellationRequested)
+                return false;
+
             if (!recognitionResult.IsSuccess)
             {
                 logger.LogInformation(
@@ -180,23 +187,42 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
                     recognitionResult.FailureReason);
                 ExecuteOnUiThread(() =>
                 {
+                    if (!IsDialogSessionCurrent(sessionVersion))
+                        return;
+
                     DialogState = DownloadLocalImportDialogState.Unrecognized;
                     IsOpen = true;
                 });
                 return true;
             }
 
-            await ShowConfirmImportStateAsync(resolvedPath, recognitionResult.PackageName, openDialog: true, source: "page-dragdrop");
-            return true;
+            await ShowConfirmImportStateAsync(
+                resolvedPath,
+                recognitionResult.PackageName,
+                openDialog: true,
+                source: "page-dragdrop",
+                sessionVersion,
+                recognitionToken);
+            return IsDialogSessionCurrent(sessionVersion);
+        }
+        catch (OperationCanceledException) when (recognitionToken.IsCancellationRequested || !IsDialogSessionCurrent(sessionVersion))
+        {
+            return false;
         }
         catch (Exception exception)
         {
+            if (!IsDialogSessionCurrent(sessionVersion))
+                return false;
+
             logger.LogError(
                 exception,
                 "Unexpected dropped local modpack recognition failure. SelectedFileName={SelectedFileName}",
                 importFileName);
             ExecuteOnUiThread(() =>
             {
+                if (!IsDialogSessionCurrent(sessionVersion))
+                    return;
+
                 DialogState = DownloadLocalImportDialogState.Unrecognized;
                 IsOpen = true;
             });
@@ -204,10 +230,15 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
         }
         finally
         {
+            CompleteRecognitionSession(recognitionCts);
             ExecuteOnUiThread(() =>
             {
+                if (!IsDialogSessionCurrent(sessionVersion))
+                    return;
+
                 IsImporting = false;
                 ConfirmImportCommand.NotifyCanExecuteChanged();
+                SelectFileCommand.NotifyCanExecuteChanged();
             });
         }
     }
@@ -230,6 +261,8 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
                 if (IsOpen && pendingNameConfirmation is null)
                     return;
 
+                AdvanceDialogSession();
+                IsImporting = false;
                 pendingNameConfirmation = completion;
                 ApplyConfirmImportState(sourceDisplayName, sanitizedDefaultName, openDialog: true);
                 canOpen = true;
@@ -274,6 +307,7 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
 
     public void Reset()
     {
+        AdvanceDialogSession();
         CancelNameAvailabilityRequest();
         SelectedFilePath = string.Empty;
         SelectedFileName = string.Empty;
@@ -282,6 +316,7 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
         externallyUnavailableInstanceName = string.Empty;
         InstanceNameDuplicateMessage = string.Empty;
         IsDragOver = false;
+        IsImporting = false;
         DialogState = DownloadLocalImportDialogState.Selection;
     }
 
@@ -355,5 +390,46 @@ public sealed partial class DownloadLocalImportDialogViewModel : ObservableObjec
         }
 
         RefreshConfirmImportCanExecute();
+    }
+
+    public IDisposable ReservePendingInstanceName(string instanceName)
+    {
+        var trimmed = instanceName?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed))
+            return NoOpDisposable.Instance;
+
+        instanceNameTracker.AddPending(trimmed);
+        ExecuteOnUiThread(NotifyNameAvailabilityChanged);
+        return new PendingInstanceNameLease(this, trimmed);
+    }
+
+    private void ReleasePendingInstanceName(string instanceName)
+    {
+        instanceNameTracker.RemovePending(instanceName);
+        ExecuteOnUiThread(NotifyNameAvailabilityChanged);
+    }
+
+    private sealed class PendingInstanceNameLease(
+        DownloadLocalImportDialogViewModel owner,
+        string instanceName) : IDisposable
+    {
+        private int disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref disposed, 1) != 0)
+                return;
+
+            owner.ReleasePendingInstanceName(instanceName);
+        }
+    }
+
+    private sealed class NoOpDisposable : IDisposable
+    {
+        public static NoOpDisposable Instance { get; } = new();
+
+        public void Dispose()
+        {
+        }
     }
 }

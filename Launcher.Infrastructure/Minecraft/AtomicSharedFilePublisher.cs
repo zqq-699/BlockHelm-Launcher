@@ -126,7 +126,7 @@ internal static class AtomicSharedFilePublisher
 
                 var replacesExisting = File.Exists(destinationPath);
                 if (replacesExisting
-                    && (File.GetAttributes(destinationPath) & FileAttributes.ReparsePoint) != 0)
+                    && MinecraftPathGuard.IsLinkReparsePoint(destinationPath))
                 {
                     throw SafeExceptionLog.Describe(new InvalidDataException($"Shared runtime destination is a reparse point: {destinationPath}"), "SharedDestinationReparsePoint", ("Artifact", destinationPath));
                 }
