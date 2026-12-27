@@ -26,6 +26,8 @@ jobs:
       ASSET_DEPLOYMENT: framework-dependent
       ASSET_PACKAGE_TYPE: exe
       MANIFEST_V2_PATH: update/latest.v2.template.json
+      PUBLISH_LEGACY_V1_MANIFEST: 'true'
+      LEGACY_MANIFEST_V1_PATH: update/latest.template.json
       GITEE_OWNER: zqq-699
       GITEE_REPO: BlockHelm-Launcher
       GITEE_BRANCH: update-manifests
@@ -86,6 +88,7 @@ jobs:
           "VERSION_CODE=$versionCode" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "NOTES_PATH=$notesPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "GENERATED_MANIFEST_V2_PATH=$($env:PUBLISH_DIR)/latest.v2.json" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "GENERATED_LEGACY_MANIFEST_V1_PATH=$($env:PUBLISH_DIR)/latest.json" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Restore
         run: dotnet restore Launcher.sln
@@ -117,6 +120,25 @@ jobs:
                 [string]::IsNullOrWhiteSpace($asset.deployment) -or
                 [string]::IsNullOrWhiteSpace($asset.packageType)) {
               throw "Manifest v2 template asset must specify platform, arch, deployment, and packageType."
+            }
+          }
+
+          if ($env:PUBLISH_LEGACY_V1_MANIFEST -eq 'true') {
+            $manifestV1 = Get-Content -Raw -Encoding UTF8 $env:LEGACY_MANIFEST_V1_PATH | ConvertFrom-Json
+
+            if ($manifestV1.schemaVersion -ne 1) {
+              throw "Unsupported legacy update manifest schemaVersion: $($manifestV1.schemaVersion)"
+            }
+
+            if ($manifestV1.appId -ne "BlockHelm-Launcher") {
+              throw "Unexpected legacy update manifest appId: $($manifestV1.appId)"
+            }
+
+            $v1Urls = @($manifestV1.assets[0].urls)
+            if ($v1Urls.Count -ne 2 -or
+                $v1Urls[0].name -ne "gitee" -or [int]$v1Urls[0].priority -ne 1 -or
+                $v1Urls[1].name -ne "github" -or [int]$v1Urls[1].priority -ne 2) {
+              throw "Legacy v1 manifest template must keep gitee (priority 1) and github (priority 2) URL slots."
             }
           }
 
@@ -488,7 +510,36 @@ jobs:
           $manifestV2Json = ($manifestV2 | ConvertTo-Json -Depth 20).Replace("`r`n", "`n")
           [IO.File]::WriteAllText($env:GENERATED_MANIFEST_V2_PATH, $manifestV2Json, [Text.UTF8Encoding]::new($false))
 
-      - name: Upload final beta manifest to Gitee release
+          if ($env:PUBLISH_LEGACY_V1_MANIFEST -eq 'true') {
+            $manifestV1 = Get-Content -Raw -Encoding UTF8 $env:LEGACY_MANIFEST_V1_PATH | ConvertFrom-Json
+            $manifestV1.channel = $env:CHANNEL
+            $manifestV1.versionName = $env:VERSION_NAME
+            $manifestV1.versionCode = [int]$env:VERSION_CODE
+            $manifestV1.publishedAt = $publishedAt
+            $manifestV1.releaseNotes = $releaseNotes
+
+            $legacyAsset = $manifestV1.assets[0]
+            $legacyAsset.fileName = $env:ASSET_NAME
+            $legacyAsset.size = [int64]$env:ASSET_SIZE
+            $legacyAsset.sha256 = $env:ASSET_SHA256
+            $legacyAsset.urls = @(
+              [pscustomobject]@{
+                name = "gitee"
+                url = $env:GITEE_DOWNLOAD_URL
+                priority = 1
+              },
+              [pscustomobject]@{
+                name = "github"
+                url = $env:GITHUB_DOWNLOAD_URL
+                priority = 2
+              }
+            )
+
+            $manifestV1Json = ($manifestV1 | ConvertTo-Json -Depth 20).Replace("`r`n", "`n")
+            [IO.File]::WriteAllText($env:GENERATED_LEGACY_MANIFEST_V1_PATH, $manifestV1Json, [Text.UTF8Encoding]::new($false))
+          }
+
+      - name: Upload final beta manifests to Gitee release
         shell: pwsh
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
@@ -504,21 +555,29 @@ jobs:
           $encodedToken = [uri]::EscapeDataString($env:GITEE_TOKEN)
           Write-Host "::add-mask::$encodedToken"
           $uploadUri = "https://gitee.com/api/v5/repos/$($env:GITEE_OWNER)/$($env:GITEE_REPO)/releases/$($env:GITEE_RELEASE_ID)/attach_files?access_token=$encodedToken"
-          $file = Get-Item $env:GENERATED_MANIFEST_V2_PATH
-          Write-Host "Uploading manifest artifact to Gitee release. File=$($file.Name) Size=$($file.Length)"
-          $responsePath = Join-Path $env:RUNNER_TEMP "gitee-upload-$($file.Name).json"
-          $statusPath = Join-Path $env:RUNNER_TEMP "gitee-upload-$($file.Name).status"
-          $curlArgs = @(
-            "--show-error", "--location", "--connect-timeout", "30", "--max-time", "600",
-            "--retry", "2", "--retry-delay", "5", "--request", "POST",
-            "--output", $responsePath, "--write-out", "%{http_code}", $uploadUri,
-            "--form", "file=@$($file.FullName)"
-          )
-          & curl.exe @curlArgs | Set-Content -Path $statusPath -Encoding ascii
-          $curlExitCode = $LASTEXITCODE
-          $httpStatus = if (Test-Path $statusPath) { (Get-Content -Raw $statusPath).Trim() } else { "" }
-          if ($curlExitCode -ne 0 -or $httpStatus -notmatch '^2\d\d$') {
-            throw "Failed to upload manifest artifact to Gitee release. File=$($file.Name) curl=$curlExitCode HTTP=$httpStatus"
+          $manifestFiles = [System.Collections.Generic.List[string]]::new()
+          $manifestFiles.Add($env:GENERATED_MANIFEST_V2_PATH)
+          if ($env:PUBLISH_LEGACY_V1_MANIFEST -eq 'true') {
+            $manifestFiles.Add($env:GENERATED_LEGACY_MANIFEST_V1_PATH)
+          }
+
+          foreach ($manifestFilePath in $manifestFiles) {
+            $file = Get-Item $manifestFilePath
+            Write-Host "Uploading manifest artifact to Gitee release. File=$($file.Name) Size=$($file.Length)"
+            $responsePath = Join-Path $env:RUNNER_TEMP "gitee-upload-$($file.Name).json"
+            $statusPath = Join-Path $env:RUNNER_TEMP "gitee-upload-$($file.Name).status"
+            $curlArgs = @(
+              "--show-error", "--location", "--connect-timeout", "30", "--max-time", "600",
+              "--retry", "2", "--retry-delay", "5", "--request", "POST",
+              "--output", $responsePath, "--write-out", "%{http_code}", $uploadUri,
+              "--form", "file=@$($file.FullName)"
+            )
+            & curl.exe @curlArgs | Set-Content -Path $statusPath -Encoding ascii
+            $curlExitCode = $LASTEXITCODE
+            $httpStatus = if (Test-Path $statusPath) { (Get-Content -Raw $statusPath).Trim() } else { "" }
+            if ($curlExitCode -ne 0 -or $httpStatus -notmatch '^2\d\d$') {
+              throw "Failed to upload manifest artifact to Gitee release. File=$($file.Name) curl=$curlExitCode HTTP=$httpStatus"
+            }
           }
 
       - name: Create GitHub beta release
@@ -531,8 +590,15 @@ jobs:
             throw "GitHub beta release '$($env:GITHUB_REF_NAME)' already exists."
           }
 
+          $releaseFiles = [System.Collections.Generic.List[string]]::new()
+          $releaseFiles.Add($env:ASSET_PATH)
+          $releaseFiles.Add($env:GENERATED_MANIFEST_V2_PATH)
+          if ($env:PUBLISH_LEGACY_V1_MANIFEST -eq 'true') {
+            $releaseFiles.Add($env:GENERATED_LEGACY_MANIFEST_V1_PATH)
+          }
+
           "GITHUB_RELEASE_ATTEMPTED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          gh release create $env:GITHUB_REF_NAME $env:ASSET_PATH $env:GENERATED_MANIFEST_V2_PATH --title $env:RELEASE_TITLE --notes-file $env:NOTES_PATH --prerelease --latest=false
+          gh release create $env:GITHUB_REF_NAME @releaseFiles --title $env:RELEASE_TITLE --notes-file $env:NOTES_PATH --prerelease --latest=false
           if ($LASTEXITCODE -ne 0) {
             throw "Failed to create GitHub beta release '$($env:GITHUB_REF_NAME)'."
           }
@@ -548,9 +614,14 @@ jobs:
           }
 
           $workspace = $env:GITHUB_WORKSPACE
-          $generatedManifestPath = Join-Path $workspace $env:GENERATED_MANIFEST_V2_PATH
-          if (-not (Test-Path $generatedManifestPath)) {
-            throw "Generated v2 manifest was not found: $generatedManifestPath"
+          $generatedManifestV2Path = Join-Path $workspace $env:GENERATED_MANIFEST_V2_PATH
+          if (-not (Test-Path $generatedManifestV2Path)) {
+            throw "Generated v2 manifest was not found: $generatedManifestV2Path"
+          }
+
+          $generatedLegacyManifestV1Path = Join-Path $workspace $env:GENERATED_LEGACY_MANIFEST_V1_PATH
+          if ($env:PUBLISH_LEGACY_V1_MANIFEST -eq 'true' -and -not (Test-Path $generatedLegacyManifestV1Path)) {
+            throw "Generated legacy v1 manifest was not found: $generatedLegacyManifestV1Path"
           }
 
           $mirrorDirectory = Join-Path $env:RUNNER_TEMP "gitee-update-mirror-final"
@@ -590,7 +661,10 @@ jobs:
 
             New-Item -ItemType Directory -Force "update/release" | Out-Null
             New-Item -ItemType Directory -Force "update/beta" | Out-Null
-            Copy-Item $generatedManifestPath "update/$($env:CHANNEL)/latest.v2.json" -Force
+            Copy-Item $generatedManifestV2Path "update/$($env:CHANNEL)/latest.v2.json" -Force
+            if ($env:PUBLISH_LEGACY_V1_MANIFEST -eq 'true') {
+              Copy-Item $generatedLegacyManifestV1Path "update/$($env:CHANNEL)/latest.json" -Force
+            }
             Remove-Item "update/release/latest.json.sig", "update/beta/latest.json.sig" -Force -ErrorAction SilentlyContinue
 
             git add update
@@ -644,9 +718,15 @@ jobs:
       - name: Sync GitHub beta manifest branch
         shell: pwsh
         run: |
-          $manifestSourcePath = Join-Path $env:RUNNER_TEMP "latest.v2.json"
-          Copy-Item $env:GENERATED_MANIFEST_V2_PATH $manifestSourcePath -Force
-          $targetPath = "update/$($env:CHANNEL)/latest.v2.json"
+          $manifestV2SourcePath = Join-Path $env:RUNNER_TEMP "latest.v2.json"
+          Copy-Item $env:GENERATED_MANIFEST_V2_PATH $manifestV2SourcePath -Force
+          $manifestV1SourcePath = Join-Path $env:RUNNER_TEMP "latest.json"
+          if ($env:PUBLISH_LEGACY_V1_MANIFEST -eq 'true') {
+            Copy-Item $env:GENERATED_LEGACY_MANIFEST_V1_PATH $manifestV1SourcePath -Force
+          }
+
+          $targetV2Path = "update/$($env:CHANNEL)/latest.v2.json"
+          $targetV1Path = "update/$($env:CHANNEL)/latest.json"
           $branch = $env:GITHUB_MANIFEST_BRANCH
 
           git config user.name "github-actions[bot]"
@@ -674,7 +754,10 @@ jobs:
 
           New-Item -ItemType Directory -Force "update/release" | Out-Null
           New-Item -ItemType Directory -Force "update/beta" | Out-Null
-          Copy-Item $manifestSourcePath $targetPath -Force
+          Copy-Item $manifestV2SourcePath $targetV2Path -Force
+          if ($env:PUBLISH_LEGACY_V1_MANIFEST -eq 'true') {
+            Copy-Item $manifestV1SourcePath $targetV1Path -Force
+          }
           Remove-Item "update/release/latest.json.sig", "update/beta/latest.json.sig" -Force -ErrorAction SilentlyContinue
           git add update
           if ($LASTEXITCODE -ne 0) { throw "Failed to stage GitHub beta manifest changes." }
@@ -731,11 +814,19 @@ jobs:
             }
             throw "$provider $name did not become byte-identical after 6 attempts."
           }
-          $localPath = Join-Path $env:RUNNER_TEMP "latest.v2.json"
-          $githubPath = Join-Path $env:RUNNER_TEMP "github-latest.v2.json"
-          $giteePath = Join-Path $env:RUNNER_TEMP "gitee-latest.v2.json"
-          Receive-VerifiedCopy "GitHub" "latest.v2.json" "$githubBase/latest.v2.json" $localPath $githubPath
-          Receive-VerifiedCopy "Gitee" "latest.v2.json" "$giteeBase/latest.v2.json" $localPath $giteePath
+          $localV2Path = Join-Path $env:RUNNER_TEMP "latest.v2.json"
+          $githubV2Path = Join-Path $env:RUNNER_TEMP "github-latest.v2.json"
+          $giteeV2Path = Join-Path $env:RUNNER_TEMP "gitee-latest.v2.json"
+          Receive-VerifiedCopy "GitHub" "latest.v2.json" "$githubBase/latest.v2.json" $localV2Path $githubV2Path
+          Receive-VerifiedCopy "Gitee" "latest.v2.json" "$giteeBase/latest.v2.json" $localV2Path $giteeV2Path
+
+          if ($env:PUBLISH_LEGACY_V1_MANIFEST -eq 'true') {
+            $localV1Path = Join-Path $env:RUNNER_TEMP "latest.json"
+            $githubV1Path = Join-Path $env:RUNNER_TEMP "github-latest.json"
+            $giteeV1Path = Join-Path $env:RUNNER_TEMP "gitee-latest.json"
+            Receive-VerifiedCopy "GitHub" "latest.json" "$githubBase/latest.json" $localV1Path $githubV1Path
+            Receive-VerifiedCopy "Gitee" "latest.json" "$giteeBase/latest.json" $localV1Path $giteeV1Path
+          }
 
       - name: Cleanup failed beta publish
         if: failure()

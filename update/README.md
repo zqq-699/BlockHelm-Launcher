@@ -11,14 +11,14 @@ The `update` directory is not used as the launcher's local runtime configuration
 - `release/notes/`: stable release notes.
 - `beta/notes/`: beta release notes.
 - `latest.v2.template.json`: v2 manifest schema/template used by release and beta workflows.
-- `latest.template.json`: legacy v1 manifest template retained for the final bridge release (`PUBLISH_LEGACY_V1_MANIFEST=true` in `release.yml`) so `<= 0.11.2` clients can upgrade onto a v2-capable build before `update/release/latest.json` is frozen.
+- `latest.template.json`: legacy v1 manifest template retained for bridge releases (`PUBLISH_LEGACY_V1_MANIFEST=true` in `release.yml` / `beta.yml`) so `<= 0.11.2` clients can upgrade onto a v2-capable build before legacy `latest.json` manifests are frozen.
 
 Live channel manifests are written by the release workflows to the
 `update-manifests` branch in both GitHub and Gitee:
 
 - `update/release/latest.v2.json`: stable release channel manifest (`schemaVersion: 2`).
 - `update/beta/latest.v2.json`: beta channel manifest (`schemaVersion: 2`).
-- `update/release/latest.json`: legacy v1 stable manifest frozen after the bridge release; beta does not publish a v1 manifest.
+- `update/release/latest.json` / `update/beta/latest.json`: legacy v1 manifests published while `PUBLISH_LEGACY_V1_MANIFEST=true` is enabled for bridging `<= 0.11.2` clients, and frozen once bridge releases complete.
 
 Update manifests are not signed. The workflows publish the exact same manifest
 bytes to both providers and remove legacy `latest.json.sig` files from the
