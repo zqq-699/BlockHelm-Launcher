@@ -26,7 +26,7 @@ jobs:
       ASSET_DEPLOYMENT: framework-dependent
       ASSET_PACKAGE_TYPE: exe
       MANIFEST_V2_PATH: update/latest.v2.template.json
-      PUBLISH_LEGACY_V1_MANIFEST: 'true'
+      PUBLISH_LEGACY_V1_MANIFEST: 'false'
       LEGACY_MANIFEST_V1_PATH: update/latest.template.json
       GITEE_OWNER: zqq-699
       GITEE_REPO: BlockHelm-Launcher
