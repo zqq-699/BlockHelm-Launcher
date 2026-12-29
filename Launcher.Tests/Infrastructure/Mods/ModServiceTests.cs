@@ -82,6 +82,65 @@ public sealed class ModServiceTests : TestTempDirectory
     }
 
     [Theory]
+    [InlineData("fabric.mod.json")]
+    [InlineData("META-INF/mods.toml")]
+    public async Task GetModsAsyncFallsBackToFileNameWhenMetadataEntryIsOversized(string entryName)
+    {
+        // 元数据条目超过 4 MiB 上限时应走降级：模组照常列出，
+        // 名称回退为文件名，不把整个条目解压进内存解析。
+        var instanceDirectory = Directory.CreateDirectory(
+            Path.Combine(TempRoot, "instances", "oversized-metadata")).FullName;
+        var modsDirectory = Directory.CreateDirectory(Path.Combine(instanceDirectory, "mods")).FullName;
+        var padding = new string('x', 4 * 1024 * 1024);
+        var content = entryName.EndsWith(".json", StringComparison.Ordinal)
+            ? $$"""{"id":"big","name":"Big","version":"1.0.0","padding":"{{padding}}"}"""
+            : $"displayName = \"Big\"\nmodId = \"big\"\nversion = \"1.0.0\"\n# {padding}";
+        using (var archive = ZipFile.Open(Path.Combine(modsDirectory, "oversized.jar"), ZipArchiveMode.Create))
+        {
+            var entry = archive.CreateEntry(entryName);
+            await using var stream = entry.Open();
+            await stream.WriteAsync(Encoding.UTF8.GetBytes(content));
+        }
+        var service = CreateService();
+
+        var mod = Assert.Single(await service.GetModsAsync(new GameInstance
+        {
+            InstanceDirectory = instanceDirectory
+        }));
+
+        Assert.Equal("oversized", mod.Name);
+        Assert.Null(mod.Loader);
+        Assert.Null(mod.ModId);
+        Assert.Null(mod.Version);
+    }
+
+    [Fact]
+    public async Task GetModsAsyncStillParsesNormalSizedTomlMetadata()
+    {
+        var instanceDirectory = Directory.CreateDirectory(
+            Path.Combine(TempRoot, "instances", "normal-toml-metadata")).FullName;
+        var modsDirectory = Directory.CreateDirectory(Path.Combine(instanceDirectory, "mods")).FullName;
+        using (var archive = ZipFile.Open(Path.Combine(modsDirectory, "example.jar"), ZipArchiveMode.Create))
+        {
+            var entry = archive.CreateEntry("META-INF/mods.toml");
+            await using var stream = entry.Open();
+            await stream.WriteAsync(Encoding.UTF8.GetBytes(
+                "displayName = \"Example Mod\"\nmodId = \"example\"\nversion = \"1.2.3\"\n"));
+        }
+        var service = CreateService();
+
+        var mod = Assert.Single(await service.GetModsAsync(new GameInstance
+        {
+            InstanceDirectory = instanceDirectory
+        }));
+
+        Assert.Equal("Example Mod", mod.Name);
+        Assert.Equal("forge", mod.Loader);
+        Assert.Equal("example", mod.ModId);
+        Assert.Equal("1.2.3", mod.Version);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task SetEnabledAsyncRejectsExistingTargetWithoutChangingEitherFile(bool enabled)
