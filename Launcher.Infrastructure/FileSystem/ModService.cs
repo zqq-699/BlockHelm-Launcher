@@ -39,6 +39,10 @@ public sealed class ModService : IModService
     // 元数据优先使用各 Loader 的结构化声明，正则只解析 TOML 中少量稳定字段。
     private const string EnabledModExtension = ".jar";
     private const string DisabledModExtension = ".jar.disabled";
+
+    // 模组 JAR 是不可信的第三方文件，元数据条目设上限，避免高压缩比大条目
+    // 在打开模组列表时整段解压进内存导致卡死或 OOM。真实元数据远小于此值。
+    private const int MaxMetadataEntryBytes = 4 * 1024 * 1024;
     private static readonly Regex TomlDisplayNameRegex = new(
         "^[\\t ]*displayName[\\t ]*=[\\t ]*(?:\"(?<value>[^\"]+)\"|'(?<value>[^']+)')",
         RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant);
@@ -461,15 +465,37 @@ public sealed class ModService : IModService
 
     private static JsonNode? ParseJsonEntry(ZipArchiveEntry entry)
     {
-        using var stream = entry.Open();
-        return JsonNode.Parse(stream);
+        return JsonNode.Parse(ReadEntryBytes(entry));
     }
 
     private static string ReadTextEntry(ZipArchiveEntry entry)
     {
-        using var stream = entry.Open();
+        using var stream = new MemoryStream(ReadEntryBytes(entry), writable: false);
         using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
         return reader.ReadToEnd();
+    }
+
+    private static byte[] ReadEntryBytes(ZipArchiveEntry entry)
+    {
+        // 先按条目声明长度快速拒绝，再有界读取防条目头谎报长度。
+        // 超限抛 InvalidDataException，由 TryResolveMetadata 走现有降级
+        // （只丢展示名/版本，不影响模组本身的启停）。
+        if (entry.Length > MaxMetadataEntryBytes)
+            throw new InvalidDataException($"Mod metadata entry is too large: {entry.FullName}");
+
+        using var stream = entry.Open();
+        using var buffer = new MemoryStream(entry.Length > 0 ? (int)entry.Length : 0);
+        var chunk = new byte[81920];
+        int read;
+        while ((read = stream.Read(chunk, 0, chunk.Length)) > 0)
+        {
+            if (buffer.Length + read > MaxMetadataEntryBytes)
+                throw new InvalidDataException($"Mod metadata entry is too large: {entry.FullName}");
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        return buffer.ToArray();
     }
 
     private static string? TryReadJsonString(JsonNode? node)
