@@ -44,7 +44,6 @@ public sealed record MultiplayerLobbyPlayer(
     string MachineId,
     string Vendor,
     MultiplayerLobbyPlayerKind Kind,
-    int? LatencyMilliseconds = null,
     bool IsLocal = false);
 
 public sealed record MultiplayerLobbySnapshot(

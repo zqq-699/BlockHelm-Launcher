@@ -180,9 +180,6 @@
   <data name="Multiplayer_LobbyClientIdPlaceholderFormat" xml:space="preserve">
     <value>client-placeholder-{0}</value>
   </data>
-  <data name="Multiplayer_LobbyLatencyPlaceholder" xml:space="preserve">
-    <value>xxx ms</value>
-  </data>
   <data name="Multiplayer_LobbyPlayerRoleHost" xml:space="preserve">
     <value>Host</value>
   </data>
@@ -3924,8 +3921,6 @@ The current game folder will be backed up first.</value>
   <data name="Multiplayer_Create_WorldUnavailable" xml:space="preserve"><value>No available LAN world was detected. Make sure the world is still open to LAN.</value></data>
   <data name="Multiplayer_Create_TerracottaBusy" xml:space="preserve"><value>Terracotta is being used by another launcher. End the other room and try again.</value></data>
   <data name="Multiplayer_Create_TerracottaProtocolFailed" xml:space="preserve"><value>The Terracotta service is unavailable. Close other Terracotta instances and try again.</value></data>
-  <data name="Multiplayer_LobbyLatencyUnknown" xml:space="preserve"><value>—</value></data>
-  <data name="Multiplayer_LobbyLatencyFormat" xml:space="preserve"><value>{0} ms</value></data>
   <data name="Multiplayer_LobbyRoomCodeCopied" xml:space="preserve"><value>Room code copied</value></data>
   <data name="Multiplayer_LobbyRoomCodeCopyFailed" xml:space="preserve"><value>Could not copy the room code. Please try again.</value></data>
   <data name="Multiplayer_LobbyDisbandFailed" xml:space="preserve"><value>Could not disband the room. Please try again later.</value></data>

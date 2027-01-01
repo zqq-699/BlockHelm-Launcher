@@ -119,7 +119,6 @@
                             <DataTemplate>
                                 <controls:ListPageItemButton Title="{Binding DisplayName}"
                                                              Subtitle="{Binding Subtitle}"
-                                                             TrailingText="{Binding LatencyText}"
                                                              IconKey="main_menu_account"
                                                              ItemMargin="0"
                                                              IsFirstVisible="{Binding IsFirst}"

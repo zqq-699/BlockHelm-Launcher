@@ -180,9 +180,6 @@
   <data name="Multiplayer_LobbyClientIdPlaceholderFormat" xml:space="preserve">
     <value>client-placeholder-{0}</value>
   </data>
-  <data name="Multiplayer_LobbyLatencyPlaceholder" xml:space="preserve">
-    <value>xxx ms</value>
-  </data>
   <data name="Multiplayer_LobbyPlayerRoleHost" xml:space="preserve">
     <value>ホスト</value>
   </data>
@@ -3924,8 +3921,6 @@
   <data name="Multiplayer_Create_WorldUnavailable" xml:space="preserve"><value>利用可能なLANワールドが見つかりません。ワールドがLANに公開されたままであることを確認してください。</value></data>
   <data name="Multiplayer_Create_TerracottaBusy" xml:space="preserve"><value>Terracotta は別のランチャーで使用中です。別のルームを終了してから再試行してください。</value></data>
   <data name="Multiplayer_Create_TerracottaProtocolFailed" xml:space="preserve"><value>Terracotta サービスで問題が発生しました。他の Terracotta を終了してから再試行してください。</value></data>
-  <data name="Multiplayer_LobbyLatencyUnknown" xml:space="preserve"><value>—</value></data>
-  <data name="Multiplayer_LobbyLatencyFormat" xml:space="preserve"><value>{0} ms</value></data>
   <data name="Multiplayer_LobbyRoomCodeCopied" xml:space="preserve"><value>ルームコードをコピーしました</value></data>
   <data name="Multiplayer_LobbyRoomCodeCopyFailed" xml:space="preserve"><value>ルームコードをコピーできませんでした。しばらくしてから再試行してください。</value></data>
   <data name="Multiplayer_LobbyDisbandFailed" xml:space="preserve"><value>ルームを解散できませんでした。しばらくしてから再試行してください。</value></data>

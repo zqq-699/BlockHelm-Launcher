@@ -407,9 +407,6 @@ public sealed partial class MultiplayerPageViewModel : ObservableObject
             LobbyPlayers.Add(new MultiplayerLobbyPlayerItem(
                 player.DisplayName,
                 player.Vendor,
-                player.LatencyMilliseconds is { } latency
-                    ? string.Format(Strings.Multiplayer_LobbyLatencyFormat, latency)
-                    : Strings.Multiplayer_LobbyLatencyUnknown,
                 player.Kind is MultiplayerLobbyPlayerKind.Host
                     ? Strings.Multiplayer_LobbyPlayerRoleHost
                     : Strings.Multiplayer_LobbyPlayerRolePlayer,

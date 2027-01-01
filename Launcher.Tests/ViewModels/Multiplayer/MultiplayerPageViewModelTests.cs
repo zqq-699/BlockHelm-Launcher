@@ -158,14 +158,12 @@ public sealed class MultiplayerPageViewModelTests
                 "host-machine",
                 "Windows",
                 MultiplayerLobbyPlayerKind.Host,
-                12,
-                true),
+                IsLocal: true),
             new MultiplayerLobbyPlayer(
                 "Guest player",
                 "guest-machine",
                 "Linux",
-                MultiplayerLobbyPlayerKind.Guest,
-                34)
+                MultiplayerLobbyPlayerKind.Guest)
         ]);
 
     private sealed record TestContext(

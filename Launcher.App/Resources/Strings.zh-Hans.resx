@@ -68,7 +68,6 @@
   <data name="Multiplayer_LobbyPlayerListHeader" xml:space="preserve"><value>玩家列表</value></data>
   <data name="Multiplayer_LobbyPlayerPlaceholderFormat" xml:space="preserve"><value>玩家 {0}</value></data>
   <data name="Multiplayer_LobbyClientIdPlaceholderFormat" xml:space="preserve"><value>client-placeholder-{0}</value></data>
-  <data name="Multiplayer_LobbyLatencyPlaceholder" xml:space="preserve"><value>xxx ms</value></data>
   <data name="Multiplayer_LobbyPlayerRoleHost" xml:space="preserve"><value>房主</value></data>
   <data name="Multiplayer_LobbyPlayerRolePlayer" xml:space="preserve"><value>玩家</value></data>
   <data name="Multiplayer_LobbyPlayerRoleSelf" xml:space="preserve"><value>我</value></data>
@@ -1370,8 +1369,6 @@
   <data name="Multiplayer_Create_WorldUnavailable" xml:space="preserve"><value>未检测到可用的局域网世界，请确认世界仍已开放到局域网。</value></data>
   <data name="Multiplayer_Create_TerracottaBusy" xml:space="preserve"><value>Terracotta 正被其他启动器使用，请先结束其他联机房间后重试。</value></data>
   <data name="Multiplayer_Create_TerracottaProtocolFailed" xml:space="preserve"><value>Terracotta 联机服务异常，请关闭其他 Terracotta 实例后重试。</value></data>
-  <data name="Multiplayer_LobbyLatencyUnknown" xml:space="preserve"><value>—</value></data>
-  <data name="Multiplayer_LobbyLatencyFormat" xml:space="preserve"><value>{0} ms</value></data>
   <data name="Multiplayer_LobbyRoomCodeCopied" xml:space="preserve"><value>已复制房间代码</value></data>
   <data name="Multiplayer_LobbyRoomCodeCopyFailed" xml:space="preserve"><value>复制房间代码失败，请稍后重试。</value></data>
   <data name="Multiplayer_LobbyDisbandFailed" xml:space="preserve"><value>解散房间失败，请稍后重试。</value></data>

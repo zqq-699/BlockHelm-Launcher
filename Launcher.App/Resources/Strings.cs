@@ -103,9 +103,6 @@ public static class Strings
     public static string Multiplayer_LobbyPlayerListHeader => Get(nameof(Multiplayer_LobbyPlayerListHeader));
     public static string Multiplayer_LobbyPlayerPlaceholderFormat => Get(nameof(Multiplayer_LobbyPlayerPlaceholderFormat));
     public static string Multiplayer_LobbyClientIdPlaceholderFormat => Get(nameof(Multiplayer_LobbyClientIdPlaceholderFormat));
-    public static string Multiplayer_LobbyLatencyPlaceholder => Get(nameof(Multiplayer_LobbyLatencyPlaceholder));
-    public static string Multiplayer_LobbyLatencyUnknown => Get(nameof(Multiplayer_LobbyLatencyUnknown));
-    public static string Multiplayer_LobbyLatencyFormat => Get(nameof(Multiplayer_LobbyLatencyFormat));
     public static string Multiplayer_LobbyRoomCodeCopied => Get(nameof(Multiplayer_LobbyRoomCodeCopied));
     public static string Multiplayer_LobbyRoomCodeCopyFailed => Get(nameof(Multiplayer_LobbyRoomCodeCopyFailed));
     public static string Multiplayer_LobbyDisbandFailed => Get(nameof(Multiplayer_LobbyDisbandFailed));
